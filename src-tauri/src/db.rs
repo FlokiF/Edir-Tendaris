@@ -102,6 +102,38 @@ impl Db {
         Ok(())
     }
 
+    pub fn count(&self) -> Result<i64> {
+        self.conn.query_row("SELECT COUNT(*) FROM entities", [], |r| r.get(0)).map_err(err)
+    }
+
+    pub fn project_name(&self) -> Result<Option<String>> {
+        let data: Option<String> = self
+            .conn
+            .query_row("SELECT data FROM entities WHERE id = 'project'", [], |r| r.get(0))
+            .optional()
+            .map_err(err)?;
+        Ok(data
+            .and_then(|d| serde_json::from_str::<serde_json::Value>(&d).ok())
+            .and_then(|v| v.get("name").and_then(|n| n.as_str()).map(|n| n.trim().to_string()))
+            .filter(|n| !n.is_empty()))
+    }
+
+    /// Одна автоматична копія на добу, перед будь-якими змінами цього запуску.
+    pub fn daily_snapshot(&self) {
+        let today = now_ms() / 86_400_000;
+        let has_today = self.snapshots().map(|l| l.iter().any(|s| s.at / 86_400_000 == today)).unwrap_or(false);
+        if !has_today && self.count().unwrap_or(0) > 0 {
+            if let Err(e) = self.snapshot("daily") {
+                eprintln!("Не вдалося створити щоденну копію: {e}");
+            }
+        }
+    }
+
+    /// Переносить журнал WAL у файл бази, щоб теку можна було безпечно перемістити.
+    pub fn checkpoint(&self) -> Result<()> {
+        self.conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(())).map_err(err)
+    }
+
     pub fn load(&self) -> Result<(Vec<String>, Vec<(String, String)>)> {
         let mut st = self.conn.prepare("SELECT data FROM entities").map_err(err)?;
         let entities = st
@@ -299,6 +331,19 @@ impl Db {
         let (entities, _) = other.load()?;
         Ok((entities, other.attachments(None)?))
     }
+}
+
+pub fn check_connection(conn: &Connection) -> Result<()> {
+    let answer: String = conn.query_row("PRAGMA integrity_check", [], |r| r.get(0)).map_err(|e| format!("База пошкоджена: {e}"))?;
+    if answer != "ok" {
+        return Err(format!("База пошкоджена: {answer}"));
+    }
+    Ok(())
+}
+
+pub fn check_file(path: &Path) -> Result<()> {
+    let conn = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(err)?;
+    check_connection(&conn)
 }
 
 #[cfg(test)]
