@@ -1,0 +1,240 @@
+// Сторінка держави: хронологія, відомості, структура, зв'язки, експорт.
+import React from 'react';
+import { get, list, create, patch, trash, restore, alive, nameOf } from './lib/store';
+import { Field, Picker, Empty, confirmBox, toast, go, hrefFor } from './ui.jsx';
+import { Timeline, EventDrawer, eventsOf, dateLabel } from './timeline.jsx';
+import { Graph, LinkEditor, NewLink, liveLinks } from './genealogy.jsx';
+import { ExportPanel } from './views/ObsidianPage';
+import Atlas from './views/Atlas';
+import Extras from './views/Extras';
+const { useState } = React;
+
+const TYPES = ['Королівство', 'Імперія', 'Республіка', 'Князівство', 'Герцогство', 'Конфедерація', 'Місто-держава', 'Ханство', 'Теократія'];
+const STATUSES = ['Існує', 'Знищена', 'Розпалася', 'Об’єднана', 'Поглинута', 'Відновлена'];
+const REL_STATUS = ['Державна', 'Поширена', 'Терпима', 'Переслідувана', 'Заборонена'];
+
+export function createState() {
+  const id = create('state');
+  go(`s-${id}-info`);
+}
+
+async function deleteState(s) {
+  const n = list('event').filter((e) => e.stateId === s.id).length;
+  if (!(await confirmBox({ title: `Видалити державу «${nameOf(s)}»?`, text: `Вона потрапить у кошик разом зі своєю хронологією (подій: ${n}) і зв’язками. З кошика все можна повернути.` }))) return;
+  trash(s.id);
+  go('states');
+  toast('Державу перенесено в кошик', { label: 'Повернути', run: () => restore(s.id) });
+}
+
+function Section({ id, mark, title, children }) {
+  return (
+    <details open className="section" id={id}>
+      <summary><span className="mark">{mark}</span>{title}</summary>
+      <div className="form">{children}</div>
+    </details>
+  );
+}
+
+function Religions({ s }) {
+  const setLinks = (religions) => patch(s.id, { religions });
+  const setOne = (id, ch) => setLinks(s.religions.map((r) => (r.id === id ? { ...r, ...ch } : r)));
+  return (
+    <React.Fragment>
+      <Picker label="Релігії цієї держави" kind="religion" ids={s.religions.map((r) => r.id)}
+        onChange={(ids) => setLinks(ids.map((id) => s.religions.find((r) => r.id === id) || { id, status: '', influence: '' }))}
+        onRemove={async (id) => {
+          const l = s.religions.find((r) => r.id === id);
+          return !(l.status || l.influence) || confirmBox({ title: 'Прибрати релігію з держави?', text: 'Статус і вплив, записані для цієї держави, буде стерто. Сама релігія залишиться.', ok: 'Прибрати' });
+        }} />
+      {s.religions.map((l) => {
+        const r = get(l.id);
+        if (!r) return null;
+        const set = (k) => (v) => patch(r.id, { [k]: v });
+        return (
+          <details className="card wide" key={r.id}>
+            <summary>{nameOf(r)} {l.status && <span className="pill">{l.status}</span>}</summary>
+            <div className="form">
+              <Field label="Статус у цій державі" value={l.status} onChange={(v) => setOne(r.id, { status: v })} suggestions={REL_STATUS} />
+              <Field label="Вплив на цю державу" value={l.influence} onChange={(v) => setOne(r.id, { influence: v })} long />
+              <p className="hint wide">Поля нижче спільні для всіх держав із цією релігією.</p>
+              <Field label="Назва" value={r.name} onChange={set('name')} />
+              <Field label="Засновник (якщо є)" value={r.founder} onChange={set('founder')} />
+              <Field label="Час виникнення" value={r.origin} onChange={set('origin')} />
+              <Field label="Основні божества" value={r.deities} onChange={set('deities')} long rows={2} />
+              <Field label="Основні вірування" value={r.beliefs} onChange={set('beliefs')} long />
+              <Field label="Поширення" value={r.spread} onChange={set('spread')} long rows={2} />
+              <Field label="Нотатки" value={r.notes} onChange={set('notes')} long rows={2} />
+            </div>
+          </details>
+        );
+      })}
+    </React.Fragment>
+  );
+}
+
+function Info({ s }) {
+  const f = (k, label, extra) => <Field label={label} value={s[k]} onChange={(v) => patch(s.id, { [k]: v })} {...extra} />;
+  const p = (k, label, kind, extra) => <Picker label={label} kind={kind} ids={s[k]} onChange={(v) => patch(s.id, { [k]: v })} {...extra} />;
+  const jump = (id) => { const el = document.getElementById(id); if (el) { el.open = true; el.scrollIntoView({ behavior: 'smooth' }); } };
+  return (
+    <div className="page narrow">
+      <nav className="jumps" aria-label="Категорії">
+        {[['sa', 'Основне'], ['sb', 'Заснування'], ['sc', 'Політика'], ['sd', 'Релігія'], ['se', 'Опис']].map(([id, t]) => <button key={id} onClick={() => jump(id)}>{t}</button>)}
+      </nav>
+      <p className="hint">Жодне поле не є обов’язковим. Зміни зберігаються самі.</p>
+      <Section id="sa" mark="А" title="Основна інформація">
+        {f('name', 'Назва держави')}
+        {f('altNames', 'Альтернативні назви')}
+        {f('nameOrigin', 'Походження назви', { long: true, rows: 2 })}
+        {f('type', 'Тип держави', { suggestions: TYPES })}
+        {f('status', 'Поточний статус', { suggestions: STATUSES })}
+        {p('peopleIds', 'Народ / раса', 'people')}
+        {f('capital', 'Столиця')}
+        {f('territory', 'Територія', { long: true, rows: 2 })}
+        {f('summary', 'Короткий опис', { long: true })}
+      </Section>
+      <Section id="sb" mark="Б" title="Заснування держави">
+        {f('fDate', 'Дата заснування')}
+        {f('fPeriod', 'Назва історичного періоду')}
+        {f('fFounders', 'Засновник або засновники', { long: true, rows: 1 })}
+        {p('fFounderIds', 'Засновники серед персонажів', 'character')}
+        {f('fOrigin', 'Походження засновників', { long: true, rows: 2 })}
+        {f('fReason', 'Причина створення держави', { long: true })}
+        {f('fCircumstances', 'Обставини заснування', { long: true })}
+        {f('fTerritories', 'Початкові території', { long: true, rows: 2 })}
+        {f('fSystem', 'Початковий політичний устрій', { long: true, rows: 2 })}
+        {p('fReligionIds', 'Початкова релігія', 'religion')}
+        {f('fNotes', 'Додатковий опис', { long: true })}
+      </Section>
+      <Section id="sc" mark="В" title="Політична структура">
+        {f('government', 'Форма правління')}
+        {p('dynastyIds', 'Правляча династія', 'dynasty')}
+        {f('succession', 'Принцип передачі влади', { long: true, rows: 2 })}
+        {f('institutions', 'Політичні інституції', { long: true })}
+        {f('divisions', 'Адміністративний поділ', { long: true })}
+        {f('polFeatures', 'Важливі політичні особливості', { long: true })}
+      </Section>
+      <Section id="sd" mark="Г" title="Релігія"><Religions s={s} /></Section>
+      <Section id="se" mark="Д" title="Історичний опис">
+        {f('history', 'Культура, особливості, історія', { long: true, rows: 12 })}
+        {f('notes', 'Додаткові нотатки', { long: true })}
+      </Section>
+      <Extras entity={s} />
+      <div className="row end"><button className="btn danger ghost" onClick={() => deleteState(s)}>Видалити державу</button></div>
+    </div>
+  );
+}
+
+function Refs({ items }) {
+  if (!items.length) return null;
+  return <div className="chips">{items.map((e) => <button key={e.id} className="chip solo" onClick={() => go(hrefFor(e))}>{nameOf(e)}</button>)}</div>;
+}
+function Block({ title, rows, children }) {
+  const filled = rows?.filter(([, v]) => v && (typeof v !== 'string' || v.trim())) || [];
+  if (!filled.length && !children) return null;
+  return (
+    <section className="card">
+      <h4>{title}</h4>
+      {filled.length > 0 && <dl>{filled.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+      {children}
+    </section>
+  );
+}
+
+function Structure({ s }) {
+  const dyns = alive(s.dynastyIds);
+  const chars = list('character').filter((c) => c.stateIds.includes(s.id));
+  const religions = s.religions.map((l) => ({ l, r: get(l.id) })).filter((x) => x.r);
+  const links = liveLinks();
+  const preds = links.filter((l) => l.to === s.id).map((l) => get(l.from));
+  const succs = links.filter((l) => l.from === s.id).map((l) => get(l.to));
+  const any = [s.capital, s.territory, s.government, s.succession, s.institutions, s.divisions, s.polFeatures, s.summary, s.fDate].some((v) => v.trim()) || dyns.length || chars.length || religions.length || preds.length || succs.length || s.peopleIds.length;
+  if (!any) {
+    return (
+      <div className="page"><Empty title="Структуру ще не описано"><p>Заповніть відомості про державу, і тут з’явиться її загальна картина.</p><button className="btn primary" onClick={() => go(`s-${s.id}-info`)}>Перейти до відомостей</button></Empty></div>
+    );
+  }
+  return (
+    <div className="page">
+      {s.summary && <p className="lead">{s.summary}</p>}
+      <div className="cards">
+        <Block title="Влада" rows={[['Форма правління', s.government], ['Передача влади', s.succession], ['Інституції', s.institutions], ['Особливості', s.polFeatures]]}>
+          {dyns.map((d) => (
+            <div key={d.id} className="sub">
+              <span className="muted">Правляча династія</span>
+              <Refs items={[d]} />
+              <Refs items={alive(d.memberIds)} />
+            </div>
+          ))}
+        </Block>
+        <Block title="Землі" rows={[['Столиця', s.capital], ['Територія', s.territory], ['Адміністративний поділ', s.divisions]]} />
+        <Block title="Люди" rows={[]}>
+          {(s.peopleIds.length > 0 || chars.length > 0) ? <div><Refs items={alive(s.peopleIds)} /><Refs items={chars} /></div> : null}
+        </Block>
+        <Block title="Віра" rows={[]}>
+          {religions.length ? <div>{religions.map(({ l, r }) => <div key={r.id} className="sub"><Refs items={[r]} />{l.status && <span className="pill">{l.status}</span>}</div>)}</div> : null}
+        </Block>
+        <Block title="Заснування" rows={[['Дата', s.fDate], ['Засновники', s.fFounders], ['Причина', s.fReason]]} />
+        <Block title="Спадок" rows={[]}>
+          {preds.length || succs.length ? (
+            <div>
+              {preds.length > 0 && <div className="sub"><span className="muted">Попередники</span><Refs items={preds} /></div>}
+              {succs.length > 0 && <div className="sub"><span className="muted">Наступники</span><Refs items={succs} /></div>}
+            </div>
+          ) : null}
+        </Block>
+      </div>
+    </div>
+  );
+}
+
+function Links({ s }) {
+  const [sel, setSel] = useState(null);
+  const all = liveLinks();
+  const mine = all.filter((l) => l.from === s.id || l.to === s.id);
+  // Уся родина держави: пов'язана компонента графа.
+  const family = new Set([s.id]);
+  for (let grew = true; grew;) {
+    grew = false;
+    all.forEach((l) => { if (family.has(l.from) !== family.has(l.to)) { family.add(l.from); family.add(l.to); grew = true; } });
+  }
+  const ordered = sel ? [...mine].sort((a, b) => (b.id === sel) - (a.id === sel)) : mine;
+  const selected = sel && !mine.some((l) => l.id === sel) ? all.find((l) => l.id === sel) : null;
+  return (
+    <div className="page">
+      <NewLink state={s} />
+      {mine.length === 0 ? (
+        <Empty title="Ця держава поки ні з ким не пов’язана"><p>Гілки необов’язкові. Створіть нащадка або пов’яжіть із наявною державою.</p></Empty>
+      ) : (
+        <React.Fragment>
+          <Graph nodes={list('state').filter((x) => family.has(x.id))} edges={all.filter((l) => family.has(l.from))} current={s.id} selected={sel} onSelect={setSel} />
+          {selected && <LinkEditor key={selected.id} link={selected} />}
+          {ordered.map((l) => <LinkEditor key={l.id} link={l} />)}
+        </React.Fragment>
+      )}
+    </div>
+  );
+}
+
+const TABS = [['road', 'Хронологія'], ['time', 'За датами'], ['info', 'Відомості'], ['struct', 'Структура'], ['links', 'Зв’язки'], ['md', 'Obsidian']];
+
+export function StatePage({ id, tab, eventId }) {
+  const s = get(id);
+  if (!s) return <div className="page"><Empty title="Такої держави немає"><p>Можливо, вона в кошику.</p><button className="btn" onClick={() => go('states')}>До списку держав</button></Empty></div>;
+  const ev = eventId ? get(eventId) : null;
+  return (
+    <div className={`state-page ${ev ? 'with-drawer' : ''}`}>
+      <div className="state-main">
+        <div className="state-head">
+          <h1>{nameOf(s)}</h1>
+          <p className="muted">{[s.type, s.status, s.fDate && `заснування: ${s.fDate}`, `подій: ${eventsOf(s.id).length}`].filter(Boolean).join(' · ')}</p>
+          <nav className="tabs">
+            {TABS.map(([k, t]) => <button key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => go(`s-${id}-${k}`)}>{t}</button>)}
+          </nav>
+        </div>
+        {tab === 'info' ? <Info key={id} s={s} /> : tab === 'struct' ? <Structure s={s} /> : tab === 'links' ? <Links key={id} s={s} /> : tab === 'md' ? <div className="page narrow"><ExportPanel entity={s} /></div> : tab === 'time' ? <Atlas key={id} only={id} /> : <Timeline key={id} state={s} eventId={eventId} />}
+      </div>
+      {ev && <EventDrawer stateId={id} event={ev} />}
+    </div>
+  );
+}

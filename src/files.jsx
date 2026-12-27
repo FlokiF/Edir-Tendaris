@@ -1,0 +1,37 @@
+// Копіювання та збереження файлів через системне вікно «Зберегти як».
+import React, { useRef, useState } from 'react';
+import { backend } from './lib/backend';
+import { toast } from './ui';
+
+export async function saveFile(filename, data) {
+  try {
+    if (await backend.saveAs(filename, data)) { toast(`Файл ${filename} збережено`); return true; }
+  } catch (e) { toast(`Не вдалося зберегти файл: ${e}`); }
+  return false;
+}
+
+export function ExportBox({ text, filename, copyLabel, saveLabel }) {
+  const ref = useRef(null);
+  const [manual, setManual] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('Скопійовано в буфер обміну');
+    } catch (_) {
+      setManual(true);
+      ref.current.focus();
+      ref.current.select();
+      toast('Автокопіювання не спрацювало. Текст виділено: натисніть Ctrl + C.');
+    }
+  };
+  return (
+    <div className="exportbox">
+      <div className="row">
+        <button className="btn primary" onClick={copy}>{copyLabel}</button>
+        <button className="btn" onClick={() => saveFile(filename, text)}>{saveLabel}</button>
+      </div>
+      {manual && <p className="hint">Текст виділено, скопіюйте його сполученням Ctrl + C.</p>}
+      <textarea ref={ref} readOnly value={text} rows={16} aria-label="Текст для експорту" />
+    </div>
+  );
+}

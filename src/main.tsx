@@ -1,0 +1,46 @@
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import '@fontsource/alegreya/400.css';
+import '@fontsource/alegreya/400-italic.css';
+import '@fontsource/alegreya/500.css';
+import '@fontsource/alegreya/700.css';
+import '@fontsource/alegreya-sans/400.css';
+import '@fontsource/alegreya-sans/700.css';
+import '@fontsource/alegreya-sc/400.css';
+import '@fontsource/alegreya-sc/500.css';
+import '@fontsource/cormorant-sc/500.css';
+import '@fontsource/cormorant-sc/600.css';
+import '@fontsource/cormorant-garamond/400-italic.css';
+import './styles.css';
+import App from './app';
+import { boot, flush, onChange, status, loadAttachment, list } from './lib/store';
+import { startAutoSync } from './lib/sync';
+import { backend } from './lib/backend';
+import { confirmBox } from './ui';
+
+async function main() {
+  createRoot(document.getElementById('root')!).render(<App />);
+  await boot();
+  if (!status.ready) return;
+  startAutoSync();
+
+  // Портрети підвантажуються в міру появи персонажів.
+  const portraits = () => list('character').forEach((c) => void loadAttachment(c.portraitId));
+  portraits();
+  onChange(portraits);
+
+  // Перед закриттям вікна дописуємо все незбережене.
+  if (backend.native) {
+    const { getCurrentWindow } = await import('@tauri-apps/api/window');
+    const win = getCurrentWindow();
+    await win.onCloseRequested(async (event) => {
+      event.preventDefault();
+      await flush();
+      if (status.error && !(await confirmBox({ title: 'Зміни не записані', text: `${status.error} Якщо закрити зараз, останні правки буде втрачено.`, ok: 'Закрити попри це' }))) return;
+      await win.destroy();
+    });
+  }
+  window.addEventListener('beforeunload', () => void flush());
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') void flush(); });
+}
+void main();

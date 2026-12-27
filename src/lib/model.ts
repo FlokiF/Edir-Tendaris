@@ -1,0 +1,150 @@
+// Модель даних. Жодних наперед заповнених даних: лише порожні поля.
+export type Kind =
+  | 'project' | 'state' | 'event' | 'link' | 'character' | 'dynasty' | 'religion' | 'people'
+  | 'period' | 'place' | 'conflict' | 'org' | 'category' | 'record' | 'kin' | 'reign';
+
+/** Версійний вектор: лічильник правок кожного пристрою (для виявлення конфліктів). */
+export type VV = Record<string, number>;
+
+export interface Entity {
+  id: string;
+  kind: Kind;
+  /** Час останньої зміни та створення (мс). */
+  u: number;
+  c: number;
+  vv: VV;
+  del?: number;
+  purged?: boolean;
+  // Решта полів залежить від виду запису (див. SCHEMA).
+  [field: string]: any;
+}
+
+export const SCHEMA: Record<Kind, Record<string, unknown>> = {
+  project: { name: '', eras: [], hidden: [] },
+  state: {
+    name: '', altNames: '', nameOrigin: '', type: '', peopleIds: [], capital: '', territory: '', summary: '', status: '',
+    fDate: '', fPeriod: '', fFounders: '', fFounderIds: [], fOrigin: '', fReason: '', fCircumstances: '',
+    fTerritories: '', fSystem: '', fReligionIds: [], fNotes: '',
+    government: '', succession: '', dynastyIds: [], institutions: '', divisions: '', polFeatures: '',
+    religions: [], history: '', notes: '',
+  },
+  event: {
+    stateId: '', order: 0, title: '', dateStart: '', dateEnd: '', period: '', type: '', sortYear: '', line: '',
+    desc: '', causes: '', effects: '', participants: '', characterIds: [], stateIds: [], dynastyIds: [],
+    placeIds: [], orgIds: [], conflictIds: [], notes: '',
+  },
+  link: { from: '', to: '', type: 'Розпад', date: '', reason: '', territory: '', notes: '', eventId: '' },
+  character: {
+    name: '', nicknames: '', portraitId: '', gender: '', mark: '', born: '', died: '', origin: '', peopleIds: [],
+    relations: [], titles: '', stateIds: [], bio: '', notes: '',
+  },
+  dynasty: {
+    name: '', altNames: '', founderId: '', start: '', end: '', memberIds: [], stateIds: [], parentId: '',
+    branchFromId: '', successorId: '', endReason: '', history: '', notes: '',
+  },
+  religion: { name: '', altNames: '', founder: '', origin: '', deities: '', beliefs: '', spread: '', notes: '' },
+  people: { name: '', altNames: '', origin: '', desc: '', notes: '' },
+  period: { name: '', altNames: '', start: '', end: '', startYear: '', endYear: '', stateIds: [], desc: '', notes: '' },
+  place: { name: '', altNames: '', type: '', parentId: '', stateIds: [], desc: '', notes: '' },
+  conflict: {
+    name: '', altNames: '', type: '', start: '', end: '', startYear: '', endYear: '', sideA: '', sideB: '',
+    stateIds: [], characterIds: [], placeIds: [], causes: '', course: '', outcome: '', notes: '',
+  },
+  org: { name: '', altNames: '', type: '', founded: '', dissolved: '', leaderIds: [], memberIds: [], stateIds: [], desc: '', notes: '' },
+  category: { name: '', fields: [] },
+  record: { name: '', altNames: '', categoryId: '', values: {}, refIds: [], notes: '' },
+  // Родинний зв'язок. parent: a — батько/мати, b — дитина; partner і sibling — пара.
+  kin: { type: 'parent', a: '', b: '', role: '', nature: '', legit: '', start: '', end: '', ended: '', notes: '' },
+  // Місце в династичній послідовності.
+  reign: { dynastyId: '', characterId: '', stateId: '', role: '', title: '', start: '', end: '', order: 0, prevId: '', withId: '', notes: '' },
+};
+
+export const LINK_TYPES = ['Розпад', 'Відокремлення', 'Незалежність', 'Об’єднання', 'Завоювання', 'Поглинання', 'Відновлення', 'Спадкоємність'];
+export const PARENT_NATURE = ['Біологічне', 'Усиновлення', 'Прийомне', 'Спірне', 'Невстановлене'];
+export const PARTNER_NATURE = ['Шлюб', 'Партнерство', 'Позашлюбний зв’язок', 'Заручини'];
+export const PARTNER_ENDED = ['Розлучення', 'Смерть партнера', 'Анульовано', 'Розійшлися'];
+export const REIGN_ROLES = ['Правитель', 'Законний спадкоємець', 'Співправитель', 'Узурпатор', 'Регент', 'Спірний претендент'];
+
+export const KIND_LABEL: Record<Kind, string> = {
+  project: 'Всесвіт', state: 'Держава', event: 'Подія', link: 'Зв’язок держав', character: 'Персонаж', dynasty: 'Династія',
+  religion: 'Релігія', people: 'Народ', period: 'Період', place: 'Місце', conflict: 'Війна або конфлікт', org: 'Організація',
+  category: 'Власна категорія', record: 'Запис', kin: 'Родинний зв’язок', reign: 'Правління',
+};
+const UNNAMED: Partial<Record<Kind, string>> = {
+  state: 'Держава без назви', event: 'Подія без назви', character: 'Персонаж без імені', dynasty: 'Династія без назви',
+  religion: 'Релігія без назви', people: 'Народ без назви', period: 'Період без назви', place: 'Місце без назви',
+  conflict: 'Конфлікт без назви', org: 'Організація без назви', category: 'Категорія без назви', record: 'Запис без назви',
+};
+
+export const nameOf = (e: Entity | null | undefined): string =>
+  !e ? '—' : (((e.kind === 'event' ? e.title : e.name) as string) || '').trim() || UNNAMED[e.kind] || KIND_LABEL[e.kind];
+
+const str = (v: unknown) => (typeof v === 'string' ? v : v == null ? '' : String(v));
+export const okId = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_]{1,80}$/.test(v);
+const obj = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** Приводить об'єкт із бази чи файлу до очікуваної форми, щоб пошкоджені дані не ламали програму. */
+export function normalize(raw: any): Entity | null {
+  if (!obj(raw) || !okId(raw.id) || !Object.prototype.hasOwnProperty.call(SCHEMA, raw.kind)) return null;
+  const kind = raw.kind as Kind;
+  const vv: VV = {};
+  if (obj(raw.vv)) for (const [k, n] of Object.entries(raw.vv)) if (Number.isFinite(Number(n))) vv[k] = Number(n);
+  const e: Entity = { id: raw.id, kind, u: Number(raw.u) || 1, c: Number(raw.c) || Number(raw.u) || 1, vv };
+  if (raw.purged) return { ...e, purged: true };
+  if (raw.del) e.del = Number(raw.del) || 1;
+  for (const [k, def] of Object.entries(SCHEMA[kind])) {
+    const v = raw[k];
+    if (k === 'religions') {
+      e[k] = Array.isArray(v) ? v.filter((r) => obj(r) && okId(r.id)).map((r: any) => ({ id: r.id, status: str(r.status), influence: str(r.influence) })) : [];
+    } else if (k === 'relations') {
+      e[k] = Array.isArray(v) ? v.filter(obj).map((r) => ({ type: str(r.type), target: okId(r.target) ? r.target : '' })) : [];
+    } else if (k === 'eras') {
+      e[k] = Array.isArray(v) ? v.filter((r) => obj(r) && okId(r.id)).map((r: any) => ({ id: r.id, name: str(r.name), offset: str(r.offset), back: !!r.back })) : [];
+    } else if (k === 'fields') {
+      e[k] = Array.isArray(v) ? v.filter((r) => obj(r) && okId(r.id)).map((r: any) => ({ id: r.id, label: str(r.label), long: !!r.long })) : [];
+    } else if (k === 'values') {
+      e[k] = obj(v) ? Object.fromEntries(Object.entries(v).filter(([key]) => okId(key)).map(([key, x]) => [key, str(x)])) : {};
+    } else if (k === 'hidden') {
+      e[k] = Array.isArray(v) ? v.map(str) : [];
+    } else if (Array.isArray(def)) {
+      e[k] = Array.isArray(v) ? v.filter(okId) : [];
+    } else if (typeof def === 'number') {
+      e[k] = Number.isFinite(Number(v)) ? Number(v) : def;
+    } else {
+      e[k] = v === undefined ? def : str(v);
+    }
+  }
+  return e;
+}
+
+/** Переносить вільні «родинні зв'язки» з Kingdom Chronicle у справжні родинні записи. */
+export function migrateLegacy(items: Entity[]): Entity[] {
+  const byId = new Map(items.map((e) => [e.id, e]));
+  const seen = new Set<string>();
+  const out = [...items];
+  let n = 0;
+  const add = (type: 'parent' | 'partner', a: string, b: string, role: string, at: number) => {
+    const key = type === 'partner' ? `p:${[a, b].sort().join()}` : `c:${a}>${b}`;
+    if (a === b || seen.has(key)) return;
+    seen.add(key);
+    // Сталий ідентифікатор: повторний імпорт тієї самої копії не створить дублікатів.
+    const id = `kinm_${type === 'partner' ? [a, b].sort().join('_') : `${a}_${b}`}`.slice(0, 80);
+    const k = normalize({ id, kind: 'kin', type, a, b, role, nature: '', u: at, c: at + n++ });
+    if (k && !byId.has(k.id)) out.push(k);
+  };
+  for (const e of items) {
+      if (e.kind !== 'character' || e.purged) continue;
+      const rest: { type: string; target: string }[] = [];
+      for (const r of e.relations as { type: string; target: string }[]) {
+        const t = r.type.trim().toLocaleLowerCase('uk');
+        if (!byId.has(r.target)) { rest.push(r); continue; }
+        if (t === 'батько' || t === 'мати') add('parent', r.target, e.id, t === 'батько' ? 'Батько' : 'Мати', e.u);
+        else if (t === 'син' || t === 'донька') add('parent', e.id, r.target, '', e.u);
+        else if (t === 'чоловік' || t === 'дружина') add('partner', e.id, r.target, '', e.u);
+        else rest.push(r);
+      }
+      const i = out.findIndex((x) => x.id === e.id);
+      out[i] = { ...e, relations: rest };
+  }
+  return out;
+}
