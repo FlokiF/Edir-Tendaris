@@ -19,6 +19,7 @@ function title(e: Entity | undefined) {
   const n = (id: string) => (id ? nameOf(raw(id)) : 'невідомий');
   if (e.kind === 'link') return `${e.type}: ${n(e.from)} → ${n(e.to)}`;
   if (e.kind === 'kin') return `${n(e.a)} — ${n(e.b)}`;
+  if (e.kind === 'holding') return `${n(e.stateId)}: ${n(e.placeId)}`;
   if (e.kind === 'reign') return `${n(e.characterId)} (${n(e.dynastyId)})`;
   return nameOf(e);
 }

@@ -1,5 +1,6 @@
 // Взаємні посилання між усіма сутностями та глобальний пошук.
 import { everything, get, list, nameOf, project } from './store';
+import { ownerIds, holdingsOfPlace } from './geo';
 import { parseYear } from './dates';
 import type { Entity, Kind } from './model';
 
@@ -13,7 +14,9 @@ function strings(v: unknown, out: string[]) {
   else if (v && typeof v === 'object') Object.values(v).forEach((x) => strings(x, out));
   return out;
 }
-const fields = (e: Entity) => strings(Object.entries(e).filter(([k]) => !SKIP.has(k)).map(([, v]) => v), []);
+// Належність місця державам беремо із записів володіння, а не зі старого поля.
+const fields = (e: Entity) => strings(Object.entries(e).filter(([k]) => !SKIP.has(k) && !(e.kind === 'place' && k === 'stateIds')).map(([, v]) => v),
+  e.kind === 'place' ? holdingsOfPlace(e.id).map((h) => h.stateId as string) : []);
 
 const CARD: Kind[] = ['state', 'event', 'character', 'dynasty', 'religion', 'people', 'period', 'place', 'conflict', 'org', 'record'];
 export const cards = () => everything().filter((e) => !e.del && CARD.includes(e.kind));
@@ -32,7 +35,7 @@ export function mentions(target: Entity): Entity[] {
 export interface Filters { q: string; kinds: Kind[]; stateId: string; dynastyId: string; periodId: string; from: string; to: string }
 
 const statesOf = (e: Entity): string[] => [
-  ...(e.kind === 'state' ? [e.id] : []), ...(e.stateIds || []), e.stateId || '',
+  ...(e.kind === 'state' ? [e.id] : []), ...(e.kind === 'place' ? ownerIds(e.id) : e.stateIds || []), e.stateId || '',
   ...(e.kind === 'people' ? list('state').filter((s) => s.peopleIds.includes(e.id)).map((s) => s.id) : []),
   ...(e.kind === 'religion' ? list('state').filter((s) => s.religions.some((r: any) => r.id === e.id)).map((s) => s.id) : []),
   ...(e.kind === 'dynasty' ? list('state').filter((s) => s.dynastyIds.includes(e.id)).map((s) => s.id) : []),

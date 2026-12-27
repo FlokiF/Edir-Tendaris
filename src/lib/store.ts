@@ -112,8 +112,11 @@ function commit(e: Entity) {
 }
 
 export function create(kind: Kind, data: Record<string, unknown> = {}): string {
+  return createWithId(kind, kind === 'project' ? 'project' : newId(kind === 'record' ? 'x' : kind), data);
+}
+/** Запис зі сталим ідентифікатором (однаковим на всіх пристроях). */
+export function createWithId(kind: Kind, id: string, data: Record<string, unknown> = {}): string {
   if (refuse()) return '';
-  const id = kind === 'project' ? 'project' : newId(kind === 'record' ? 'x' : kind);
   const u = stamp(ents[id]);
   commit(normalize({ ...SCHEMA[kind], ...data, id, kind, u, c: u, vv: ents[id]?.vv || {} })!);
   emit();

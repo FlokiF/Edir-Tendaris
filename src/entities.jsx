@@ -4,6 +4,8 @@ import { get, list, create, patch, trash, restore, nameOf, addAttachment, attach
 import { Field, Picker, Empty, confirmBox, toast, go, hrefFor } from './ui';
 import { dateLabel, allEvents, EventDrawer, EventSearch, addEvent } from './timeline';
 import KinPanel from './views/KinPanel';
+import { PlacesField, PlaceLinks } from './views/Geo';
+import { PLACE_TYPES, pathOf, placeRefs, byTypeThenName } from './lib/geo';
 import Extras from './views/Extras';
 
 const RELATIONS = ['Дід', 'Баба', 'Онук', 'Онука', 'Дядько', 'Тітка', 'Опікун', 'Наставник', 'Учень', 'Суперник'];
@@ -112,6 +114,7 @@ export function CharacterForm({ c, kinFirst }) {
       {f('origin', 'Походження', { long: true, rows: 2 })}
       {p('peopleIds', 'Раса або народ', 'people')}
       {p('stateIds', 'Держави', 'state')}
+      <PlacesField e={c} label="Місця в біографії" />
       <Picker label="Династія" kind="dynasty" ids={dyns} onChange={(next) => {
         list('dynasty').forEach((d) => {
           const has = d.memberIds.includes(c.id), want = next.includes(d.id);
@@ -236,23 +239,30 @@ function PeriodForm({ x }) {
       {f('start', 'Початок')}{f('end', 'Кінець')}
       {f('startYear', 'Рік початку на осі (число)', { placeholder: 'якщо з дати не видно' })}{f('endYear', 'Рік кінця на осі (число)')}
       {p('stateIds', 'Стосується держав (порожньо = всього світу)', 'state')}
+      <PlacesField e={x} />
       {f('desc', 'Опис', { long: true, rows: 8 })}{f('notes', 'Нотатки', { long: true })}
     </div>
   );
 }
 
+function Linked({ label, items }) {
+  if (!items.length) return null;
+  return <div className="field wide"><span className="lbl">{label}</span><div className="chips">{items.map((y) => <button className="chip solo" key={y.id} onClick={() => go(hrefFor(y))}>{nameOf(y)}</button>)}</div></div>;
+}
+
 function PlaceForm({ x }) {
-  const f = field(x), p = picker(x), one = single(x);
-  const inside = list('place').filter((y) => y.parentId === x.id);
-  const events = allEvents().filter((e) => e.placeIds.includes(x.id));
+  const f = field(x);
+  const refs = placeRefs(x.id);
   return (
     <div className="form">
       {f('name', 'Назва')}{f('altNames', 'Інші назви')}
-      {f('type', 'Тип', { suggestions: ['Континент', 'Край', 'Провінція', 'Місто', 'Фортеця', 'Гори', 'Річка', 'Море', 'Ліс', 'Острів'] })}
-      {one('parentId', 'Входить до', 'place', { exclude: [x.id] })}
-      {inside.length > 0 && <div className="field wide"><span className="lbl">Містить</span><div className="chips">{inside.map((y) => <button className="chip solo" key={y.id} onClick={() => go(hrefFor(y))}>{nameOf(y)}</button>)}</div></div>}
-      {p('stateIds', 'Держави', 'state')}
-      <EventList events={events} />
+      {f('type', 'Тип', { suggestions: PLACE_TYPES })}
+      <PlaceLinks x={x} />
+      <EventList events={refs.events} />
+      <Linked label="Війни та конфлікти" items={refs.conflicts} />
+      <Linked label="Персонажі" items={refs.characters} />
+      <Linked label="Організації" items={refs.orgs} />
+      <Linked label="Історичні періоди" items={refs.periods} />
       {f('desc', 'Опис', { long: true, rows: 8 })}{f('notes', 'Нотатки', { long: true })}
     </div>
   );
@@ -267,7 +277,7 @@ function ConflictForm({ x }) {
       {f('start', 'Початок')}{f('end', 'Кінець')}
       {f('startYear', 'Рік початку на осі (число)')}
       {f('sideA', 'Одна сторона', { long: true, rows: 2 })}{f('sideB', 'Інша сторона', { long: true, rows: 2 })}
-      {p('stateIds', 'Держави-учасниці', 'state')}{p('characterIds', 'Персонажі', 'character')}{p('placeIds', 'Місця', 'place')}
+      {p('stateIds', 'Держави-учасниці', 'state')}{p('characterIds', 'Персонажі', 'character')}<PlacesField e={x} />
       {f('causes', 'Причини', { long: true })}{f('course', 'Перебіг', { long: true, rows: 8 })}{f('outcome', 'Підсумок і наслідки', { long: true })}
       <EventList events={allEvents().filter((e) => e.conflictIds.includes(x.id))} />
       {f('notes', 'Нотатки', { long: true })}
@@ -283,6 +293,7 @@ function OrgForm({ x }) {
       {f('type', 'Тип', { suggestions: ['Орден', 'Гільдія', 'Фракція', 'Партія', 'Культ', 'Таємне товариство', 'Найманці'] })}
       {f('founded', 'Засновано')}{f('dissolved', 'Припинила існування')}
       {p('leaderIds', 'Очільники', 'character')}{p('memberIds', 'Члени', 'character')}{p('stateIds', 'Держави', 'state')}
+      <PlacesField e={x} />
       <EventList events={allEvents().filter((e) => e.orgIds.includes(x.id))} />
       {f('desc', 'Опис', { long: true, rows: 8 })}{f('notes', 'Нотатки', { long: true })}
     </div>
@@ -325,11 +336,15 @@ export function EntityPage({ section, id, category }) {
   const cfg = category ? { kind: 'record', title: nameOf(cat), add: 'Додати запис', empty: 'Записи вашої власної категорії.' } : SECTIONS[section];
   const base = category ? `cat-${category}` : section;
   const [q, setQ] = useState('');
+  const [type, setType] = useState('');
   if (category && !cat) return <div className="page"><Empty title="Такої категорії немає" /></div>;
   const items = list(cfg.kind).filter((e) => !category || e.categoryId === category);
-  const shown = items.filter((e) => `${nameOf(e)} ${e.altNames || ''} ${e.nicknames || ''}`.toLocaleLowerCase('uk').includes(q.trim().toLocaleLowerCase('uk')));
+  const places = cfg.kind === 'place';
+  const types = places ? [...new Set(items.map((e) => e.type).filter(Boolean))] : [];
+  const matched = items.filter((e) => (!type || e.type === type) && `${nameOf(e)} ${e.altNames || ''} ${e.nicknames || ''}`.toLocaleLowerCase('uk').includes(q.trim().toLocaleLowerCase('uk')));
+  const shown = places ? [...matched].sort(byTypeThenName) : matched;
   const cur = id ? get(id) : null;
-  const add = () => go(`${base}-${create(cfg.kind, category ? { categoryId: category } : {})}`);
+  const add = () => { const created = create(cfg.kind, category ? { categoryId: category } : {}); if (created) go(`${base}-${created}`); };
   const remove = async () => {
     if (!(await confirmBox({ title: `Видалити «${nameOf(cur)}»?`, text: 'Запис потрапить у кошик разом зі зв’язками, і його можна буде повернути.' }))) return;
     const rid = cur.id;
@@ -343,10 +358,12 @@ export function EntityPage({ section, id, category }) {
         <h1>{cfg.title}</h1>
         <button className="btn primary" onClick={section === 'events' ? () => addEvent('', null, null) : add}>{cfg.add}</button>
         {section === 'events' ? <EventSearch /> : items.length > 3 && <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Пошук за назвою" aria-label="Пошук за назвою" />}
+        {types.length > 1 && <select aria-label="Тип місця" value={type} onChange={(e) => setType(e.target.value)}><option value="">усі типи</option>{types.map((t) => <option key={t}>{t}</option>)}</select>}
         <div className="list">
           {(section === 'events' ? allEvents() : shown).map((e) => (
             <button key={e.id} aria-current={e.id === id ? 'page' : undefined} onClick={() => go(`${base}-${e.id}`)}>
               {section === 'events' && <span className="date">{dateLabel(e) || 'без дати'}</span>}<span>{nameOf(e)}</span>
+              {places && (e.type || e.parentId) && <span className="muted">{[e.type, pathOf(e)].filter(Boolean).join(' · ')}</span>}
             </button>
           ))}
         </div>

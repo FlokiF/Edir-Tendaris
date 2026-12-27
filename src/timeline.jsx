@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { get, list, create, patch, patchMany, trash, restore, nameOf, project } from './lib/store';
 import { parseYear } from './lib/dates';
 import { Field, Picker, Empty, Zoom, usePan, usePref, confirmBox, toast, go } from './ui.jsx';
+import { PlacesField } from './views/Geo';
 import Extras from './views/Extras';
 
 export const EVENT_TYPES = ['Заснування', 'Війна', 'Революція', 'Династична зміна', 'Релігійна реформа', 'Катастрофа', 'Відкриття', 'Розпад', 'Об’єднання', 'Угода'];
@@ -252,7 +253,7 @@ export function EventDrawer({ stateId, event, onClose }) {
           <Picker label="Пов’язані персонажі" kind="character" ids={e.characterIds} onChange={set('characterIds')} />
           <Picker label="Пов’язані держави" kind="state" ids={e.stateIds} exclude={[e.stateId]} onChange={set('stateIds')} />
           <Picker label="Пов’язані династії" kind="dynasty" ids={e.dynastyIds} onChange={set('dynastyIds')} />
-          <Picker label="Місця" kind="place" ids={e.placeIds} onChange={set('placeIds')} />
+          <PlacesField e={e} />
           <Picker label="Війни та конфлікти" kind="conflict" ids={e.conflictIds} onChange={set('conflictIds')} />
           <Picker label="Організації та фракції" kind="org" ids={e.orgIds} onChange={set('orgIds')} />
           <Field label="Додаткові нотатки" value={e.notes} onChange={set('notes')} long />

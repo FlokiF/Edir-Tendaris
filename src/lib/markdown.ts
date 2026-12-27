@@ -1,6 +1,7 @@
 // Формування Markdown для Obsidian. Виводяться лише заповнені дані.
 import { get, list, alive, nameOf, project } from './store';
 import { familyOf, parentRole } from './kin';
+import { ownerIds, placeIdsOf, holdingsOfPlace } from './geo';
 import { parseYear } from './dates';
 import type { Entity, Kind } from './model';
 
@@ -57,7 +58,7 @@ function characterBody(c: Entity, w: W) {
   const events = eventsSorted().filter((e) => e.characterIds.includes(c.id));
   return w.body([
     w.item('Прізвища та інші імена', c.nicknames), w.item('Стать', c.gender), w.item('Дата народження', c.born), w.item('Дата смерті', c.died),
-    w.item('Раса або народ', w.links(c.peopleIds)), w.item('Титули', c.titles), w.item('Держави', w.links(c.stateIds)),
+    w.item('Раса або народ', w.links(c.peopleIds)), w.item('Титули', c.titles), w.item('Держави', w.links(c.stateIds)), w.item('Місця', w.links(c.placeIds)),
     w.item('Династія', dyns.map(w.link).join(', ')), w.item('Правління', reigns),
     w.item('Батько', parents('Батько')), w.item('Мати', parents('Мати')), w.item('З батьків', parents('')),
     w.item('Партнери', f.partners.map((p) => who(p.other) + tail(p.rec!.nature, p.rec!.start && `з ${p.rec!.start}`, p.rec!.end && `до ${p.rec!.end}`, p.rec!.ended)).join('; ')),
@@ -150,6 +151,7 @@ function stateBody(s: Entity, w: W, details: boolean) {
     ], '\n\n')],
     ['Персонажі', details ? w.join(chars.map((c) => w.sub(w.link(c), characterBody(c, w))), '\n\n') : w.join(chars.map((c) => `- ${w.link(c)}`))],
     ['Династії', details ? w.join(dyns.map((d) => w.sub(w.link(d), dynastyBody(d, w))), '\n\n') : w.join(dyns.map((d) => `- ${w.link(d)}`))],
+    ['Географія', w.join(alive(placeIdsOf(s.id)).map((p) => `- ${w.link(p)}${p.type ? ` — ${p.type}` : ''}`))],
     ['Додаткові нотатки', s.notes.trim()],
   ];
   return sections.filter(([, t]) => t).map(([title, text], i) => `## ${i + 1}. ${title}\n\n${text}`).join('\n\n');
@@ -167,16 +169,17 @@ export function entityMarkdown(e: Entity, names = noteNames(), details = true): 
     case 'event': body = eventBody(e, w); break;
     case 'people': body = w.body([w.item('Інші назви', e.altNames), w.item('Держави', list('state').filter((s) => s.peopleIds.includes(e.id)).map(w.link).join(', '))],
       [w.block('Походження', e.origin), w.block('Опис', e.desc), w.block('Нотатки', e.notes)]); break;
-    case 'period': body = w.body([w.item('Інші назви', e.altNames), w.item('Початок', e.start), w.item('Кінець', e.end), w.item('Держави', w.links(e.stateIds))],
+    case 'period': body = w.body([w.item('Інші назви', e.altNames), w.item('Початок', e.start), w.item('Кінець', e.end), w.item('Держави', w.links(e.stateIds)), w.item('Місця', w.links(e.placeIds))],
       [w.block('Опис', e.desc), w.block('Нотатки', e.notes)]); break;
     case 'place': { const up = get(e.parentId); body = w.body([w.item('Інші назви', e.altNames), w.item('Тип', e.type), w.item('Входить до', up ? w.link(up) : ''),
-      w.item('Містить', list('place').filter((p) => p.parentId === e.id).map(w.link).join(', ')), w.item('Держави', w.links(e.stateIds))],
+      w.item('Містить', list('place').filter((p) => p.parentId === e.id).map(w.link).join(', ')), w.item('Держави', w.links(ownerIds(e.id))),
+      w.item('Раніше належало', w.links([...new Set<string>(holdingsOfPlace(e.id).filter((h) => h.ended).map((h) => h.stateId))]))],
       [w.block('Опис', e.desc), w.block('Нотатки', e.notes)]); break; }
     case 'conflict': body = w.body([w.item('Інші назви', e.altNames), w.item('Тип', e.type), w.item('Початок', e.start), w.item('Кінець', e.end),
       w.item('Держави', w.links(e.stateIds)), w.item('Персонажі', w.links(e.characterIds)), w.item('Місця', w.links(e.placeIds))],
       [w.block('Одна сторона', e.sideA), w.block('Інша сторона', e.sideB), w.block('Причини', e.causes), w.block('Перебіг', e.course), w.block('Підсумок', e.outcome), w.block('Нотатки', e.notes)]); break;
     case 'org': body = w.body([w.item('Інші назви', e.altNames), w.item('Тип', e.type), w.item('Засновано', e.founded), w.item('Припинила існування', e.dissolved),
-      w.item('Очільники', w.links(e.leaderIds)), w.item('Члени', w.links(e.memberIds)), w.item('Держави', w.links(e.stateIds))],
+      w.item('Очільники', w.links(e.leaderIds)), w.item('Члени', w.links(e.memberIds)), w.item('Держави', w.links(e.stateIds)), w.item('Місця', w.links(e.placeIds))],
       [w.block('Опис', e.desc), w.block('Нотатки', e.notes)]); break;
     case 'record': {
       const cat = get(e.categoryId);

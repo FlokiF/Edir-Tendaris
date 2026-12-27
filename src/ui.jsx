@@ -1,6 +1,6 @@
 // Спільні елементи інтерфейсу.
 import React, { useState, useEffect, useRef, useId } from 'react';
-import { get, list, create, nameOf } from './lib/store';
+import { get, list, create, nameOf, KIND_LABEL } from './lib/store';
 
 /* ---------- Навігація через #hash ---------- */
 export function useRoute() {
@@ -34,6 +34,7 @@ export function hrefFor(e) {
     case 'link': return `s-${e.from}-links`;
     case 'reign': return `dtree-${e.dynastyId}`;
     case 'kin': return `tree-${e.b}`;
+    case 'holding': return `places-${e.placeId}`;
     case 'category': return `cat-${e.id}`;
     default: return 'options';
   }
@@ -45,7 +46,19 @@ let setToast = null;
 export function confirmBox(opts) {
   return new Promise((resolve) => setDialog({ ...opts, resolve }));
 }
+/** @param {string} text @param {{ label: string, run: () => void } | null} [action] */
 export function toast(text, action) { setToast({ text, action, key: Date.now() }); }
+
+/** Створити запис за назвою, але спершу спитати, якщо такий уже є. Порожній рядок — передумали. */
+export async function createNamed(kind, name, extra = {}) {
+  const wanted = name.trim();
+  const same = list(kind).find((e) => nameOf(e).trim().toLocaleLowerCase('uk') === wanted.toLocaleLowerCase('uk'));
+  if (same && wanted && kind !== 'event') {
+    const answer = await confirmBox({ title: `${KIND_LABEL[kind]} «${nameOf(same)}» уже є`, text: 'Щоб не плодити дублікатів, використайте наявний запис. Якщо це справді інший, створіть окремий.', ok: 'Використати наявний', alt: 'Створити окремий', tone: 'primary' });
+    if (answer !== 'alt') return answer ? same.id : '';
+  }
+  return create(kind, kind === 'event' ? { title: wanted, ...extra } : { name: wanted, ...extra });
+}
 
 export function Overlays() {
   const [dlg, sd] = useState(null);
@@ -75,7 +88,8 @@ export function Overlays() {
             )}
             <div className="row end">
               <button className="btn ghost" onClick={() => close(false)} autoFocus={!dlg.requireWord}>Скасувати</button>
-              <button className="btn danger" disabled={dlg.requireWord && typed.trim() !== dlg.requireWord} onClick={() => close(true)}>{dlg.ok || 'Видалити'}</button>
+              {dlg.alt && <button className="btn" onClick={() => close('alt')}>{dlg.alt}</button>}
+              <button className={`btn ${dlg.tone || 'danger'}`} disabled={dlg.requireWord && typed.trim() !== dlg.requireWord} onClick={() => close(true)}>{dlg.ok || 'Видалити'}</button>
             </div>
           </div>
         </div>
@@ -118,10 +132,12 @@ export function Picker({ label, kind, ids, onChange, onRemove = undefined, singl
   const chosen = ids.map(get).filter(Boolean);
   const options = list(kind).filter((e) => !ids.includes(e.id) && !exclude.includes(e.id));
   const add = (id) => onChange(single ? [id] : [...ids, id]);
-  const submit = () => {
+  const submit = async () => {
     const name = (draft || '').trim();
-    if (name) add(create(kind, kind === 'event' ? { title: name } : { name }));
     setDraft(null);
+    if (!name) return;
+    const id = await createNamed(kind, name);
+    if (id && !ids.includes(id)) add(id);
   };
   const remove = async (id) => {
     if (onRemove && !(await onRemove(id))) return;

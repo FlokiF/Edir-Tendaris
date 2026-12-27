@@ -51,7 +51,7 @@ function ConflictCard({ id, c }: { id: string; c: Conflict }) {
     create(theirs.kind, { ...data, [field]: `${nameOf(theirs)} (версія з «${c.from}»)` });
     await done(mine);
   };
-  const copyable = !['project', 'kin', 'reign', 'link'].includes(mine.kind) && !theirs.purged && !theirs.del;
+  const copyable = !['project', 'kin', 'reign', 'link', 'holding'].includes(mine.kind) && !theirs.purged && !theirs.del;
   return (
     <div className="card conflict">
       <h4>{KIND_LABEL[mine.kind]}: {nameOf(mine.purged ? theirs : mine)}</h4>

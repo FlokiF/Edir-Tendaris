@@ -7,6 +7,8 @@ import { Graph, LinkEditor, NewLink, liveLinks } from './genealogy.jsx';
 import { ExportPanel } from './views/ObsidianPage';
 import Atlas from './views/Atlas';
 import Extras from './views/Extras';
+import { StateGeography } from './views/Geo';
+import { placeIdsOf } from './lib/geo';
 const { useState } = React;
 
 const TYPES = ['Королівство', 'Імперія', 'Республіка', 'Князівство', 'Герцогство', 'Конфедерація', 'Місто-держава', 'Ханство', 'Теократія'];
@@ -148,7 +150,7 @@ function Structure({ s }) {
   const links = liveLinks();
   const preds = links.filter((l) => l.to === s.id).map((l) => get(l.from));
   const succs = links.filter((l) => l.from === s.id).map((l) => get(l.to));
-  const any = [s.capital, s.territory, s.government, s.succession, s.institutions, s.divisions, s.polFeatures, s.summary, s.fDate].some((v) => v.trim()) || dyns.length || chars.length || religions.length || preds.length || succs.length || s.peopleIds.length;
+  const any = [s.capital, s.territory, s.government, s.succession, s.institutions, s.divisions, s.polFeatures, s.summary, s.fDate].some((v) => v.trim()) || dyns.length || chars.length || religions.length || preds.length || succs.length || s.peopleIds.length || placeIdsOf(s.id).length;
   if (!any) {
     return (
       <div className="page"><Empty title="Структуру ще не описано"><p>Заповніть відомості про державу, і тут з’явиться її загальна картина.</p><button className="btn primary" onClick={() => go(`s-${s.id}-info`)}>Перейти до відомостей</button></Empty></div>
@@ -167,7 +169,9 @@ function Structure({ s }) {
             </div>
           ))}
         </Block>
-        <Block title="Землі" rows={[['Столиця', s.capital], ['Територія', s.territory], ['Адміністративний поділ', s.divisions]]} />
+        <Block title="Землі" rows={[['Столиця', s.capital], ['Територія', s.territory], ['Адміністративний поділ', s.divisions]]}>
+          {placeIdsOf(s.id).length > 0 ? <Refs items={alive(placeIdsOf(s.id))} /> : null}
+        </Block>
         <Block title="Люди" rows={[]}>
           {(s.peopleIds.length > 0 || chars.length > 0) ? <div><Refs items={alive(s.peopleIds)} /><Refs items={chars} /></div> : null}
         </Block>
@@ -216,7 +220,7 @@ function Links({ s }) {
   );
 }
 
-const TABS = [['road', 'Хронологія'], ['time', 'За датами'], ['info', 'Відомості'], ['struct', 'Структура'], ['links', 'Зв’язки'], ['md', 'Obsidian']];
+const TABS = [['road', 'Хронологія'], ['time', 'За датами'], ['info', 'Відомості'], ['struct', 'Структура'], ['geo', 'Географія'], ['links', 'Зв’язки'], ['md', 'Obsidian']];
 
 export function StatePage({ id, tab, eventId }) {
   const s = get(id);
@@ -232,7 +236,7 @@ export function StatePage({ id, tab, eventId }) {
             {TABS.map(([k, t]) => <button key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => go(`s-${id}-${k}`)}>{t}</button>)}
           </nav>
         </div>
-        {tab === 'info' ? <Info key={id} s={s} /> : tab === 'struct' ? <Structure s={s} /> : tab === 'links' ? <Links key={id} s={s} /> : tab === 'md' ? <div className="page narrow"><ExportPanel entity={s} /></div> : tab === 'time' ? <Atlas key={id} only={id} /> : <Timeline key={id} state={s} eventId={eventId} />}
+        {tab === 'info' ? <Info key={id} s={s} /> : tab === 'geo' ? <StateGeography key={id} s={s} /> : tab === 'struct' ? <Structure s={s} /> : tab === 'links' ? <Links key={id} s={s} /> : tab === 'md' ? <div className="page narrow"><ExportPanel entity={s} /></div> : tab === 'time' ? <Atlas key={id} only={id} /> : <Timeline key={id} state={s} eventId={eventId} />}
       </div>
       {ev && <EventDrawer stateId={id} event={ev} />}
     </div>

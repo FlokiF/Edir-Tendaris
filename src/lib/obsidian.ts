@@ -2,6 +2,7 @@
 import { backend } from './backend';
 import { settings, setSetting, list, get, create, patch, nameOf, flush } from './store';
 import { addParent, addPartner, familyOf } from './kin';
+import { hold, ownerIds } from './geo';
 import type { Note } from './markdown';
 import type { Entity, Kind } from './model';
 
@@ -214,6 +215,7 @@ export async function importNotes(choices: Choice[]) {
         } else if (['держави', 'держава'].includes(label)) {
           const s = findByName(name, 'state');
           if (s && me.kind === 'event') { if (!get(id)!.stateId) { patch(id, { stateId: s.id }); linked++; } }
+          else if (s && me.kind === 'place') { if (!ownerIds(id).includes(s.id)) { hold(id, s.id); linked++; } }
           else if (s && Array.isArray(me.stateIds)) add(me, 'stateIds', s.id);
         } else if (['раса або народ', 'народ / раса'].includes(label) && Array.isArray(me.peopleIds)) {
           const p = findByName(name, 'people');

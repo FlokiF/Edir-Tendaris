@@ -473,3 +473,18 @@ details.join > * { margin-top: 8px; }
 .notice { border-color: var(--gold); }
 .notice ul { margin: 0; padding-left: 20px; }
 .notice .linklike { font-size: 1em; color: var(--text); }
+
+/* ---------- Географія та вікно вибору ---------- */
+.pick-scrim { z-index: 45; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.dialog.pick { width: min(720px, 100%); max-width: 720px; max-height: min(86vh, 760px); display: flex; flex-direction: column; gap: 10px; }
+.pick-list { overflow-y: auto; min-height: 120px; flex: 1; border: 1px solid var(--line); border-radius: 6px; padding: 4px; }
+.pick-list label { display: grid; grid-template-columns: 20px minmax(0, auto) 1fr; gap: 8px; align-items: baseline; padding: 5px 8px; border-radius: 4px; cursor: pointer; }
+.pick-list label:hover, .pick-list label.on { background: var(--raised); }
+.pick-list .pick-name { font-family: var(--serif); overflow-wrap: anywhere; }
+.pick-list .muted { font-size: .85rem; text-align: right; }
+.pick-list p { padding: 10px; }
+.row.holding { padding: 3px 0; }
+.row.holding input { width: 130px; }
+.row.holding.former { opacity: .75; }
+.row.holding .linklike, .breadcrumb .linklike { font-size: 1rem; color: var(--text); font-family: var(--serif); }
+.readonly .content .picker-open { display: none; }
