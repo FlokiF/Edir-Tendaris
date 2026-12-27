@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { list, get, nameOf, KIND_LABEL, type Kind } from '../lib/store';
 import { search, yearsOf, type Filters } from '../lib/refs';
 import { go, hrefFor } from '../ui';
+import Select from './Select';
 
 const KINDS: Kind[] = ['state', 'character', 'dynasty', 'event', 'religion', 'people', 'period', 'place', 'conflict', 'org', 'record'];
 const blank: Filters = { q: '', kinds: [], stateId: '', dynastyId: '', periodId: '', from: '', to: '' };
@@ -14,10 +15,10 @@ export default function SearchPage() {
   const results = search(f);
   const active = results.length > 0 || f.q.trim() || f.kinds.length || f.stateId || f.dynastyId || f.periodId || f.from || f.to;
   const pick = (label: string, key: 'stateId' | 'dynastyId' | 'periodId', kind: Kind) => (
-    <select aria-label={label} value={f[key]} onChange={(e) => set({ [key]: e.target.value })}>
+    <Select aria-label={label} value={f[key]} onChange={(e) => set({ [key]: e.target.value })}>
       <option value="">{label}: усі</option>
       {list(kind).map((e) => <option key={e.id} value={e.id}>{nameOf(e)}</option>)}
-    </select>
+    </Select>
   );
   return (
     <div className="page narrow">

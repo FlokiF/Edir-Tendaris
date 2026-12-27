@@ -2,6 +2,7 @@
 import React from 'react';
 import { list, patch, create, trash, restore, project, projectName, setProject, newId, everything, nameOf, status } from '../lib/store';
 import { Field, confirmBox, toast } from '../ui';
+import Appearance from './Appearance';
 import type { Era } from '../lib/dates';
 
 export const OPTIONAL: [string, string][] = [['chars', 'Персонажі'], ['dyns', 'Династії'], ['rels', 'Релігії'], ['peoples', 'Народи та раси'], ['history', 'Історія'], ['places', 'Географія'], ['orgs', 'Організації'], ['obsidian', 'Obsidian'], ['sync', 'Синхронізація']];
@@ -23,6 +24,10 @@ export default function SettingsPage() {
   return (
     <div className="page narrow">
       <h1>Налаштування</h1>
+      <h3>Вигляд</h3>
+      <p className="hint">Особисті параметри вашого акаунта: в інших акаунтів на цьому комп’ютері вони свої.</p>
+      <Appearance />
+      <h3>Цей всесвіт</h3>
       <Field label="Назва вашого всесвіту" value={projectName()} onChange={(v: string) => setProject({ name: v })} placeholder="необов’язково" />
 
       <h3>Літочислення</h3>

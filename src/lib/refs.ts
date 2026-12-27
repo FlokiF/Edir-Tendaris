@@ -1,4 +1,5 @@
 // Взаємні посилання між усіма сутностями та глобальний пошук.
+import { plainText } from './richtext';
 import { everything, get, list, nameOf, project } from './store';
 import { ownerIds, holdingsOfPlace } from './geo';
 import { parseYear } from './dates';
@@ -27,6 +28,8 @@ export function mentions(target: Entity): Entity[] {
     .map((s) => s.trim().toLocaleLowerCase('uk')).filter((s) => s.length > 1);
   return cards().filter((e) => e.id !== target.id && fields(e).some((s) => {
     if (s === target.id) return true;
+    // Посилання з редактора: [напис](#маршрут-із-ідентифікатором).
+    if (s.includes('](#') && new RegExp(`\\]\\(#[^)]*${target.id}(?![A-Za-z0-9])`).test(s)) return true;
     if (!s.includes('[[')) return false;
     return [...s.matchAll(/\[\[([^\]|#]+)/g)].some((m) => wiki.includes(m[1].trim().toLocaleLowerCase('uk')));
   }));
@@ -70,7 +73,7 @@ export function search(f: Filters): Entity[] {
     if (alt(e).toLocaleLowerCase('uk').includes(q)) return 0;
     const dates = [e.dateStart, e.dateEnd, e.born, e.died, e.fDate, e.start, e.end].filter(Boolean).join('\n').toLocaleLowerCase('uk');
     if (dates.includes(q)) return 1;
-    return fields(e).some((s) => s.toLocaleLowerCase('uk').includes(q)) ? 2 : -1;
+    return fields(e).some((s) => (s.includes('](') ? plainText(s) : s).toLocaleLowerCase('uk').includes(q)) ? 2 : -1;
   };
   return cards()
     .filter((e) => {

@@ -1,5 +1,6 @@
 // Розрахунок глобального атласу часу: доріжки держав, події, розгалуження, періоди.
 // Лише читає записи; порядок і дані хронологій держав не змінюються.
+import { plainText } from './richtext';
 import { parseYear, type Era } from './dates';
 import { nameOf, type Entity } from './model';
 
@@ -88,7 +89,7 @@ export function buildModel(src: Source): Model {
     const end = parseYear(e.dateEnd, eras);
     return {
       id: e.id, year, end: end !== null && end > year ? end : null, title: nameOf(e), type: String(e.type || '').trim(), cat: categoryOf(e.type || ''),
-      date: dateText(e), desc: String(e.desc || '').trim(), ownerId: stateById.has(e.stateId) ? e.stateId : '',
+      date: dateText(e), desc: plainText(String(e.desc || '')).trim(), ownerId: stateById.has(e.stateId) ? e.stateId : '',
     };
   };
   const visibleType = (e: Entity) => !src.hiddenTypes.has(String(e.type || '').trim());

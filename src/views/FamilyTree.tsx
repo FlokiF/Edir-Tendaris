@@ -7,6 +7,7 @@ import { parseYear, ticks, eraAt, type Era } from '../lib/dates';
 import { Empty, go, usePref } from '../ui';
 import Canvas from './Canvas';
 import { CharacterForm } from '../entities';
+import Select from './Select';
 
 const lifeDates = (c: any) => [c.born?.trim(), c.died?.trim()].filter(Boolean).join(' — ');
 
@@ -83,15 +84,15 @@ export default function FamilyTree({ rootId }: { rootId?: string }) {
       <div className="tree-main">
         <div className="toolbar">
           <button className="btn primary" onClick={() => setSelected(create('character'))}>Новий персонаж</button>
-          <select aria-label="Показати родину персонажа" value={rootId || ''} onChange={(e) => { setDynasty(''); go(e.target.value ? `tree-${e.target.value}` : 'tree'); }}>
+          <Select aria-label="Показати родину персонажа" value={rootId || ''} onChange={(e) => { setDynasty(''); go(e.target.value ? `tree-${e.target.value}` : 'tree'); }}>
             <option value="">Усі персонажі</option>
             {list('character').map((c) => <option key={c.id} value={c.id}>Родина: {nameOf(c)}</option>)}
-          </select>
+          </Select>
           {list('dynasty').length > 0 && (
-            <select aria-label="Фільтр за династією" value={dynasty} onChange={(e) => setDynasty(e.target.value)}>
+            <Select aria-label="Фільтр за династією" value={dynasty} onChange={(e) => setDynasty(e.target.value)}>
               <option value="">Усі династії</option>
               {list('dynasty').map((d) => <option key={d.id} value={d.id}>{nameOf(d)}</option>)}
-            </select>
+            </Select>
           )}
           <label className="check"><input type="checkbox" checked={byYear} onChange={(e) => setByYear(e.target.checked)} /> за роками народження</label>
           <label className="check"><input type="checkbox" checked={portraits} onChange={(e) => setPortraits(e.target.checked)} /> портрети</label>

@@ -13,6 +13,8 @@ export interface DeviceSettings {
   deviceId: string; deviceName: string; syncFolder: string; syncAuto: boolean; syncSkip: string[]; lastSync: number;
   vault: string; obsFiles: Record<string, { id: string; hash: string }>; conflicts: Record<string, Conflict>;
   /** Звіт про перенесення ролей батьків (один раз на всесвіт). */
+  /** Коли всесвіт уперше відкрили у 1.1.1 і скільки столиць зіставлено. */
+  upgrade111: { at: number; capitals: number } | null;
   migration110: { at: number; fixed: { kin: string; parent: string; child: string; from: string; to: string }[]; seen: boolean } | null;
 }
 
@@ -22,7 +24,7 @@ const subs = new Set<() => void>();
 const dirty = new Set<string>();
 
 export const settings: DeviceSettings = {
-  deviceId: '', deviceName: '', syncFolder: '', syncAuto: true, syncSkip: [], lastSync: 0, vault: '', obsFiles: {}, conflicts: {}, migration110: null,
+  deviceId: '', deviceName: '', syncFolder: '', syncAuto: true, syncSkip: [], lastSync: 0, vault: '', obsFiles: {}, conflicts: {}, migration110: null, upgrade111: null,
 };
 export const status = { saving: false, error: '', dataDir: '', ready: false, loadError: '' };
 
@@ -154,6 +156,9 @@ export function purge(id: string) {
       commit(next ? { ...ev, stateId: next, stateIds: ev.stateIds.filter((s: string) => s !== next), u: stamp(ev) } : tombstone(ev));
     });
   }
+  // Зникле назавжди місто лишає в держави свою назву текстом.
+  if (e.kind === 'place') live.filter((x) => x.kind === 'state' && x.capitalId === id)
+    .forEach((s) => commit({ ...s, capitalId: '', capital: String(s.capital || '').trim() || nameOf(e), u: stamp(s) }));
   live.filter((x) => (x.kind === 'link' && (x.from === id || x.to === id)) || (x.kind === 'kin' && (x.a === id || x.b === id))
     || (x.kind === 'reign' && (x.characterId === id || x.dynastyId === id)) || (x.kind === 'record' && x.categoryId === id)
     || (x.kind === 'holding' && (x.placeId === id || x.stateId === id)))
@@ -214,9 +219,9 @@ export async function boot(open?: Pick<Universe, 'id' | 'uid' | 'layout' | 'role
 }
 
 /* ---------- Резервна копія ---------- */
-/** Версія формату файлів копій і обміну. 3 — з географічними зв’язками та оригіналами портретів. */
-export const FILE_SCHEMA = 3;
-const NEW_FIELDS: Partial<Record<Kind, string[]>> = { character: ['placeIds', 'portraitSourceId', 'portraitCrop'], org: ['placeIds'], period: ['placeIds'] };
+/** Версія формату файлів копій і обміну. 4 — столиця як зв’язок і зображення всередині описів. */
+export const FILE_SCHEMA = 4;
+const NEW_FIELDS: Partial<Record<Kind, string[]>> = { character: ['placeIds', 'portraitSourceId', 'portraitCrop'], org: ['placeIds'], period: ['placeIds'], state: ['capitalId'] };
 /** Файл старої програми не знає нових полів: не даємо йому стерти те, що вже є тут. */
 export function keepNewFields(raw: any): any {
   const local = ents[raw?.id];
@@ -243,7 +248,7 @@ export function parseBackup(text: string): Parsed {
   const legacy = data?.app === 'kingdom-chronicle';
   if ((!legacy && data?.app !== 'edir-tendaris') || !Array.isArray(data.entities)) throw new Error('Це не резервна копія Едір - Тендаріс чи Kingdom Chronicle.');
   if (data.schema > FILE_SCHEMA) throw new Error('Копію створено новішою версією програми. Спершу оновіть Едір - Тендаріс.');
-  const source = !legacy && data.schema < 3 ? data.entities.map(keepNewFields) : data.entities;
+  const source = !legacy && data.schema < FILE_SCHEMA ? data.entities.map(keepNewFields) : data.entities;
   let items = source.map(normalize).filter((e: Entity | null) => e && !e.purged) as Entity[];
   const skipped = data.entities.filter((x: any) => !x?.purged).length - items.length;
   if (legacy) items = migrateLegacy(items);

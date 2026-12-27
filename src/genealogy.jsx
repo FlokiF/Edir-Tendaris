@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { get, list, create, patch, trash, restore, nameOf, LINK_TYPES } from './lib/store';
 import { Field, Zoom, usePan, confirmBox, toast, go, createNamed } from './ui.jsx';
 import { eventsOf, dateLabel } from './timeline.jsx';
+import Select from './views/Select';
 
 export const liveLinks = () => list('link').filter((l) => get(l.from) && get(l.to));
 
@@ -137,21 +138,21 @@ export function LinkEditor({ link }) {
       <div className="form">
         <div className="field">
           <label htmlFor={`${l.id}f`}>Попередник</label>
-          <select id={`${l.id}f`} value={l.from} onChange={(e) => patch(l.id, { from: e.target.value, eventId: '' })}>
+          <Select id={`${l.id}f`} value={l.from} onChange={(e) => patch(l.id, { from: e.target.value, eventId: '' })}>
             {states.filter((s) => s.id !== l.to).map((s) => <option key={s.id} value={s.id}>{nameOf(s)}</option>)}
-          </select>
+          </Select>
         </div>
         <div className="field">
           <label htmlFor={`${l.id}t`}>Наступник</label>
-          <select id={`${l.id}t`} value={l.to} onChange={(e) => set('to')(e.target.value)}>
+          <Select id={`${l.id}t`} value={l.to} onChange={(e) => set('to')(e.target.value)}>
             {states.filter((s) => s.id !== l.from).map((s) => <option key={s.id} value={s.id}>{nameOf(s)}</option>)}
-          </select>
+          </Select>
         </div>
         <div className="field">
           <label htmlFor={`${l.id}k`}>Тип зв’язку</label>
-          <select id={`${l.id}k`} value={l.type} onChange={(e) => set('type')(e.target.value)}>
+          <Select id={`${l.id}k`} value={l.type} onChange={(e) => set('type')(e.target.value)}>
             {LINK_TYPES.map((t) => <option key={t}>{t}</option>)}
-          </select>
+          </Select>
         </div>
         <Field label="Дата" value={l.date} onChange={set('date')} />
         <Field label="Причина" value={l.reason} onChange={set('reason')} long rows={2} />
@@ -159,10 +160,10 @@ export function LinkEditor({ link }) {
         <Field label="Нотатки" value={l.notes} onChange={set('notes')} long rows={2} />
         <div className="field wide">
           <label htmlFor={`${l.id}e`}>Показати розгалуження біля події попередника</label>
-          <select id={`${l.id}e`} value={l.eventId} onChange={(e) => set('eventId')(e.target.value)}>
+          <Select id={`${l.id}e`} value={l.eventId} onChange={(e) => set('eventId')(e.target.value)}>
             <option value="">(в кінці хронології)</option>
             {events.map((e) => <option key={e.id} value={e.id}>{[dateLabel(e), nameOf(e)].filter(Boolean).join(' — ')}</option>)}
-          </select>
+          </Select>
         </div>
       </div>
       <div className="row">
@@ -215,10 +216,10 @@ export function NewLink({ state }) {
         {!state && (
           <div className="field">
             <label htmlFor="nl-from">Попередник</label>
-            <select id="nl-from" value={from} onChange={(e) => setFrom(e.target.value)}>
+            <Select id="nl-from" value={from} onChange={(e) => setFrom(e.target.value)}>
               <option value="">Оберіть державу</option>
               {states.map((s) => <option key={s.id} value={s.id}>{nameOf(s)}</option>)}
-            </select>
+            </Select>
           </div>
         )}
         {mode === 'child' ? <Field label="Назва нащадка" value={name} onChange={setName} placeholder="можна додати пізніше" /> : (
@@ -226,24 +227,24 @@ export function NewLink({ state }) {
             {state && (
               <div className="field">
                 <label htmlFor="nl-dir">Інша держава є</label>
-                <select id="nl-dir" value={dirn} onChange={(e) => setDirn(e.target.value)}>
+                <Select id="nl-dir" value={dirn} onChange={(e) => setDirn(e.target.value)}>
                   <option value="out">наступником цієї</option>
                   <option value="in">попередником цієї</option>
-                </select>
+                </Select>
               </div>
             )}
             <div className="field">
               <label htmlFor="nl-other">{state ? 'Держава' : 'Наступник'}</label>
-              <select id="nl-other" value={other} onChange={(e) => setOther(e.target.value)}>
+              <Select id="nl-other" value={other} onChange={(e) => setOther(e.target.value)}>
                 <option value="">Оберіть державу</option>
                 {others.filter((s) => s.id !== source).map((s) => <option key={s.id} value={s.id}>{nameOf(s)}</option>)}
-              </select>
+              </Select>
             </div>
           </React.Fragment>
         )}
         <div className="field">
           <label htmlFor="nl-type">Тип зв’язку</label>
-          <select id="nl-type" value={type} onChange={(e) => setType(e.target.value)}>{LINK_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
+          <Select id="nl-type" value={type} onChange={(e) => setType(e.target.value)}>{LINK_TYPES.map((t) => <option key={t}>{t}</option>)}</Select>
         </div>
         <Field label="Дата" value={date} onChange={setDate} />
         <Field label="Причина" value={reason} onChange={setReason} long rows={2} />

@@ -2,25 +2,14 @@
 import React, { useEffect, useState } from 'react';
 import { backend } from '../lib/backend';
 import { session, signOut, applyScale, refreshUniverses } from '../lib/session';
-import { getPref, setPref, loadPrefs } from '../lib/prefs';
+import { loadPrefs, touchPrefs } from '../lib/prefs';
+import { writeSettingsFile, readSettingsFile, compareSettings } from '../lib/settingsFile';
+import Appearance from './Appearance';
 import { saveFile } from '../files';
-import { toast } from '../ui';
+import { toast, confirmBox } from '../ui';
 import { FolderField } from './ObsidianPage';
 
 const fail = (e: unknown) => toast(String(e));
-const TRANSFERABLE = /^(pref:|u:|defaultSyncFolder$)/;
-
-function Choice({ label, pref, initial, options }: { label: string; pref: string; initial: unknown; options: [unknown, string][] }) {
-  const [value, set] = useState(() => getPref(pref, initial));
-  return (
-    <label className="field">
-      <span>{label}</span>
-      <select value={JSON.stringify(value)} onChange={(e) => { const v = JSON.parse(e.target.value); set(v); setPref(pref, v); if (pref === 'ui-scale') applyScale(); }}>
-        {options.map(([v, t]) => <option key={t} value={JSON.stringify(v)}>{t}</option>)}
-      </select>
-    </label>
-  );
-}
 
 export default function AccountPage() {
   const me = session.account!;
@@ -49,18 +38,26 @@ export default function AccountPage() {
     try { await backend.auth.changePassword(pass.old, pass.next); setPass({ old: '', next: '', repeat: '' }); toast('Пароль змінено'); } catch (x) { fail(x); }
   };
   const exportSettings = async () => {
-    const settings = Object.fromEntries((await backend.settings.all()).filter(([k]) => TRANSFERABLE.test(k)));
-    await saveFile(`Налаштування ${me.nickname}.json`, JSON.stringify({ app: 'edir-tendaris-settings', version: 1, settings }, null, 1));
+    await saveFile(`Налаштування ${me.nickname}.json`, writeSettingsFile(me, await backend.settings.all()));
   };
   const importSettings = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
     file.text().then(async (text) => {
-      const data = JSON.parse(text.replace(/^\uFEFF/, ''));
-      if (data?.app !== 'edir-tendaris-settings' || typeof data.settings !== 'object') throw new Error('Це не файл налаштувань Едір - Тендаріс.');
-      for (const [k, v] of Object.entries(data.settings)) if (TRANSFERABLE.test(k) && typeof v === 'string') await backend.settings.set(k, v);
+      const data = readSettingsFile(text);
+      const { changed, replaced } = compareSettings(data, await backend.settings.all());
+      if (!changed.length) return toast('Ці налаштування вже застосовані.');
+      const foreign = data.account && data.account.id !== me.id;
+      // Без підтвердження не чіпаємо чужими чи іншими значеннями те, що вже налаштовано в цьому акаунті.
+      if ((foreign || replaced || !data.account) && !(await confirmBox({
+        title: foreign ? `Це налаштування іншого акаунта («${data.account!.nickname}»)` : 'Замінити налаштування?',
+        text: `В акаунті «${me.nickname}» зміниться параметрів: ${changed.length}, з них буде замінено наявні: ${replaced}. Інші акаунти не зміняться.`,
+        ok: 'Застосувати',
+      }))) return;
+      for (const [k, v] of changed) await backend.settings.set(k, v);
       loadPrefs(await backend.settings.all(), session.universe?.uid || '');
+      touchPrefs(changed.map(([k]) => k).filter((k) => k.startsWith('pref:')));
       applyScale();
       setRev(rev + 1);
       toast('Налаштування імпортовано. Папки обміну почнуть діяти після перезапуску програми.');
@@ -93,14 +90,8 @@ export default function AccountPage() {
       <div className="form"><FolderField label="Папка Google Drive / OneDrive" value={folder} onChange={(v) => { setFolder(v); void backend.settings.set('defaultSyncFolder', JSON.stringify(v)); }} /></div>
       {bound.map((b) => <p className="muted" key={b.name}>{b.name}: <span className="path">{b.folder}</span></p>)}
 
-      <h3>Типові параметри вигляду</h3>
-      <div className="form">
-        <Choice label="Хронологія держави" pref="dir" initial="v" options={[['v', 'вертикальна'], ['h', 'горизонтальна']]} />
-        <Choice label="Атлас часу" pref="atlas-dir" initial="h" options={[['h', 'горизонтальний'], ['v', 'вертикальний']]} />
-        <Choice label="Сімейні дерева: фон" pref="tree-light" initial={true} options={[[true, 'пергамент'], [false, 'темний']]} />
-        <Choice label="Портрети в деревах" pref="tree-portraits" initial={true} options={[[true, 'показувати'], [false, 'сховати']]} />
-        <Choice label="Масштаб інтерфейсу" pref="ui-scale" initial={1} options={[[0.9, '90%'], [1, '100%'], [1.1, '110%'], [1.25, '125%']]} />
-      </div>
+      <h3>Параметри вигляду</h3>
+      <Appearance />
 
       <h3>Перенесення налаштувань</h3>
       <p className="hint">Параметри вигляду та шляхи папок цього акаунта. Пароль і записи всесвітів у файл не потрапляють.</p>

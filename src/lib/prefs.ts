@@ -3,6 +3,8 @@ import { backend } from './backend';
 
 const values = new Map<string, unknown>();
 let universe = '';
+let loaded = false;
+let changedAt: Record<string, number> = {};
 const subs = new Set<() => void>();
 
 /** Параметри, які залежать від записів конкретного всесвіту (згорнуті гілки, приховані держави). */
@@ -11,13 +13,17 @@ const full = (key: string) => (PER_UNIVERSE.has(key) ? `pref:${universe}:${key}`
 
 export function loadPrefs(all: [string, string][], uid: string) {
   values.clear();
+  changedAt = {};
   universe = uid;
+  loaded = true;
   for (const [k, v] of all) {
+    if (k === 'prefsAt') { try { changedAt = { ...JSON.parse(v) }; } catch { /* почнемо спочатку */ } }
     if (!k.startsWith('pref:')) continue;
     try { values.set(k, JSON.parse(v)); } catch { /* типове значення */ }
   }
   subs.forEach((f) => f());
 }
+export const prefsLoaded = () => loaded;
 export function getPref<T>(key: string, initial: T): T {
   const k = full(key);
   return values.has(k) ? (values.get(k) as T) : initial;
@@ -27,6 +33,13 @@ export function setPref(key: string, value: unknown) {
   values.set(k, value);
   subs.forEach((f) => f());
   void backend.settings.set(k, JSON.stringify(value)).catch(() => {});
+  touchPrefs([k]);
+}
+/** Коли який параметр міняли: знадобиться, щоб об’єднувати налаштування з різних пристроїв. */
+export function touchPrefs(keys: string[]) {
+  const at = Date.now();
+  for (const k of keys) changedAt[k] = at;
+  void backend.settings.set('prefsAt', JSON.stringify(changedAt)).catch(() => {});
 }
 export const onPrefs = (f: () => void) => { subs.add(f); return () => void subs.delete(f); };
 

@@ -9,7 +9,7 @@ import { when } from './Extras';
 
 const FIELD: Record<string, string> = {
   name: 'Назва', title: 'Назва', altNames: 'Інші назви', nicknames: 'Прізвища та інші імена', desc: 'Опис', notes: 'Нотатки', history: 'Історія', bio: 'Біографія',
-  born: 'Народження', died: 'Смерть', origin: 'Походження', titles: 'Титули', gender: 'Стать', type: 'Тип', status: 'Статус', summary: 'Короткий опис', capital: 'Столиця',
+  born: 'Народження', died: 'Смерть', origin: 'Походження', titles: 'Титули', gender: 'Стать', type: 'Тип', status: 'Статус', summary: 'Короткий опис', capital: 'Столиця (напис)', capitalId: 'Столиця',
   territory: 'Територія', start: 'Початок', end: 'Кінець', dateStart: 'Дата', dateEnd: 'Дата завершення', del: 'Кошик', purged: 'Видалення',
   memberIds: 'Представники', founderId: 'Засновник', stateIds: 'Держави', characterIds: 'Персонажі', dynastyIds: 'Династії', religions: 'Релігії', order: 'Порядок',
 };
@@ -20,7 +20,7 @@ const fmt = (v: unknown): string => {
   if (Array.isArray(v)) return v.length ? v.map(fmt).join(', ') : '—';
   if (typeof v === 'object') return Object.values(v as object).map(fmt).join(' · ');
   if (typeof v === 'string' && raw(v)) return nameOf(raw(v));
-  return String(v);
+  return String(v).replace(/!\[([^\]|]*)[^\]]*\]\(att:\w+\)/g, '[зображення «$1»]');
 };
 type Pick = 'mine' | 'theirs' | 'both';
 const canCombine = (a: unknown, b: unknown) => (typeof a === 'string' && typeof b === 'string' && !!a && !!b) || (Array.isArray(a) && Array.isArray(b));

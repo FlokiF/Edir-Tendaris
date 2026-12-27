@@ -1,8 +1,9 @@
 // Obsidian: запис у Vault без перезапису чужого, та розпізнавання нотаток під час імпорту.
+import { IMAGE_DIR, fromObsidian, loadImages } from './noteImages';
 import { backend } from './backend';
 import { settings, setSetting, list, get, create, patch, nameOf, flush } from './store';
 import { addParent, addPartner, familyOf } from './kin';
-import { hold, ownerIds } from './geo';
+import { hold, ownerIds, matchCapital, setCapital } from './geo';
 import type { Note } from './markdown';
 import type { Entity, Kind } from './model';
 
@@ -46,10 +47,13 @@ export async function applyVault(vault: string, plan: VaultPlan, overwrite: Set<
   }
   for (const n of plan.same) files[`${vault}|${n.path}`] = { id: n.id, hash: hashText(n.text) };
   await setSetting('obsFiles', files);
+  // Файли зображень мають унікальні назви: наявні не чіпаємо, бракуючі додаємо.
+  const images = await loadImages([...chosen, ...plan.same].flatMap((n) => n.images));
+  for (const image of images.files) await backend.fsPutFile(vault, `${VAULT_DIR}/${IMAGE_DIR}/${image.file}`, image.data);
   // Старі файли перейменованих записів не видаляємо: лише повідомляємо про них.
   const now = new Map([...chosen, ...plan.same].map((n) => [n.id, n.path]));
   const stale = Object.entries(files).filter(([k, v]) => k.startsWith(`${vault}|`) && now.has(v.id) && k !== `${vault}|${now.get(v.id)}`).map(([k]) => k.slice(vault.length + 1));
-  return { written: chosen.length, unchanged: plan.same.length, skipped: plan.blocked.length - plan.blocked.filter((b) => overwrite.has(b.path)).length, stale };
+  return { written: chosen.length, images: images.files.length, missing: images.missing, unchanged: plan.same.length, skipped: plan.blocked.length - plan.blocked.filter((b) => overwrite.has(b.path)).length, stale };
 }
 
 /* ---------- Імпорт ---------- */
@@ -76,8 +80,8 @@ const LABELS: Partial<Record<Kind, Record<string, string>>> = {
 // Підписи, за якими посилання стають зв’язками.
 const LINK_LABELS = ['батько', 'мати', 'з батьків', 'партнери', 'партнер', 'чоловік', 'дружина', 'діти', 'династія', 'держави', 'держава', 'засновник', 'представники', 'раса або народ', 'народ / раса'];
 
-const wikiNames = (s: string) => [...s.matchAll(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/g)].map((m) => m[1].trim().split('/').pop()!.replace(/\.md$/, ''));
-const plain = (s: string) => s.replace(/\[\[[^\]|]*\|([^\]]*)\]\]/g, '$1').replace(/\[\[([^\]]*)\]\]/g, '$1');
+const wikiNames = (s: string) => [...s.matchAll(/(?<!!)\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/g)].map((m) => m[1].trim().split('/').pop()!.replace(/\.md$/, ''));
+const plain = (s: string) => s.replace(/!\[\[[^\]]*\]\]/g, '').replace(/\[\[[^\]|]*\|([^\]]*)\]\]/g, '$1').replace(/\[\[([^\]]*)\]\]/g, '$1');
 
 export function parseNote(path: string, source: string): Parsed {
   let text = norm(source).replace(/^\uFEFF/, '');
@@ -110,12 +114,22 @@ export function parseNote(path: string, source: string): Parsed {
     if (LINK_LABELS.includes(key) && found.length) { links[key] = [...(links[key] || []), ...found]; return true; }
     const field = labels[key];
     if (!field) return false;
+    // Столицю порівнюємо за назвою, тож посилання [[…]] стає звичайним текстом.
+    if (field === 'capital') { fields[field] = plain(v); return true; }
     fields[field] = fields[field] ? `${fields[field]}\n${v}` : v;
     return true;
   };
   for (const [k, v] of Object.entries(front)) if (!k.startsWith('tendaris') && k !== 'type') put(k, v);
 
   const lines = text.split('\n');
+  // Власні нотатки програми знаємо точно: довгий текст триває до наступного відомого підпису, хоч би які заголовки були всередині.
+  const own = !!front['tendaris-id'];
+  const endsBlock = (line: string) => {
+    if (!own) return /^(#{1,6}\s|\*\*[^*]+:\*\*)/.test(line);
+    const label = line.match(/^\*\*([^*]{1,60}?):\*\*\s*$/)?.[1].trim().toLocaleLowerCase('uk').replace(/'/g, '’');
+    if (label && labels[label]) return true;
+    return /^(## \d+\. |### .*\[\[)/.test(line);
+  };
   for (let i = 0; i < lines.length; i++) {
     const inline = lines[i].match(/^\s*(?:[-*]\s+)?\*\*([^*]{1,60}?):?\*\*:?\s*(.*)$/) || lines[i].match(/^\s*(?:[-*]\s+)?([\p{L}’' /]{2,40}):\s+(.+)$/u);
     const heading = lines[i].match(/^(#{2,6})\s+(.+)$/);
@@ -132,7 +146,7 @@ export function parseNote(path: string, source: string): Parsed {
       if (bullet) while (i + 1 < lines.length && /^ {2,}\S/.test(lines[i + 1])) value += `\n${lines[++i].slice(2)}`;
       else if (!value.trim()) {
         const block: string[] = [];
-        while (i + 1 < lines.length && !/^(#{1,6}\s|\*\*[^*]+:\*\*)/.test(lines[i + 1])) block.push(lines[++i]);
+        while (i + 1 < lines.length && !endsBlock(lines[i + 1])) block.push(lines[++i]);
         value = block.join('\n');
       }
       if (put(inline[1], value)) continue;
@@ -164,6 +178,7 @@ export interface Choice { note: Parsed; kind: Kind | ''; action: 'create' | 'fil
 export async function importNotes(choices: Choice[]) {
   await flush();
   await backend.snapshotCreate('before-obsidian-import');
+  const attachments = new Set(await backend.attachIds());
   const done: { c: Choice; id: string }[] = [];
   let created = 0, updated = 0;
   for (const c of choices) {
@@ -173,9 +188,11 @@ export async function importNotes(choices: Choice[]) {
     delete data.name;
     for (const k of Object.keys(data)) data[k] = data[k].trim();
     const textField = TEXT_FIELD[c.kind]!;
+    const extra = c.note.text;
     const existing = c.action === 'create' ? null : matchExisting(c.note, c.kind);
     // Нерозпізнаний текст не губимо; у нотатках, створених програмою, це лише службові заголовки.
-    if (c.note.text && !c.note.id) data[textField] = [data[textField], c.note.text].filter(Boolean).join('\n\n');
+    if (extra && !c.note.id) data[textField] = [data[textField], extra].filter(Boolean).join('\n\n');
+    for (const k of Object.keys(data)) data[k] = fromObsidian(data[k], attachments);
     if (existing) {
       const changes: Record<string, string> = {};
       for (const [k, v] of Object.entries(data)) if (v && (c.action === 'replace' || !String(existing[k] || '').trim())) changes[k] = v;
@@ -190,6 +207,10 @@ export async function importNotes(choices: Choice[]) {
   let linked = 0;
   for (const { c, id } of done) {
     const me = get(id)!;
+    if (me.kind === 'state' && c.note.fields.capital) {
+      const city = matchCapital(me, c.note.fields.capital.trim());
+      if (city && city.id !== me.capitalId && (!me.capitalId || c.action === 'replace')) { setCapital(id, city.id); linked++; }
+    }
     const add = (e: Entity, field: string, other: string) => { if (!e[field].includes(other)) { patch(e.id, { [field]: [...get(e.id)![field], other] }); linked++; } };
     for (const [label, names] of Object.entries(c.note.links)) {
       for (const name of names) {

@@ -43,6 +43,40 @@ export function adoptLegacy(): number {
   return n;
 }
 
+/* ---------- Столиця: зв'язок держави з місцем ---------- */
+// capitalId — зв'язок із записом географії; capital — текст із попередніх версій, він не стирається.
+const NOT_CAPITAL = new Set(['континент', 'край', 'провінція', 'гори', 'річка', 'море', 'ліс', 'острів']);
+const low = (s: unknown) => String(s || '').trim().toLocaleLowerCase('uk');
+/** Місто, фортеця, власний тип чи місце без типу. Материки, моря тощо столицею не бувають. */
+export const canBeCapital = (p: Entity) => p.kind === 'place' && !NOT_CAPITAL.has(low(p.type));
+export const capitalOf = (s: Entity): Entity | null => { const p = get(s.capitalId); return p?.kind === 'place' ? p : null; };
+export const capitalName = (s: Entity): string => { const p = capitalOf(s); return p ? nameOf(p) : String(s.capital || ''); };
+export const statesWithCapital = (placeId: string) => list('state').filter((s) => s.capitalId === placeId);
+
+/** Призначити столицю. Місто заодно стає землею держави; повертає id нового володіння, якщо воно з'явилося. */
+export function setCapital(stateId: string, placeId: string): string {
+  const place = get(placeId);
+  if (!place || !canBeCapital(place)) return '';
+  patch(stateId, { capitalId: placeId });
+  return placeIdsOf(stateId).includes(placeId) ? '' : hold(placeId, stateId);
+}
+/** Єдине місто з такою назвою серед нічиїх і власних земель держави; інакше — нічого. */
+export function matchCapital(s: Entity, text = String(s.capital || '')): Entity | null {
+  const wanted = low(text);
+  if (!wanted) return null;
+  const hits = list('place').filter((p) => canBeCapital(p)
+    && (low(p.name) === wanted || String(p.altNames || '').split(/[,;\n]/).some((a) => low(a) === wanted))
+    && ownerIds(p.id).every((o) => o === s.id));
+  return hits.length === 1 ? hits[0] : null;
+}
+/** Перехід на 1.1.1: пов'язати ті текстові столиці, для яких місто визначається однозначно. */
+export function capitalMatches(): [string, string][] {
+  return list('state').flatMap((s) => {
+    const p = !s.capitalId && matchCapital(s);
+    return p ? [[s.id, p.id] as [string, string]] : [];
+  });
+}
+
 /** Від найбільшого: континент, край, … безпосередній «батько». */
 export function ancestors(place: Entity): Entity[] {
   const out: Entity[] = [];

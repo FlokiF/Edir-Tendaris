@@ -6,6 +6,7 @@ import { ticks, eraAt, type Era } from '../lib/dates';
 import { buildModel, placeLane, shorten, categoryOf, WORLD, type AtlasEvent, type Category, type Model, type Placed } from '../lib/atlas';
 import { Empty, go, usePref } from '../ui';
 import { EventDrawer } from '../timeline';
+import Select from './Select';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -193,7 +194,7 @@ export default function Atlas({ only, onClose }: { only?: string; onClose?: () =
   useEffect(() => {
     if (!full) return;
     const key = (e: KeyboardEvent) => {
-      const typing = (e.target as Element).closest?.('input,textarea,select');
+      const typing = (e.target as Element).closest?.('input,textarea,select,[role="combobox"],[contenteditable="true"]');
       if (document.querySelector('.dialog-scrim,.pick-scrim,.portrait-scrim')) return;
       if (e.key === 'Escape') {
         if (layers) setLayers(false);
@@ -341,10 +342,10 @@ export default function Atlas({ only, onClose }: { only?: string; onClose?: () =
           )}
         </div>
         {!only && (
-          <select className="atlas-jump" aria-label="Перейти до держави" value="" onChange={(e) => jumpTo(e.target.value)}>
+          <Select className="atlas-jump" aria-label="Перейти до держави" value="" onChange={(e) => jumpTo(e.target.value)}>
             <option value="">До держави…</option>
             {model.lanes.filter((l) => l.stateId && !l.thread).map((l) => <option key={l.key} value={l.stateId}>{l.label}</option>)}
-          </select>
+          </Select>
         )}
         <span className="spacer" />
         <button className="btn small ghost" onClick={() => setLight(!light)}>{light ? 'Темний фон' : 'Пергамент'}</button>

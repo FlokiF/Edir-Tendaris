@@ -8,6 +8,7 @@ import Portrait from './views/Portrait';
 import { PlacesField, PlaceLinks } from './views/Geo';
 import { PLACE_TYPES, pathOf, placeRefs, byTypeThenName } from './lib/geo';
 import Extras from './views/Extras';
+import Select, { Combo } from './views/Select';
 
 const RELATIONS = ['Дід', 'Баба', 'Онук', 'Онука', 'Дядько', 'Тітка', 'Опікун', 'Наставник', 'Учень', 'Суперник'];
 
@@ -78,7 +79,7 @@ export function CharacterForm({ c, kinFirst }) {
       {f('died', 'Дата смерті', { placeholder: 'необов’язково' })}
       <div className="field">
         <label htmlFor={`${c.id}g`}>Стать</label>
-        <select id={`${c.id}g`} value={c.gender} onChange={(e) => patch(c.id, { gender: e.target.value })}><option value="">не вказано</option><option>Чоловік</option><option>Жінка</option><option>Інше</option></select>
+        <Select id={`${c.id}g`} value={c.gender} onChange={(e) => patch(c.id, { gender: e.target.value })}><option value="">не вказано</option><option>Чоловік</option><option>Жінка</option><option>Інше</option></Select>
       </div>
       <label className="check"><input type="checkbox" checked={!!c.mark} onChange={(e) => patch(c.id, { mark: e.target.checked ? 'special' : '' })} /> особлива істота (вузол ◎)</label>
       {f('titles', 'Титули (перший показується на дереві)', { long: true, rows: 1 })}
@@ -97,25 +98,24 @@ export function CharacterForm({ c, kinFirst }) {
         <span className="lbl">Інші зв’язки</span>
         {c.relations.map((r, i) => (
           <div className="relation" key={i}>
-            <input value={r.type} list="reltypes" placeholder="Ким доводиться" aria-label="Тип зв’язку" onChange={(e) => setRel(i, { type: e.target.value })} />
-            <select value={r.target} aria-label="Персонаж" onChange={(e) => setRel(i, { target: e.target.value })}>
+            <Combo value={r.type} options={RELATIONS} placeholder="Ким доводиться" aria-label="Тип зв’язку" onChange={(v) => setRel(i, { type: v })} />
+            <Select value={r.target} aria-label="Персонаж" onChange={(e) => setRel(i, { target: e.target.value })}>
               <option value="">Оберіть персонажа</option>
               {others.map((o) => <option key={o.id} value={o.id}>{nameOf(o)}</option>)}
-            </select>
+            </Select>
             <button className="btn small ghost" aria-label="Прибрати зв’язок" onClick={() => patch(c.id, { relations: c.relations.filter((_, k) => k !== i) })}>×</button>
           </div>
         ))}
-        <datalist id="reltypes">{RELATIONS.map((r) => <option key={r} value={r} />)}</datalist>
         <div><button className="btn small" onClick={() => patch(c.id, { relations: [...c.relations, { type: '', target: '' }] })}>Додати інший зв’язок</button></div>
       </div>
       <EventList events={events} />
       {rest.length > 0 && (
         <div className="field wide">
           <label htmlFor={`${c.id}ev`}>Додати участь у події</label>
-          <select id={`${c.id}ev`} value="" onChange={(e) => { const ev = get(e.target.value); if (ev) patch(ev.id, { characterIds: [...ev.characterIds, c.id] }); }}>
+          <Select id={`${c.id}ev`} value="" onChange={(e) => { const ev = get(e.target.value); if (ev) patch(ev.id, { characterIds: [...ev.characterIds, c.id] }); }}>
             <option value="">Оберіть подію…</option>
             {rest.map((e) => <option key={e.id} value={e.id}>{[dateLabel(e), nameOf(e)].filter(Boolean).join(' — ')}</option>)}
-          </select>
+          </Select>
         </div>
       )}
       {f('bio', 'Біографія', { long: true, rows: 8 })}
@@ -286,10 +286,10 @@ function RecordForm({ x }) {
           {x.refIds.map((id) => get(id)).filter(Boolean).map((e) => (
             <span className="chip" key={e.id}><button className="chip-name" onClick={() => go(hrefFor(e))}>{nameOf(e)}</button><button className="chip-x" aria-label="Прибрати" onClick={() => patch(x.id, { refIds: x.refIds.filter((i) => i !== e.id) })}>×</button></span>
           ))}
-          <select value="" aria-label="Пов’язати запис" onChange={(ev) => ev.target.value && patch(x.id, { refIds: [...x.refIds, ev.target.value] })}>
+          <Select value="" aria-label="Пов’язати запис" onChange={(ev) => ev.target.value && patch(x.id, { refIds: [...x.refIds, ev.target.value] })}>
             <option value="">Пов’язати…</option>
             {all.filter((e) => !x.refIds.includes(e.id)).map((e) => <option key={e.id} value={e.id}>{nameOf(e)}</option>)}
-          </select>
+          </Select>
         </div>
       </div>
       {f('notes', 'Нотатки', { long: true, rows: 6 })}
@@ -329,7 +329,7 @@ export function EntityPage({ section, id, category }) {
         <h1>{cfg.title}</h1>
         <button className="btn primary" onClick={section === 'events' ? () => addEvent('', null, null) : add}>{cfg.add}</button>
         {section === 'events' ? <EventSearch /> : items.length > 3 && <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Пошук за назвою" aria-label="Пошук за назвою" />}
-        {types.length > 1 && <select aria-label="Тип місця" value={type} onChange={(e) => setType(e.target.value)}><option value="">усі типи</option>{types.map((t) => <option key={t}>{t}</option>)}</select>}
+        {types.length > 1 && <Select aria-label="Тип місця" value={type} onChange={(e) => setType(e.target.value)}><option value="">усі типи</option>{types.map((t) => <option key={t}>{t}</option>)}</Select>}
         <div className="list">
           {(section === 'events' ? allEvents() : shown).map((e) => (
             <button key={e.id} aria-current={e.id === id ? 'page' : undefined} onClick={() => go(`${base}-${e.id}`)}>

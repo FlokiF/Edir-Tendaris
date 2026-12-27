@@ -10,7 +10,7 @@ export async function saveFile(filename, data) {
   return false;
 }
 
-export function ExportBox({ text, filename, copyLabel, saveLabel }) {
+export function ExportBox({ text, filename, copyLabel, saveLabel, onSave = /** @type {any} */ (undefined) }) {
   const ref = useRef(null);
   const [manual, setManual] = useState(false);
   const copy = async () => {
@@ -28,7 +28,7 @@ export function ExportBox({ text, filename, copyLabel, saveLabel }) {
     <div className="exportbox">
       <div className="row">
         <button className="btn primary" onClick={copy}>{copyLabel}</button>
-        <button className="btn" onClick={() => saveFile(filename, text)}>{saveLabel}</button>
+        <button className="btn" onClick={() => (onSave ? onSave() : saveFile(filename, text))}>{saveLabel}</button>
       </div>
       {manual && <p className="hint">Текст виділено, скопіюйте його сполученням Ctrl + C.</p>}
       <textarea ref={ref} readOnly value={text} rows={16} aria-label="Текст для експорту" />

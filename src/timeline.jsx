@@ -1,10 +1,12 @@
 // Хронологія держави та картка події.
+import { plainText } from './lib/richtext';
 import React, { useState, useEffect } from 'react';
 import { get, list, create, patch, patchMany, trash, restore, nameOf, project } from './lib/store';
 import { parseYear } from './lib/dates';
 import { Field, Picker, Empty, Zoom, usePan, usePref, confirmBox, toast, go } from './ui.jsx';
 import { PlacesField } from './views/Geo';
 import Extras from './views/Extras';
+import Select from './views/Select';
 
 export const EVENT_TYPES = ['Заснування', 'Війна', 'Революція', 'Династична зміна', 'Релігійна реформа', 'Катастрофа', 'Відкриття', 'Розпад', 'Об’єднання', 'Угода'];
 
@@ -197,7 +199,7 @@ export function Timeline({ state, eventId }) {
                         <span className="body">
                           <span className="title">{nameOf(e)}</span>
                           <span className="type">{[e.type, e.period, e.stateId !== sid && `подія держави «${nameOf(get(e.stateId))}»`].filter(Boolean).join(' · ')}</span>
-                          {e.desc && <span className="excerpt">{e.desc.slice(0, 220)}</span>}
+                          {e.desc && <span className="excerpt">{plainText(e.desc).slice(0, 220)}</span>}
                         </span>
                       </button>
                       <span className="movers">
@@ -263,10 +265,10 @@ export function EventDrawer({ stateId, event, onClose }) {
         <div className="form">
           <div className="field">
             <label htmlFor="after">Стоїть після</label>
-            <select id="after" value={i > 0 ? events[i - 1].id : ''} onChange={(ev) => placeAfter(events, e.id, ev.target.value)}>
+            <Select id="after" value={i > 0 ? events[i - 1].id : ''} onChange={(ev) => placeAfter(events, e.id, ev.target.value)}>
               <option value="">(на самому початку)</option>
               {events.filter((x) => x.id !== e.id).map((x) => <option key={x.id} value={x.id}>{[dateLabel(x), nameOf(x)].filter(Boolean).join(' — ')}</option>)}
-            </select>
+            </Select>
           </div>
         </div>
         <div className="row">

@@ -4,6 +4,7 @@ import { list, get, patch, nameOf } from '../lib/store';
 import { familyOf, addParent, addPartner, addSibling, removeKin, parentRole, roleByGender, type Rel } from '../lib/kin';
 import { PARENT_NATURE, PARTNER_NATURE, PARTNER_ENDED, type Entity } from '../lib/model';
 import { go, toast, createNamed } from '../ui';
+import Select from './Select';
 
 type Mode = 'parent' | 'partner' | 'child' | 'sibling';
 
@@ -45,11 +46,11 @@ function AddForm({ c, mode, close }: { c: Entity; mode: Mode; close: () => void 
       <div className="form">
         <div className="field">
           <label htmlFor="kin-who">Хто</label>
-          <select id="kin-who" value={who} onChange={(e) => setWho(e.target.value)}>
+          <Select id="kin-who" value={who} onChange={(e) => setWho(e.target.value)}>
             <option value="">Новий персонаж</option>
             {mode === 'parent' && <option value="?">Невідомий</option>}
             {people.map((p) => <option key={p.id} value={p.id}>{nameOf(p)}</option>)}
-          </select>
+          </Select>
         </div>
         {who === '' && (
           <div className="field">
@@ -65,28 +66,28 @@ function AddForm({ c, mode, close }: { c: Entity; mode: Mode; close: () => void 
         ) : (
           <div className="field">
             <label htmlFor="kin-role">Ким є</label>
-            <select id="kin-role" value={role} onChange={(e) => setRole(e.target.value)}><option value="">не вказано</option><option>Батько</option><option>Мати</option></select>
+            <Select id="kin-role" value={role} onChange={(e) => setRole(e.target.value)}><option value="">не вказано</option><option>Батько</option><option>Мати</option></Select>
             {!unknown && <span className="hint">Вибір запише стать: чоловік або жінка.</span>}
           </div>
         ))}
         {mode === 'child' && (
           <div className="field">
             <label htmlFor="kin-other">Другий із батьків</label>
-            <select id="kin-other" value={other} onChange={(e) => setOther(e.target.value)}>
+            <Select id="kin-other" value={other} onChange={(e) => setOther(e.target.value)}>
               <option value="">не вказувати</option>
               <option value="?">Невідомий</option>
               {partners.map((p) => <option key={p.id} value={p.id}>{nameOf(p)}</option>)}
               {people.filter((p) => !partners.some((x) => x.id === p.id)).map((p) => <option key={p.id} value={p.id}>{nameOf(p)}</option>)}
-            </select>
+            </Select>
           </div>
         )}
         {mode !== 'sibling' && (
           <div className="field">
             <label htmlFor="kin-nature">{mode === 'partner' ? 'Вид союзу' : 'Вид спорідненості'}</label>
-            <select id="kin-nature" value={nature} onChange={(e) => setNature(e.target.value)}>
+            <Select id="kin-nature" value={nature} onChange={(e) => setNature(e.target.value)}>
               {mode !== 'partner' && <option value="">не вказано</option>}
               {(mode === 'partner' ? PARTNER_NATURE : PARENT_NATURE).map((n) => <option key={n}>{n}</option>)}
-            </select>
+            </Select>
           </div>
         )}
       </div>
@@ -104,10 +105,10 @@ const Who = ({ r }: { r: Rel }) => r.other
 
 function Pick({ rec, field, options, label, empty }: { rec: Entity; field: string; options: string[]; label: string; empty: string }) {
   return (
-    <select aria-label={label} value={rec[field]} onChange={(e) => patch(rec.id, { [field]: e.target.value })}>
+    <Select aria-label={label} value={rec[field]} onChange={(e) => patch(rec.id, { [field]: e.target.value })}>
       <option value="">{empty}</option>
       {options.map((o) => <option key={o}>{o}</option>)}
-    </select>
+    </Select>
   );
 }
 
@@ -117,11 +118,11 @@ function Role({ r }: { r: Rel }) {
   const role = parentRole(r.rec!);
   if (role || r.other.gender === 'Інше') return <span className="kin-role">{role || 'Батько/мати'}</span>;
   return (
-    <select className="kin-role" aria-label={`Стать: ${nameOf(r.other)}`} value="" onChange={(e) => e.target.value && patch(r.other!.id, { gender: e.target.value })}>
+    <Select className="kin-role" aria-label={`Стать: ${nameOf(r.other)}`} value="" onChange={(e) => e.target.value && patch(r.other!.id, { gender: e.target.value })}>
       <option value="">Батько/мати</option>
       <option value="Чоловік">вказати: чоловік</option>
       <option value="Жінка">вказати: жінка</option>
-    </select>
+    </Select>
   );
 }
 

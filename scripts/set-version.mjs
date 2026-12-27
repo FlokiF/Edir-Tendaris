@@ -10,6 +10,7 @@ const edit = (file, pattern, replacement) => {
   writeFileSync(file, text.replace(pattern, replacement));
 };
 edit('package.json', /("version":\s*")[^"]+(")/, `$1${version}$2`);
+edit('installer/edir.nsi', /(!define VERSION ")[^"]+(")/, `$1${version}$2`);
 edit('src-tauri/tauri.conf.json', /("version":\s*")[^"]+(")/, `$1${version}$2`);
 edit('src-tauri/Cargo.toml', /(\[package\][\s\S]*?\nversion = ")[^"]+(")/, `$1${version}$2`);
 edit('src-tauri/Cargo.lock', /(name = "edir-tendaris"\r?\nversion = ")[^"]+(")/, `$1${version}$2`);

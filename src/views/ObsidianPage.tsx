@@ -3,11 +3,13 @@ import React, { useState } from 'react';
 import JSZip from 'jszip';
 import { backend } from '../lib/backend';
 import { settings, setSetting, list, get, nameOf, flush, KIND_LABEL } from '../lib/store';
-import { buildNotes, entityMarkdown, safeName, EXPORT_KINDS, FOLDERS, type Scope } from '../lib/markdown';
+import { buildNotes, entityNote, safeName, EXPORT_KINDS, FOLDERS, type Scope } from '../lib/markdown';
 import { planVault, applyVault, parseNote, importNotes, matchExisting, IMPORT_KINDS, VAULT_DIR, type VaultPlan, type Choice } from '../lib/obsidian';
 import type { Entity, Kind } from '../lib/model';
 import { confirmBox, toast } from '../ui';
-import { ExportBox } from '../files';
+import { ExportBox, saveFile } from '../files';
+import { IMAGE_DIR, loadImages } from '../lib/noteImages';
+import Select from './Select';
 
 export function FolderField({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string }) {
   return (
@@ -32,7 +34,7 @@ async function send(scope: Scope, setPlan: (p: VaultPlan | null) => void) {
     const plan = await planVault(settings.vault, buildNotes(scope));
     if (plan.blocked.length) return setPlan(plan);
     const r = await applyVault(settings.vault, plan);
-    toast(`Записано файлів: ${r.written}, без змін: ${r.unchanged}.${staleNote(r.stale)}`);
+    toast(`Записано файлів: ${r.written}, без змін: ${r.unchanged}.${staleNote(r.stale)}${missingNote(r.missing)}`);
   } catch (e) { toast(String(e)); }
 }
 
@@ -41,7 +43,7 @@ function Blocked({ plan, close }: { plan: VaultPlan; close: () => void }) {
   const apply = async () => {
     if (picked.size && !(await confirmBox({ title: `Перезаписати файлів: ${picked.size}?`, text: 'Правки, зроблені в цих файлах поза програмою, буде втрачено.', ok: 'Перезаписати' }))) return;
     const r = await applyVault(settings.vault, plan, picked);
-    toast(`Записано: ${r.written}, залишено без змін: ${r.skipped + r.unchanged}.${staleNote(r.stale)}`);
+    toast(`Записано: ${r.written}, залишено без змін: ${r.skipped + r.unchanged}.${staleNote(r.stale)}${missingNote(r.missing)}`);
     close();
   };
   return (
@@ -69,7 +71,33 @@ async function zip(scope: Scope, filename: string) {
   if (!notes.length) return toast('Поки нічого експортувати');
   const z = new JSZip();
   notes.forEach((n) => z.file(n.path, n.text));
-  if (await backend.saveAs(filename, await z.generateAsync({ type: 'uint8array' }))) toast('Архів збережено');
+  const images = await loadImages(notes.flatMap((n) => n.images));
+  images.files.forEach((i) => z.file(`${IMAGE_DIR}/${i.file}`, i.data, { base64: true }));
+  if (await backend.saveAs(filename, await z.generateAsync({ type: 'uint8array' }))) {
+    toast(`Архів збережено${images.files.length ? `, зображень: ${images.files.length}` : ''}.${missingNote(images.missing)}`);
+  }
+}
+const missingNote = (n: number) => (n ? ` Зображень, яких ще немає на цьому комп’ютері: ${n}.` : '');
+
+/** Одна нотатка: текст для копіювання та збереження; із зображеннями — архівом, щоб картинки не загубилися. */
+function NoteBox({ entity }: { entity: Entity }) {
+  const note = entityNote(entity);
+  const name = safeName(nameOf(entity)) || 'Запис';
+  const save = async () => {
+    const z = new JSZip();
+    z.file(`${name}.md`, note.text);
+    const images = await loadImages(note.images);
+    images.files.forEach((i) => z.file(`${IMAGE_DIR}/${i.file}`, i.data, { base64: true }));
+    if (await saveFile(`${name}.zip`, await z.generateAsync({ type: 'uint8array' })) && images.missing) toast(missingNote(images.missing));
+  };
+  return (
+    <React.Fragment>
+      {note.images.length > 0 && <p className="hint">У нотатці є зображення ({note.images.length}). «Записати у Vault» та архів .zip переносять і самі файли, у копійованому тексті — лише посилання на них.</p>}
+      {note.images.length > 0
+        ? <ExportBox text={note.text} filename={`${name}.md`} copyLabel="Копіювати Markdown" saveLabel="Зберегти .zip із зображеннями" onSave={save} />
+        : <ExportBox text={note.text} filename={`${name}.md`} copyLabel="Копіювати Markdown" saveLabel="Зберегти .md" />}
+    </React.Fragment>
+  );
 }
 
 /** Експорт одного запису: вкладка «Obsidian» держави або вибраний запис. */
@@ -80,7 +108,7 @@ export function ExportPanel({ entity }: { entity: Entity }) {
     <React.Fragment>
       <p className="hint">У нотатку потрапляє все заповнене про цей запис і його зв’язки. Порожні розділи пропускаються.</p>
       {!made ? <button className="btn primary big" onClick={() => setMade(true)}>ЕКСПОРТУВАТИ В OBSIDIAN</button> : (
-        <ExportBox text={entityMarkdown(entity)} filename={`${safeName(nameOf(entity)) || 'Запис'}.md`} copyLabel="Копіювати Markdown" saveLabel="Зберегти .md" />
+        <NoteBox entity={entity} />
       )}
       <div className="row">
         <button className="btn" onClick={() => send({ type: 'one', id: entity.id }, setPlan)}>Записати у Vault</button>
@@ -152,16 +180,16 @@ function Importer() {
               <div className="import-row" key={c.note.path}>
                 <div className="row">
                   <strong>{c.note.title}</strong><span className="muted">{c.note.path}</span><span className="spacer" />
-                  <select aria-label="Вид запису" value={c.kind} onChange={(e) => { const kind = e.target.value as Kind | ''; const note = parseNoteAs(c, kind); setChoice(i, { kind, note, action: !kind ? 'skip' : matchExisting(note, kind) ? 'fill' : 'create' }); }}>
+                  <Select aria-label="Вид запису" value={c.kind} onChange={(e) => { const kind = e.target.value as Kind | ''; const note = parseNoteAs(c, kind); setChoice(i, { kind, note, action: !kind ? 'skip' : matchExisting(note, kind) ? 'fill' : 'create' }); }}>
                     <option value="">вид не визначено</option>
                     {IMPORT_KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
-                  </select>
-                  <select aria-label="Дія" value={c.action} disabled={!c.kind} onChange={(e) => setChoice(i, { action: e.target.value as Choice['action'] })}>
+                  </Select>
+                  <Select aria-label="Дія" value={c.action} disabled={!c.kind} onChange={(e) => setChoice(i, { action: e.target.value as Choice['action'] })}>
                     <option value="skip">пропустити</option>
                     <option value="create">створити новий запис</option>
                     {match && <option value="fill">доповнити порожні поля «{nameOf(match)}»</option>}
                     {match && <option value="replace">замінити поля «{nameOf(match)}»</option>}
-                  </select>
+                  </Select>
                 </div>
                 <p className="hint">
                   Поля: {Object.keys(c.note.fields).length}. Дати: {c.note.dates.join('; ') || 'немає'}. Посилання: {c.note.wiki.join(', ') || 'немає'}.
@@ -206,20 +234,20 @@ export default function ObsidianPage() {
 
       <h3>Експорт</h3>
       <div className="row">
-        <select aria-label="Розділ" value={kind} onChange={(e) => { setKind(e.target.value as Kind); setOne(''); }}>
+        <Select aria-label="Розділ" value={kind} onChange={(e) => { setKind(e.target.value as Kind); setOne(''); }}>
           {EXPORT_KINDS.map((k) => <option key={k} value={k}>{FOLDERS[k]}</option>)}
-        </select>
-        <select aria-label="Запис" value={one} onChange={(e) => setOne(e.target.value)}>
+        </Select>
+        <Select aria-label="Запис" value={one} onChange={(e) => setOne(e.target.value)}>
           <option value="">увесь розділ</option>
           {list(kind).map((e) => <option key={e.id} value={e.id}>{nameOf(e)}</option>)}
-        </select>
+        </Select>
       </div>
       <div className="row">
         <button className="btn" disabled={!settings.vault} onClick={() => send(scope(), setPlan)}>У Vault</button>
         <button className="btn" onClick={() => zip(scope(), `Едір - Тендаріс ${selected ? safeName(nameOf(selected)) : FOLDERS[kind]}.zip`)}>Зберегти .zip</button>
         <button className="btn" onClick={() => zip({ type: 'all' }, 'Едір - Тендаріс увесь проєкт.zip')}>Увесь проєкт у .zip</button>
       </div>
-      {selected && <ExportBox key={selected.id} text={entityMarkdown(selected)} filename={`${safeName(nameOf(selected)) || 'Запис'}.md`} copyLabel="Копіювати Markdown" saveLabel="Зберегти .md" />}
+      {selected && <NoteBox key={selected.id} entity={selected} />}
       {plan && <Blocked plan={plan} close={() => setPlan(null)} />}
 
       <h3>Імпорт із Markdown</h3>

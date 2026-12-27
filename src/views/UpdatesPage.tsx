@@ -50,7 +50,8 @@ export default function UpdatesPage() {
 
       <details open={!info.endpoint}>
         <summary>Адреса сервера оновлень</summary>
-        <p className="hint">{info.built_in ? 'У цій збірці адресу задано. Змінюйте лише якщо власник програми дав іншу.' : 'У цій збірці адресу не задано. Вставте посилання на latest.json, яке дав власник програми.'}</p>
+        <p className="hint">{info.built_in ? 'У цій збірці адресу задано. Змінюйте лише якщо власник програми дав іншу.' : 'У цій збірці адресу не задано. Вставте посилання, яке дав власник програми.'}</p>
+        <p className="hint">Підходить посилання на latest.json або на сторінку репозиторію чи релізів GitHub.</p>
         <div className="row nowrap">
           <input className="grow-x" aria-label="Адреса latest.json" value={url ?? info.endpoint} placeholder="https://github.com/…/releases/latest/download/latest.json" onChange={(e) => setUrl(e.target.value)} />
           <button className="btn" onClick={() => void setEndpoint(url ?? info.endpoint).then(() => setUrl(null))}>Зберегти адресу</button>

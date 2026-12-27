@@ -1,4 +1,5 @@
-// Спільне для наскрізних перевірок: справжня програма під tauri-driver (Linux, Xvfb).
+// Спільне для наскрізних перевірок: справжня програма під tauri-driver.
+// Linux: потрібні Xvfb і WebKitWebDriver. Windows: msedgedriver (змінна EDGE_DRIVER — шлях до нього).
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -10,17 +11,25 @@ export const dir = (name) => { const p = path.join(root, name); fs.mkdirSync(p, 
 const shots = process.env.EDIR_SHOTS || dir('shots');
 const totals = { ok: 0, failed: 0 };
 export const check = (name, cond, extra = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} ${name}${cond || !extra ? '' : ` — ${extra}`}`); cond ? totals.ok++ : totals.failed++; };
-export const running = () => { try { return execFileSync('pgrep', ['-f', '^[^ ]*edir-tendaris[^ /]*$']).toString().trim(); } catch { return ''; } };
+export const windows = process.platform === 'win32';
+export const running = () => {
+  try {
+    if (!windows) return execFileSync('pgrep', ['-f', '^[^ ]*edir-tendaris[^ /]*$']).toString().trim();
+    const list = execFileSync('tasklist', ['/FI', 'IMAGENAME eq edir-tendaris.exe', '/NH']).toString();
+    return list.includes('edir-tendaris.exe') ? list.trim() : '';
+  } catch { return ''; }
+};
+export const killApp = () => { try { execFileSync(windows ? 'taskkill' : 'pkill', windows ? ['/F', '/T', '/IM', 'edir-tendaris.exe'] : ['-f', 'edir-tendaris$'], { stdio: 'ignore' }); } catch { /* вже не запущена */ } };
 
-const xvfb = spawn('Xvfb', [':99', '-screen', '0', '1440x900x24'], { stdio: 'ignore' });
+const xvfb = windows ? null : spawn('Xvfb', [':99', '-screen', '0', '1440x900x24'], { stdio: 'ignore' });
 await sleep(800);
 
 export async function session(data, app, env = {}) {
-  const driver = spawn(path.join(os.homedir(), '.cargo/bin/tauri-driver'), [], {
+  const driver = spawn(path.join(os.homedir(), '.cargo', 'bin', windows ? 'tauri-driver.exe' : 'tauri-driver'), windows ? ['--native-driver', process.env.EDGE_DRIVER || 'msedgedriver.exe'] : [], {
     // XDG_DATA_HOME відокремлює сховище вікна (localStorage) від справжнього.
-    env: { ...process.env, DISPLAY: ':99', EDIR_DATA_DIR: data, XDG_DATA_HOME: dir('xdg'), NO_AT_BRIDGE: '1', ...env }, stdio: 'ignore', detached: true,
+    env: { ...process.env, DISPLAY: ':99', EDIR_DATA_DIR: data, XDG_DATA_HOME: dir('xdg'), NO_AT_BRIDGE: '1', ...env }, stdio: 'ignore', detached: !windows,
   });
-  await sleep(800);
+  await sleep(windows ? 2000 : 800);
   const call = async (method, url, body) => {
     const r = await fetch(`http://127.0.0.1:4444${url}`, { method, body: body ? JSON.stringify(body) : undefined, headers: { 'content-type': 'application/json' } });
     const j = await r.json();
@@ -37,6 +46,8 @@ export async function session(data, app, env = {}) {
       catch (e) { if (Date.now() > end) throw new Error(`не знайдено ${xpath}`); await sleep(150); }
     }
   };
+  // Заставка запуску сама зникає за кілька секунд; keepIntro — щоб перевірити її окремо.
+  if (!env.keepIntro) for (let i = 0; i < 60; i++) { await sleep(150); if (await js('return !!document.getElementById("root").firstChild && !document.querySelector(".intro")')) break; }
   const api = {
     js, find,
     invoke: (cmd, args) => js('return window.__TAURI_INTERNALS__.invoke(arguments[0], arguments[1])', cmd, args || {}),
@@ -44,14 +55,19 @@ export async function session(data, app, env = {}) {
     click: async (xpath) => { await call('POST', `${s}/element/${await find(xpath)}/click`, {}); await sleep(250); },
     button: (text) => api.click(`//button[normalize-space(.)="${text}"]`),
     type: async (xpath, text) => { const el = await find(xpath); await call('POST', `${s}/element/${el}/value`, { text }); await sleep(100); },
-    field: (label, text) => api.type(`//div[contains(@class,"field")][label[normalize-space(.)="${label}"]]//*[self::input or self::textarea]`, text),
+    field: (label, text) => api.type(`//div[contains(@class,"field")][label[normalize-space(.)="${label}"]]//*[self::input or self::textarea or contains(@class,"rt-body")]`, text),
     value: (xpath) => find(xpath).then((el) => call('GET', `${s}/element/${el}/property/value`)),
     go: async (route) => { await js('location.hash = arguments[0]; window.dispatchEvent(new Event("kc-route"));', route); await sleep(400); },
     text: () => js('return document.body.innerText'),
     watchErrors: () => js('window.__errors = []; addEventListener("error", (e) => window.__errors.push(String(e.message))); addEventListener("unhandledrejection", (e) => window.__errors.push(String(e.reason)));'),
     errors: () => js('return window.__errors || []'),
     shot: async (name) => fs.writeFileSync(path.join(shots, `${name}.png`), Buffer.from(await call('GET', `${s}/screenshot`), 'base64')),
-    end: async () => { await call('DELETE', s).catch(() => {}); try { process.kill(-driver.pid); } catch {} await sleep(900); },
+    end: async () => {
+      await call('DELETE', s).catch(() => {});
+      try { if (windows) execFileSync('taskkill', ['/F', '/T', '/PID', String(driver.pid)], { stdio: 'ignore' }); else process.kill(-driver.pid); } catch {}
+      if (windows) killApp();
+      await sleep(900);
+    },
   };
   return api;
 }
@@ -76,7 +92,7 @@ export async function createUniverse(a, name) {
   await a.find(`//h1[normalize-space(.)="${name}"]`, 15000);
 }
 
-export const sqlite = (db, query) => JSON.parse(execFileSync('python3', ['-I', '-c',
+export const sqlite = (db, query) => JSON.parse(execFileSync(windows ? 'python' : 'python3', ['-I', '-X', 'utf8', '-c',
   'import sqlite3,sys,json; c=sqlite3.connect("file:"+sys.argv[1]+"?mode=ro", uri=True); print(json.dumps(c.execute(sys.argv[2]).fetchall()))', db, query]).toString());
 
 export async function run(main) {
@@ -90,7 +106,7 @@ export async function run(main) {
     try { await current.shot('failure'); console.log(await current.text()); } catch {}
     try { await current.end(); } catch {}
   } finally {
-    xvfb.kill();
+    xvfb?.kill();
     console.log(`${totals.ok} PASS, ${totals.failed} FAIL  (${root})`);
     process.exit(totals.failed ? 1 : 0);
   }

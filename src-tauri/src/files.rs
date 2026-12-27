@@ -74,6 +74,16 @@ pub fn list(root: &Path, ext: &str) -> Result<Vec<String>> {
     Ok(out)
 }
 
+/// Записує двійковий файл із base64, якщо такого ще немає.
+pub fn put_base64(path: &Path, data: &str) -> Result<()> {
+    use base64::Engine;
+    if path.exists() {
+        return Ok(());
+    }
+    let bytes = base64::engine::general_purpose::STANDARD.decode(data).map_err(|e| e.to_string())?;
+    write_atomic(path, &bytes)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -91,5 +101,16 @@ mod tests {
         assert_eq!(read_opt(&p).unwrap().unwrap(), "вміст");
         assert_eq!(list(&dir, ".md").unwrap(), ["Держави/Тест.md"]);
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn binary_files_are_written_once() {
+        let dir = std::env::temp_dir().join(format!("edir-put-{}", std::process::id()));
+        let p = dir.join("sub").join("a.bin");
+        put_base64(&p, "AAEC").unwrap();
+        put_base64(&p, "AwQF").unwrap();
+        assert_eq!(std::fs::read(&p).unwrap(), vec![0, 1, 2]);
+        assert!(put_base64(&dir.join("b.bin"), "не base64").is_err());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

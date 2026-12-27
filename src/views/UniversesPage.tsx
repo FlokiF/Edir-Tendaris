@@ -10,6 +10,7 @@ import type { Shared } from '../lib/sync';
 import { saveFile } from '../files';
 import { confirmBox, toast } from '../ui';
 import { when } from './Extras';
+import Select from './Select';
 
 export const ROLE_LABEL: Record<Role, string> = { owner: 'власник', editor: 'редактор', viewer: 'лише перегляд' };
 
@@ -36,9 +37,9 @@ function Members({ u }: { u: Universe }) {
           <span className="grow-x">{m.nickname}{m.id === session.account?.id && <span className="muted"> — це ви</span>}</span>
           {owner ? (
             <React.Fragment>
-              <select aria-label={`Права: ${m.nickname}`} value={m.role} onChange={(e) => void run(() => backend.library.setMember(u.id, m.id, e.target.value as Role))}>
+              <Select aria-label={`Права: ${m.nickname}`} value={m.role} onChange={(e) => void run(() => backend.library.setMember(u.id, m.id, e.target.value as Role))}>
                 {(Object.keys(ROLE_LABEL) as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-              </select>
+              </Select>
               <button className="btn small ghost" onClick={() => void run(() => backend.library.removeMember(u.id, m.id))}>Прибрати</button>
             </React.Fragment>
           ) : <span className="muted">{ROLE_LABEL[m.role]}</span>}
@@ -46,13 +47,13 @@ function Members({ u }: { u: Universe }) {
       ))}
       {owner && (free.length ? (
         <div className="row">
-          <select aria-label="Кого додати" value={who} onChange={(e) => setWho(e.target.value)}>
+          <Select aria-label="Кого додати" value={who} onChange={(e) => setWho(e.target.value)}>
             <option value="">Додати учасника…</option>
             {free.map((a) => <option key={a.id} value={a.id}>{a.nickname}</option>)}
-          </select>
-          <select aria-label="Права нового учасника" value={role} onChange={(e) => setRole(e.target.value as Role)}>
+          </Select>
+          <Select aria-label="Права нового учасника" value={role} onChange={(e) => setRole(e.target.value as Role)}>
             {(Object.keys(ROLE_LABEL) as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-          </select>
+          </Select>
           <button className="btn small" disabled={!who} onClick={() => void run(async () => { await backend.library.setMember(u.id, who, role); setWho(''); })}>Додати</button>
         </div>
       ) : <p className="hint">Інших акаунтів на цьому комп’ютері немає.</p>)}

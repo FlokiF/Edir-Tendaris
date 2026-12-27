@@ -6,6 +6,7 @@ import { REIGN_ROLES, type Entity } from '../lib/model';
 import { parseYear } from '../lib/dates';
 import { Empty, Field, Picker, go, usePref, confirmBox, toast } from '../ui';
 import Canvas from './Canvas';
+import Select from './Select';
 
 const isMain = (r: Entity) => !r.role || r.role === 'Правитель' || r.role === 'Узурпатор';
 
@@ -40,10 +41,10 @@ function ReignEditor({ r, all, close }: { r: Entity; all: Entity[]; close: () =>
   const select = (field: 'prevId' | 'withId', title: string, empty: string) => (
     <div className="field wide">
       <label htmlFor={`${r.id}-${field}`}>{title}</label>
-      <select id={`${r.id}-${field}`} value={r[field]} onChange={(e) => set(field)(e.target.value)}>
+      <Select id={`${r.id}-${field}`} value={r[field]} onChange={(e) => set(field)(e.target.value)}>
         <option value="">{empty}</option>
         {all.filter((x) => x.id !== r.id).map((x) => <option key={x.id} value={x.id}>{label(x)}</option>)}
-      </select>
+      </Select>
     </div>
   );
   return (
@@ -54,7 +55,7 @@ function ReignEditor({ r, all, close }: { r: Entity; all: Entity[]; close: () =>
           <Picker label="Персонаж" kind="character" single ids={r.characterId ? [r.characterId] : []} onChange={(v: string[]) => v[0] && patch(r.id, { characterId: v[0] })} />
           <div className="field wide">
             <label htmlFor={`${r.id}-role`}>Роль</label>
-            <select id={`${r.id}-role`} value={r.role} onChange={(e) => set('role')(e.target.value)}>{REIGN_ROLES.map((x) => <option key={x}>{x}</option>)}</select>
+            <Select id={`${r.id}-role`} value={r.role} onChange={(e) => set('role')(e.target.value)}>{REIGN_ROLES.map((x) => <option key={x}>{x}</option>)}</Select>
           </div>
           <Field label="Правив із" value={r.start} onChange={set('start')} />
           <Field label="Правив до" value={r.end} onChange={set('end')} />
@@ -179,14 +180,14 @@ export default function DynastyTree({ dynastyId }: { dynastyId?: string }) {
     <div className={`tree-page ${selected ? 'with-drawer' : ''}`}>
       <div className="tree-main">
         <div className="toolbar">
-          <select aria-label="Династія" value={d.id} onChange={(e) => { setSel(''); go(`dtree-${e.target.value}`); }}>
+          <Select aria-label="Династія" value={d.id} onChange={(e) => { setSel(''); go(`dtree-${e.target.value}`); }}>
             {dynasties.map((x) => <option key={x.id} value={x.id}>{nameOf(x)}</option>)}
-          </select>
+          </Select>
           <button className="btn primary" onClick={add}>Новий правитель</button>
-          <select aria-label="Додати наявного персонажа" value="" onChange={(e) => addExisting(e.target.value)}>
+          <Select aria-label="Додати наявного персонажа" value="" onChange={(e) => addExisting(e.target.value)}>
             <option value="">Додати наявного персонажа…</option>
             {list('character').map((c) => <option key={c.id} value={c.id}>{nameOf(c)}</option>)}
-          </select>
+          </Select>
           <label className="check"><input type="checkbox" checked={portraits} onChange={(e) => setPortraits(e.target.checked)} /> портрети</label>
           <button className="btn ghost" onClick={() => go(`dyns-${d.id}`)}>Картка династії</button>
         </div>

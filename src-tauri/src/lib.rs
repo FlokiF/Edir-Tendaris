@@ -232,6 +232,11 @@ fn fs_read(root: String, rel: String) -> Result<Option<String>> {
 fn fs_write(root: String, rel: String, data: String) -> Result<()> {
     files::write_atomic(&files::join_safe(&root, &rel)?, data.as_bytes())
 }
+/// Двійковий файл поруч із нотатками (зображення). Наявний файл не чіпаємо.
+#[tauri::command]
+fn fs_put_file(root: String, rel: String, data: String) -> Result<()> {
+    files::put_base64(&files::join_safe(&root, &rel)?, &data)
+}
 /// Зберегти у файл, обраний у системному вікні «Зберегти як».
 #[tauri::command]
 fn save_as(path: String, data: String, base64: bool) -> Result<()> {
@@ -277,7 +282,7 @@ pub fn run() {
             universe_archive, universe_delete, universe_deleted, universe_restore, universe_purge, universe_export,
             member_list, member_set, member_remove,
             db_load, db_save, meta_set, history_list, attach_put, attach_get, attach_ids,
-            snapshot_create, snapshot_list, snapshot_read, fs_list, fs_read, fs_write, save_as,
+            snapshot_create, snapshot_list, snapshot_read, fs_list, fs_read, fs_write, fs_put_file, save_as,
             updates::update_info, updates::update_check, updates::update_install
         ])
         .run(tauri::generate_context!())

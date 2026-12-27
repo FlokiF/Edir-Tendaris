@@ -1,4 +1,5 @@
 // Сторінка держави: хронологія, відомості, структура, зв'язки, експорт.
+import { RichView } from './views/RichEditor';
 import React from 'react';
 import { get, list, create, patch, trash, restore, alive, nameOf } from './lib/store';
 import { Field, Picker, Empty, confirmBox, toast, go, hrefFor } from './ui.jsx';
@@ -7,8 +8,8 @@ import { Graph, LinkEditor, NewLink, liveLinks } from './genealogy.jsx';
 import { ExportPanel } from './views/ObsidianPage';
 import Atlas from './views/Atlas';
 import Extras from './views/Extras';
-import { StateGeography } from './views/Geo';
-import { placeIdsOf } from './lib/geo';
+import { StateGeography, CapitalField } from './views/Geo';
+import { placeIdsOf, capitalName, capitalOf } from './lib/geo';
 const { useState } = React;
 
 const TYPES = ['Королівство', 'Імперія', 'Республіка', 'Князівство', 'Герцогство', 'Конфедерація', 'Місто-держава', 'Ханство', 'Теократія'];
@@ -91,7 +92,7 @@ function Info({ s }) {
         {f('type', 'Тип держави', { suggestions: TYPES })}
         {f('status', 'Поточний статус', { suggestions: STATUSES })}
         {p('peopleIds', 'Народ / раса', 'people')}
-        {f('capital', 'Столиця')}
+        <CapitalField s={s} />
         {f('territory', 'Територія', { long: true, rows: 2 })}
         {f('summary', 'Короткий опис', { long: true })}
       </Section>
@@ -131,9 +132,11 @@ function Refs({ items }) {
   if (!items.length) return null;
   return <div className="chips">{items.map((e) => <button key={e.id} className="chip solo" onClick={() => go(hrefFor(e))}>{nameOf(e)}</button>)}</div>;
 }
+const rich = (text) => (text.trim() ? <RichView text={text} /> : '');
+
 function Block({ title, rows, children }) {
   const filled = rows?.filter(([, v]) => v && (typeof v !== 'string' || v.trim())) || [];
-  if (!filled.length && !children) return null;
+  if (!filled.length && (!children || (Array.isArray(children) && !children.length))) return null;
   return (
     <section className="card">
       <h4>{title}</h4>
@@ -150,7 +153,7 @@ function Structure({ s }) {
   const links = liveLinks();
   const preds = links.filter((l) => l.to === s.id).map((l) => get(l.from));
   const succs = links.filter((l) => l.from === s.id).map((l) => get(l.to));
-  const any = [s.capital, s.territory, s.government, s.succession, s.institutions, s.divisions, s.polFeatures, s.summary, s.fDate].some((v) => v.trim()) || dyns.length || chars.length || religions.length || preds.length || succs.length || s.peopleIds.length || placeIdsOf(s.id).length;
+  const any = [capitalName(s), s.territory, s.government, s.succession, s.institutions, s.divisions, s.polFeatures, s.summary, s.fDate].some((v) => v.trim()) || dyns.length || chars.length || religions.length || preds.length || succs.length || s.peopleIds.length || placeIdsOf(s.id).length;
   if (!any) {
     return (
       <div className="page"><Empty title="Структуру ще не описано"><p>Заповніть відомості про державу, і тут з’явиться її загальна картина.</p><button className="btn primary" onClick={() => go(`s-${s.id}-info`)}>Перейти до відомостей</button></Empty></div>
@@ -158,9 +161,9 @@ function Structure({ s }) {
   }
   return (
     <div className="page">
-      {s.summary && <p className="lead">{s.summary}</p>}
+      {s.summary && <RichView text={s.summary} className="lead" />}
       <div className="cards">
-        <Block title="Влада" rows={[['Форма правління', s.government], ['Передача влади', s.succession], ['Інституції', s.institutions], ['Особливості', s.polFeatures]]}>
+        <Block title="Влада" rows={[['Форма правління', s.government], ['Передача влади', rich(s.succession)], ['Інституції', rich(s.institutions)], ['Особливості', rich(s.polFeatures)]]}>
           {dyns.map((d) => (
             <div key={d.id} className="sub">
               <span className="muted">Правляча династія</span>
@@ -169,7 +172,7 @@ function Structure({ s }) {
             </div>
           ))}
         </Block>
-        <Block title="Землі" rows={[['Столиця', s.capital], ['Територія', s.territory], ['Адміністративний поділ', s.divisions]]}>
+        <Block title="Землі" rows={[['Столиця', capitalOf(s) ? <button className="linklike" onClick={() => go(hrefFor(capitalOf(s)))}>{capitalName(s)}</button> : s.capital], ['Територія', rich(s.territory)], ['Адміністративний поділ', rich(s.divisions)]]}>
           {placeIdsOf(s.id).length > 0 ? <Refs items={alive(placeIdsOf(s.id))} /> : null}
         </Block>
         <Block title="Люди" rows={[]}>
@@ -178,7 +181,7 @@ function Structure({ s }) {
         <Block title="Віра" rows={[]}>
           {religions.length ? <div>{religions.map(({ l, r }) => <div key={r.id} className="sub"><Refs items={[r]} />{l.status && <span className="pill">{l.status}</span>}</div>)}</div> : null}
         </Block>
-        <Block title="Заснування" rows={[['Дата', s.fDate], ['Засновники', s.fFounders], ['Причина', s.fReason]]} />
+        <Block title="Заснування" rows={[['Дата', s.fDate], ['Засновники', s.fFounders], ['Причина', rich(s.fReason)]]} />
         <Block title="Спадок" rows={[]}>
           {preds.length || succs.length ? (
             <div>

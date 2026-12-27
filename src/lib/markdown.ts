@@ -1,7 +1,8 @@
 // Формування Markdown для Obsidian. Виводяться лише заповнені дані.
+import { toObsidian, type NoteImage } from './noteImages';
 import { get, list, alive, nameOf, project } from './store';
 import { familyOf, parentRole } from './kin';
-import { ownerIds, placeIdsOf, holdingsOfPlace } from './geo';
+import { ownerIds, placeIdsOf, holdingsOfPlace, capitalOf } from './geo';
 import { parseYear } from './dates';
 import type { Entity, Kind } from './model';
 
@@ -128,7 +129,7 @@ function stateBody(s: Entity, w: W, details: boolean) {
   const sections: [string, string][] = [
     ['Загальна інформація', w.body([
       w.item('Назва', s.name), w.item('Альтернативні назви', s.altNames), w.item('Тип держави', s.type), w.item('Народ / раса', w.links(s.peopleIds)),
-      w.item('Столиця', s.capital), w.item('Статус', s.status),
+      w.item('Столиця', capitalOf(s) ? w.link(capitalOf(s)!) : s.capital), w.item('Статус', s.status),
     ], [w.block('Походження назви', s.nameOrigin), w.block('Територія', s.territory), w.block('Короткий опис', s.summary)])],
     ['Заснування', w.body([
       w.item('Дата', s.fDate), w.item('Історичний період', s.fPeriod), w.item('Засновник', [s.fFounders.trim(), w.links(s.fFounderIds)].filter(Boolean).join(', ')),
@@ -159,6 +160,10 @@ function stateBody(s: Entity, w: W, details: boolean) {
 
 /** Текст однієї нотатки. details — розгорнути пов’язані записи всередині (для окремого файлу). */
 export function entityMarkdown(e: Entity, names = noteNames(), details = true): string {
+  return entityNote(e, names, details).text;
+}
+/** Текст нотатки та зображення, на які вона посилається. */
+export function entityNote(e: Entity, names = noteNames(), details = true): { text: string; images: NoteImage[] } {
   const w = writer(names);
   let body = '';
   switch (e.kind) {
@@ -189,10 +194,10 @@ export function entityMarkdown(e: Entity, names = noteNames(), details = true): 
       break;
     }
   }
-  return `# ${nameOf(e).replace(/\n/g, ' ')}\n\n${body}`.trimEnd() + '\n';
+  return toObsidian(`# ${nameOf(e).replace(/\n/g, ' ')}\n\n${body}`.trimEnd() + '\n', names);
 }
 
-export interface Note { id: string; path: string; text: string }
+export interface Note { id: string; path: string; text: string; images: NoteImage[] }
 export type Scope = { type: 'one'; id: string } | { type: 'kind'; kind: Kind } | { type: 'all' };
 
 /** Набір файлів зі структурою папок; кожна нотатка позначена id, щоб її можна було впізнати при імпорті. */
@@ -205,10 +210,14 @@ export function buildNotes(scope: Scope): Note[] {
     const one = get(scope.id);
     items = one ? [one] : [];
   }
-  return items.map((e) => ({
-    id: e.id,
-    path: `${FOLDERS[e.kind]}/${names[e.id]}.md`,
-    text: `---\ntendaris-id: ${e.id}\ntendaris-type: ${e.kind}\n---\n\n${entityMarkdown(e, names, false)}`,
-  }));
+  return items.map((e) => {
+    const note = entityNote(e, names, false);
+    return {
+      id: e.id,
+      path: `${FOLDERS[e.kind]}/${names[e.id]}.md`,
+      text: `---\ntendaris-id: ${e.id}\ntendaris-type: ${e.kind}\n---\n\n${note.text}`,
+      images: note.images,
+    };
+  });
 }
 export const sortedByYear = (items: Entity[]) => [...items].sort((a, b) => (parseYear(a.dateStart, project()?.eras, a.sortYear) ?? 0) - (parseYear(b.dateStart, project()?.eras, b.sortYear) ?? 0));

@@ -7,26 +7,12 @@ export interface HistoryRow { seq: number; entity_id: string; at: number; action
 export interface Attachment { id: string; mime: string; name: string; data: string }
 export interface Snapshot { name: string; size: number; at: number }
 
-export interface Account { id: string; nickname: string; provider: string }
+import { localAuthProvider, type Account, type AuthProvider } from './auth';
+export type { Account, AuthProvider, AuthState } from './auth';
 export type Role = 'owner' | 'editor' | 'viewer';
 export interface Universe { id: string; uid: string; name: string; layout: 'legacy' | 'v2'; role: Role; archived: boolean; pending_name: boolean; created: number }
 export interface Member { id: string; nickname: string; role: Role }
 export interface Deleted { folder: string; name: string; at: number }
-export interface AuthState { accounts: Account[]; current: Account | null; opened: string | null; data_dir: string }
-
-/** Постачальник входу. Зараз є лише локальний; сюди ж під’єднається серверний, коли з’явиться сервер. */
-export interface AuthProvider {
-  id: string;
-  state(): Promise<AuthState>;
-  register(nickname: string, password: string, remember: boolean): Promise<{ account: Account; recovery: string }>;
-  login(nickname: string, password: string, remember: boolean): Promise<Account>;
-  logout(): Promise<void>;
-  changePassword(old: string, next: string): Promise<void>;
-  /** Повертає новий код відновлення. */
-  resetPassword(nickname: string, code: string, password: string): Promise<string>;
-  rename(nickname: string): Promise<Account>;
-}
-
 export interface Library {
   list(): Promise<Universe[]>;
   create(name: string, uid?: string, layout?: string): Promise<Universe>;
@@ -89,6 +75,8 @@ export interface Backend extends Data {
   fsList(root: string, ext: string): Promise<string[]>;
   fsRead(root: string, rel: string): Promise<string | null>;
   fsWrite(root: string, rel: string, data: string): Promise<void>;
+  /** Двійковий файл (base64); наявний не перезаписується. */
+  fsPutFile(root: string, rel: string, base64: string): Promise<void>;
   pickFolder(title: string): Promise<string | null>;
   /** Системне «Зберегти як»; false, якщо користувач скасував. */
   saveAs(filename: string, data: string | Uint8Array): Promise<boolean>;
@@ -121,16 +109,7 @@ function tauriBackend(): Backend {
     ...data(() => bound),
     bind: (universe) => { bound = universe; },
     dataFor: (universe) => data(() => universe),
-    auth: {
-      id: 'local',
-      state: () => invoke('auth_state'),
-      register: (nickname, password, remember) => invoke('auth_register', { nickname, password, remember }),
-      login: (nickname, password, remember) => invoke('auth_login', { nickname, password, remember }),
-      logout: () => invoke('auth_logout'),
-      changePassword: (old, next) => invoke('auth_change_password', { old, new: next }),
-      resetPassword: (nickname, code, password) => invoke('auth_reset_password', { nickname, code, password }),
-      rename: (nickname) => invoke('auth_rename', { nickname }),
-    },
+    auth: localAuthProvider(),
     library: {
       list: () => invoke('universe_list'),
       create: (name, uid, layout) => invoke('universe_create', { name, uid: uid ?? null, layout: layout ?? null }),
@@ -172,6 +151,7 @@ function tauriBackend(): Backend {
     fsList: (root, ext) => invoke('fs_list', { root, ext }),
     fsRead: (root, rel) => invoke('fs_read', { root, rel }),
     fsWrite: (root, rel, text) => invoke('fs_write', { root, rel, data: text }),
+    fsPutFile: (root, rel, data) => invoke('fs_put_file', { root, rel, data }),
     async pickFolder(title) {
       const { open } = await import('@tauri-apps/plugin-dialog');
       const r = await open({ directory: true, title });
@@ -250,6 +230,7 @@ function memory(): Backend {
     async fsList(root, ext) { return Object.keys(read<Record<string, string>>('fs', {})).filter((p) => p.startsWith(`${root}/`) && p.endsWith(ext)).map((p) => p.slice(root.length + 1)).sort(); },
     async fsRead(root, rel) { return read<Record<string, string>>('fs', {})[`${root}/${rel}`] ?? null; },
     async fsWrite(root, rel, text) { write('fs', { ...read('fs', {}), [`${root}/${rel}`]: text }); },
+    async fsPutFile(root, rel, data) { write('fs', { [`${root}/${rel}`]: `base64:${data}`, ...read('fs', {}) }); },
     async pickFolder() { return prompt('Шлях до папки'); },
     async saveAs(filename, content) {
       const a = document.createElement('a');

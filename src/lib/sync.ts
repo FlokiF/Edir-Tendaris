@@ -1,6 +1,7 @@
 // Синхронізація через спільну папку (OneDrive, Google Drive, Dropbox, мережевий диск).
 // Кожен пристрій пише ЛИШЕ свій файл, тож один не може затерти інший.
 // Порівнюються версії окремих записів, а не файл бази.
+import { attachmentsOf } from './richtext';
 import { backend, type Attachment } from './backend';
 import { settings, setSetting, allRaw, applyRemote, flush, onChange, status, loadAttachment, universe, canEdit, keepNewFields, projectName, FILE_SCHEMA } from './store';
 import { normalize, type Entity, type Kind } from './model';
@@ -56,12 +57,13 @@ export async function syncNow(): Promise<{ taken: number; conflicts: number } | 
     const files = (await backend.fsList(root, '.json')).filter((p) => p.startsWith(`${ROOT}/devices/`) && p !== own);
     const incoming: { device: string; items: Entity[] }[] = [];
     let broken = 0;
+    const newer: string[] = [];
     for (const path of files) {
       try {
         const data = JSON.parse((await backend.fsRead(root, path)) || '');
         if (data.app !== 'edir-tendaris' || !Array.isArray(data.entities)) throw new Error('чужий файл');
-        if (data.schema > FILE_SCHEMA) throw new Error('новіша версія');
-        const source = data.schema < 3 ? data.entities.map(keepNewFields) : data.entities;
+        if (data.schema > FILE_SCHEMA) { newer.push(String(data.name || data.device)); continue; }
+        const source = data.schema < FILE_SCHEMA ? data.entities.map(keepNewFields) : data.entities;
         incoming.push({ device: String(data.name || data.device), items: source.map(normalize).filter(Boolean).filter(include) });
       } catch { broken++; /* хмарний клієнт ще не докачав файл */ }
     }
@@ -76,13 +78,12 @@ export async function syncNow(): Promise<{ taken: number; conflicts: number } | 
     }
     await flush();
 
-    // Портрети: надсилаємо свої, отримуємо чужі.
+    // Портрети та зображення з текстів: надсилаємо свої, отримуємо чужі.
     const have = new Set(await backend.attachIds());
     const there = new Set((await backend.fsList(root, '.json')).filter((p) => p.startsWith(`${ROOT}/attachments/`)).map((p) => p.slice(`${ROOT}/attachments/`.length, -5)));
     for (const e of allRaw()) {
       if (!include(e)) continue;
-      for (const id of [e.portraitId, e.portraitSourceId] as string[]) {
-      if (!id) continue;
+      for (const id of attachmentsOf(e)) {
       if (have.has(id) && !there.has(id)) {
         const [a] = await backend.attachGet(id);
         if (a) await backend.fsWrite(root, `${ROOT}/attachments/${id}.json`, JSON.stringify(a));
@@ -100,7 +101,7 @@ export async function syncNow(): Promise<{ taken: number; conflicts: number } | 
       app: 'edir-tendaris', schema: FILE_SCHEMA, device: settings.deviceId, name: settings.deviceName, at: Date.now(), entities: allRaw().filter(include),
     }));
     await setSetting('lastSync', Date.now());
-    syncState.message = [`Отримано змін: ${taken}.`, conflicts ? `Конфліктів: ${conflicts}.` : '', broken ? `Не прочитано файлів: ${broken}, спробую пізніше.` : ''].filter(Boolean).join(' ');
+    syncState.message = [`Отримано змін: ${taken}.`, conflicts ? `Конфліктів: ${conflicts}.` : '', broken ? `Не прочитано файлів: ${broken}, спробую пізніше.` : '', newer.length ? `Пристрій «${newer.join('», «')}» має новішу версію програми: оновіть Едір - Тендаріс, щоб отримати його зміни.` : ''].filter(Boolean).join(' ');
     return { taken, conflicts };
   } catch (e) {
     syncState.error = `Синхронізація не вдалася: ${e}`;

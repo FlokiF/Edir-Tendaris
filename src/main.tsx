@@ -19,11 +19,18 @@ import { backend } from './lib/backend';
 import { start, session } from './lib/session';
 import { autoCheck } from './lib/updater';
 import { confirmBox, toast, go } from './ui';
+import { bootLook, introWanted } from './lib/look';
+import { showIntro, endIntro } from './lib/intro';
+import { getPref, prefsLoaded } from './lib/prefs';
 
 async function main() {
+  bootLook();
+  showIntro(introWanted());
   createRoot(document.getElementById('root')!).render(<App />);
   onDenied(() => toast('У цьому всесвіті у вас доступ лише для перегляду.'));
   await start();
+  // Вибір акаунта, що увійшов, важливіший за запам’ятований з минулого разу; помилку запуску не ховаємо.
+  if (session.phase === 'error' || (prefsLoaded() && !getPref('intro', true))) endIntro();
 
   if (session.phase === 'ready') {
     if (canEdit()) startAutoSync();

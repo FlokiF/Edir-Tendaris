@@ -22,7 +22,7 @@ export interface Entity {
 export const SCHEMA: Record<Kind, Record<string, unknown>> = {
   project: { name: '', eras: [], hidden: [] },
   state: {
-    name: '', altNames: '', nameOrigin: '', type: '', peopleIds: [], capital: '', territory: '', summary: '', status: '',
+    name: '', altNames: '', nameOrigin: '', type: '', peopleIds: [], capital: '', capitalId: '', territory: '', summary: '', status: '',
     fDate: '', fPeriod: '', fFounders: '', fFounderIds: [], fOrigin: '', fReason: '', fCircumstances: '',
     fTerritories: '', fSystem: '', fReligionIds: [], fNotes: '',
     government: '', succession: '', dynastyIds: [], institutions: '', divisions: '', polFeatures: '',

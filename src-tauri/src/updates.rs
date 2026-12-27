@@ -3,7 +3,7 @@
 use crate::{Store, with};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
-use tauri_plugin_updater::{Update, UpdaterExt};
+use tauri_plugin_updater::{Error, Update, UpdaterExt};
 use url::Url;
 
 /// Задається під час збірки релізу (див. .github/workflows/release.yml).
@@ -36,7 +36,34 @@ struct Progress {
 
 fn endpoint(store: &State<Store>) -> Result<String, String> {
     let custom = with(store, |c| c.app_get("updateEndpoint"))?.unwrap_or_default();
-    Ok(if custom.trim().is_empty() { BUILT_IN_ENDPOINT.unwrap_or("").to_string() } else { custom.trim().to_string() })
+    Ok(if custom.trim().is_empty() { BUILT_IN_ENDPOINT.unwrap_or("").to_string() } else { normalize(&custom) })
+}
+
+/// Люди вставляють адресу сторінки репозиторію чи релізів GitHub, а потрібен файл latest.json останнього релізу.
+fn normalize(address: &str) -> String {
+    let a = address.trim();
+    let rest = ["https://github.com/", "http://github.com/", "https://www.github.com/", "github.com/"].iter().find_map(|p| a.strip_prefix(p));
+    if let Some(rest) = rest {
+        let path: Vec<&str> = rest.split(['?', '#']).next().unwrap_or("").trim_end_matches('/').split('/').collect();
+        if let [owner, repo, tail @ ..] = path.as_slice() {
+            let page = matches!(tail, [] | ["releases"] | ["releases", "latest"] | ["releases", "tag", _]);
+            if page && !owner.is_empty() && !repo.is_empty() {
+                return format!("https://github.com/{owner}/{}/releases/latest/download/latest.json", repo.trim_end_matches(".git"));
+            }
+        }
+    }
+    a.to_string()
+}
+
+/// Зрозуміле пояснення замість тексту бібліотеки.
+fn explain(error: &Error) -> String {
+    match error {
+        Error::Serialization(_) => "За цією адресою немає опису оновлення (файлу latest.json). Перевірте адресу або натисніть «Типова».".into(),
+        Error::ReleaseNotFound => "Сервер не віддав опис оновлення: адреса помилкова або реліз ще не опублікований.".into(),
+        Error::Reqwest(_) | Error::Network(_) => "Немає зв’язку із сервером оновлень. Перевірте інтернет і спробуйте ще раз.".into(),
+        Error::TargetNotFound(_) | Error::TargetsNotFound(_) => "В останньому релізі немає пакета для цієї системи.".into(),
+        other => other.to_string(),
+    }
 }
 
 fn parts(v: &str) -> Vec<u64> {
@@ -56,7 +83,7 @@ async fn find(app: &AppHandle, store: &State<'_, Store>) -> Result<Option<Update
         .timeout(std::time::Duration::from_secs(600))
         .build()
         .map_err(|e| e.to_string())?;
-    updater.check().await.map_err(|e| format!("Не вдалося перевірити оновлення: {e}"))
+    updater.check().await.map_err(|e| format!("Не вдалося перевірити оновлення. {}", explain(&e)))
 }
 
 #[tauri::command]
@@ -118,10 +145,35 @@ pub async fn update_install(app: AppHandle, store: State<'_, Store>) -> Result<(
             || {},
         )
         .await
-        .map_err(|e| format!("Пакет не прийнято (завантаження або підпис): {e}"))?;
+        .map_err(|e| format!("Пакет не прийнято (завантаження або підпис): {}", explain(&e)))?;
 
     let _ = app.emit("update-stage", "install");
     // У Windows встановлювач сам закриває програму, оновлює файли й запускає її знову.
     update.install(bytes).map_err(|e| format!("Не вдалося встановити оновлення, стара версія лишається: {e}"))?;
     app.restart();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::normalize;
+
+    #[test]
+    fn github_pages_become_manifest_address() {
+        let want = "https://github.com/FlokiF/Edir-Tendaris/releases/latest/download/latest.json";
+        for a in [
+            "https://github.com/FlokiF/Edir-Tendaris",
+            "https://github.com/FlokiF/Edir-Tendaris.git",
+            " https://github.com/FlokiF/Edir-Tendaris/releases ",
+            "https://github.com/FlokiF/Edir-Tendaris/releases/",
+            "https://github.com/FlokiF/Edir-Tendaris/releases/latest",
+            "https://github.com/FlokiF/Edir-Tendaris/releases/tag/v1.1.0",
+            "github.com/FlokiF/Edir-Tendaris/releases?page=1",
+            want,
+        ] {
+            assert_eq!(normalize(a), want, "{a}");
+        }
+        for a in ["https://example.org/latest.json", "http://127.0.0.1:8/latest.json", "https://github.com/a/b/releases/download/v1/latest.json", "https://github.com/a"] {
+            assert_eq!(normalize(a), a);
+        }
+    }
 }

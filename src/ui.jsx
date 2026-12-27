@@ -2,6 +2,9 @@
 import React, { useState, useEffect, useRef, useId, useSyncExternalStore } from 'react';
 import { getPref, setPref, onPrefs } from './lib/prefs';
 import { get, list, create, nameOf, KIND_LABEL } from './lib/store';
+import Select, { Combo } from './views/Select';
+import PickModal from './views/PickModal';
+import RichEditor from './views/RichEditor';
 
 /* ---------- Навігація через #hash ---------- */
 export function useRoute() {
@@ -110,15 +113,18 @@ export function Field({ label, value, onChange, long = false, suggestions = unde
   const id = useId().replace(/:/g, '');
   return (
     <div className={`field${long ? ' wide' : ''}`}>
-      <label htmlFor={id}>{label}</label>
-      {long ? (
+      <label htmlFor={id} id={`${id}-label`} onClick={long && rows > 1 ? () => document.getElementById(id)?.focus() : undefined}>{label}</label>
+      {long && rows > 1 ? (
+        <RichEditor id={id} value={value} rows={rows} placeholder={placeholder} labelledBy={`${id}-label`} onChange={onChange} />
+      ) : long ? (
         <div className="grow" data-v={value} style={{ minHeight: `${rows * 1.55 + 1.2}em` }}>
           <textarea id={id} value={value} rows={rows} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
         </div>
       ) : (
         <React.Fragment>
-          <input id={id} value={value} type={type || 'text'} placeholder={placeholder} autoFocus={autoFocus} list={suggestions ? `${id}l` : undefined} onChange={(e) => onChange(e.target.value)} />
-          {suggestions && <datalist id={`${id}l`}>{suggestions.map((s) => <option key={s} value={s} />)}</datalist>}
+          {suggestions
+            ? <Combo id={id} value={value} options={suggestions} placeholder={placeholder} autoFocus={autoFocus} onChange={onChange} />
+            : <input id={id} value={value} type={type || 'text'} placeholder={placeholder} autoFocus={autoFocus} onChange={(e) => onChange(e.target.value)} />}
         </React.Fragment>
       )}
     </div>
@@ -130,6 +136,7 @@ const ADD_WORD = { state: 'державу', character: 'персонажа', dyn
 // Вибір пов'язаних сутностей: чипи + список наявних + створення нової за введеною назвою.
 export function Picker({ label, kind, ids, onChange, onRemove = undefined, single = false, exclude = /** @type {string[]} */ ([]), canCreate = true }) {
   const [draft, setDraft] = useState(null);
+  const [open, setOpen] = useState(false);
   const chosen = ids.map(get).filter(Boolean);
   const options = list(kind).filter((e) => !ids.includes(e.id) && !exclude.includes(e.id));
   const add = (id) => onChange(single ? [id] : [...ids, id]);
@@ -154,12 +161,14 @@ export function Picker({ label, kind, ids, onChange, onRemove = undefined, singl
             <button type="button" className="chip-x" aria-label={`Прибрати зв’язок: ${nameOf(e)}`} onClick={() => remove(e.id)}>×</button>
           </span>
         ))}
-        {draft === null ? (
-          <select value="" aria-label={`${label}: додати`} onChange={(e) => { const v = e.target.value; if (v === '+') setDraft(''); else if (v) add(v); }}>
+        {kind === 'character' ? (
+          <button type="button" className="btn small picker-open" aria-label={`${label}: обрати`} onClick={() => setOpen(true)}>{single && chosen.length ? 'Замінити…' : 'Обрати…'}</button>
+        ) : draft === null ? (
+          <Select value="" aria-label={`${label}: додати`} onChange={(e) => { const v = e.target.value; if (v === '+') setDraft(''); else if (v) add(v); }}>
             <option value="">{single && chosen.length ? 'Замінити…' : 'Додати…'}</option>
             {options.map((e) => <option key={e.id} value={e.id}>{nameOf(e)}</option>)}
             {canCreate && <option value="+">+ Створити {ADD_WORD[kind]}</option>}
-          </select>
+          </Select>
         ) : (
           <span className="inline-create">
             <input autoFocus value={draft} aria-label="Назва нового запису" placeholder="Назва" onChange={(e) => setDraft(e.target.value)}
@@ -169,6 +178,7 @@ export function Picker({ label, kind, ids, onChange, onRemove = undefined, singl
           </span>
         )}
       </div>
+      {open && <PickModal kind="character" title={label} selected={ids} exclude={exclude} single={single} replaces={single} onAdd={add} onRemove={remove} onClose={() => setOpen(false)} />}
     </div>
   );
 }

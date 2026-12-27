@@ -69,3 +69,36 @@ export async function prepareOriginal(file: File): Promise<string> {
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
   return canvas.toDataURL(file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png', 0.92);
 }
+
+/** Зображення для тексту: до 2400 px по довшій стороні, щоб база й копії не росли без міри. */
+export const INLINE_MAX_SIDE = 2400;
+export const INLINE_TYPES = [...ACCEPTED, 'image/gif'];
+export async function prepareInline(file: File): Promise<{ mime: string; data: string; name: string }> {
+  if (!INLINE_TYPES.includes(file.type)) throw new Error('Підтримуються зображення JPEG, PNG, WebP та GIF.');
+  if (file.size > 30 * 1024 * 1024) throw new Error('Зображення завелике (понад 30 МБ).');
+  let url = await readDataUrl(file);
+  const img = await loadImage(url);
+  const longest = Math.max(img.naturalWidth, img.naturalHeight);
+  // GIF не перетискаємо: зникла б анімація.
+  if (file.type !== 'image/gif' && (longest > INLINE_MAX_SIDE || file.size > 4 * 1024 * 1024)) {
+    const k = Math.min(1, INLINE_MAX_SIDE / longest);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * k));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * k));
+    const ctx = canvas.getContext('2d')!;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const opaque = file.type === 'image/jpeg' || !canvas.width || !transparent(ctx, canvas.width, canvas.height);
+    url = canvas.toDataURL(opaque ? 'image/jpeg' : 'image/png', 0.9);
+  }
+  const { mime, data } = splitDataUrl(url);
+  const base = (file.name || '').replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[[\]|()#^\\/:*?"<>]/g, ' ').trim().slice(0, 60);
+  const ext = mime === 'image/jpeg' ? 'jpg' : mime.split('/')[1];
+  // Знімки з буфера обміну звуться однаково («image»), тож дамо їм зрозумілу назву.
+  return { mime, data, name: `${!base || base === 'image' ? 'Зображення' : base}.${ext}` };
+}
+function transparent(ctx: CanvasRenderingContext2D, width: number, height: number) {
+  const data = ctx.getImageData(0, 0, width, height).data;
+  for (let i = 3; i < data.length; i += 4) if (data[i] < 250) return true;
+  return false;
+}

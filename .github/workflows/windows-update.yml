@@ -1,0 +1,38 @@
+# Після випуску: встановлена попередня версія оновлюється сама з опублікованого релізу.
+name: Windows update check
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: Версія, з якої оновлюємося
+        default: v1.1.0
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Встановити попередню версію
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FROM: ${{ inputs.from }}
+        run: |
+          gh release download $env:FROM -R $env:GITHUB_REPOSITORY -p "*.exe" -D previous
+          Start-Process (Get-ChildItem previous\*.exe).FullName -ArgumentList '/S' -Wait
+          $app = "$env:LOCALAPPDATA\Programs\Edir-Tendaris\edir-tendaris.exe"
+          if (-not (Test-Path $app)) { throw "Попередню версію не встановлено" }
+          $expect = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).version
+          "EDIR_APP=$app" >> $env:GITHUB_ENV
+          "EDIR_EXPECT=$expect" >> $env:GITHUB_ENV
+          "EDGE_DRIVER=$env:EdgeWebDriver\msedgedriver.exe" >> $env:GITHUB_ENV
+      - run: cargo install tauri-driver --locked
+      - run: node tests/winupdate.e2e.mjs

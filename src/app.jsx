@@ -1,4 +1,5 @@
 // Оболонка: бічне меню, маршрути, вкладки розділів, стан збереження.
+import { plainText } from './lib/richtext';
 import React, { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useStore, list, get, nameOf, status, project, projectName, settings, canEdit, LINK_TYPES } from './lib/store';
 import { session, onSession, sessionVersion, signOut } from './lib/session';
@@ -21,6 +22,7 @@ import ObsidianPage from './views/ObsidianPage';
 import SyncPage from './views/SyncPage';
 import BackupsPage from './views/BackupsPage';
 import SettingsPage from './views/SettingsPage';
+import Select from './views/Select';
 
 function StatesPage() {
   const states = list('state');
@@ -40,7 +42,7 @@ function StatesPage() {
               <button key={s.id} className="card state-card" onClick={() => go(`s-${s.id}-road`)}>
                 <span className="name">{nameOf(s)}</span>
                 <span className="muted">{[s.type, s.status].filter(Boolean).join(' · ') || 'тип і статус не вказані'}</span>
-                {s.summary && <span className="excerpt">{s.summary}</span>}
+                {s.summary && <span className="excerpt">{plainText(s.summary)}</span>}
                 <span className="meta">{s.fDate ? `Заснування: ${s.fDate} · ` : ''}подій: {eventsOf(s.id).length}</span>
               </button>
             ))}
@@ -71,10 +73,10 @@ function BranchesPage() {
           <NewLink />
           <div className="row">
             {states.length > 1 && <label className="check"><input type="checkbox" checked={hideLone} onChange={(e) => setHideLone(e.target.checked)} /> приховати держави без зв’язків</label>}
-            <select aria-label="Тип зв’язку" value={type} onChange={(e) => setType(e.target.value)}>
+            <Select aria-label="Тип зв’язку" value={type} onChange={(e) => setType(e.target.value)}>
               <option value="">усі типи зв’язків</option>
               {LINK_TYPES.map((t) => <option key={t}>{t}</option>)}
-            </select>
+            </Select>
           </div>
           {nodes.length ? <Graph nodes={nodes} edges={links} selected={sel} onSelect={setSel} /> : <Empty title="Таких зв’язків ще немає" />}
           {cur && <LinkEditor key={cur.id} link={cur} />}
