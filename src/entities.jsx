@@ -1,9 +1,10 @@
 // Картки персонажів, династій, релігій, народів та інших сутностей.
 import React, { useState } from 'react';
-import { get, list, create, patch, trash, restore, nameOf, addAttachment, attachmentUrl, loadAttachment } from './lib/store';
+import { get, list, create, patch, trash, restore, nameOf } from './lib/store';
 import { Field, Picker, Empty, confirmBox, toast, go, hrefFor } from './ui';
 import { dateLabel, allEvents, EventDrawer, EventSearch, addEvent } from './timeline';
 import KinPanel from './views/KinPanel';
+import Portrait from './views/Portrait';
 import { PlacesField, PlaceLinks } from './views/Geo';
 import { PLACE_TYPES, pathOf, placeRefs, byTypeThenName } from './lib/geo';
 import Extras from './views/Extras';
@@ -59,36 +60,6 @@ const picker = (e) => (k, label, kind, extra) => <Picker label={label} kind={kin
 const single = (e) => (k, label, kind, extra) => <Picker label={label} kind={kind} single ids={e[k] ? [e[k]] : []} onChange={(v) => patch(e.id, { [k]: v[0] || '' })} {...extra} />;
 
 /* ---------- Персонаж ---------- */
-async function shrinkImage(file) {
-  const img = await createImageBitmap(file);
-  const k = Math.min(1, 640 / Math.max(img.width, img.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(img.width * k);
-  canvas.height = Math.round(img.height * k);
-  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL('image/jpeg', 0.86).split(',')[1];
-}
-
-function Portrait({ c }) {
-  React.useEffect(() => { void loadAttachment(c.portraitId); }, [c.portraitId]);
-  const pick = async (ev) => {
-    const file = ev.target.files[0];
-    ev.target.value = '';
-    if (!file) return;
-    try {
-      const id = await addAttachment({ mime: 'image/jpeg', name: file.name, data: await shrinkImage(file) });
-      patch(c.id, { portraitId: id });
-    } catch (_) { toast('Не вдалося прочитати зображення. Спробуйте PNG або JPEG.'); }
-  };
-  return (
-    <div className="portrait-row wide">
-      {c.portraitId && attachmentUrl(c.portraitId) ? <img src={attachmentUrl(c.portraitId)} alt={`Портрет: ${nameOf(c)}`} /> : <span className="portrait-empty" />}
-      <label className="btn small filebtn">{c.portraitId ? 'Замінити портрет' : 'Додати портрет'}<input type="file" accept="image/*" onChange={pick} /></label>
-      {c.portraitId && <button className="btn small ghost" onClick={() => patch(c.id, { portraitId: '' })}>Прибрати</button>}
-    </div>
-  );
-}
-
 export function CharacterForm({ c, kinFirst }) {
   const f = field(c), p = picker(c);
   const events = allEvents().filter((e) => e.characterIds.includes(c.id));

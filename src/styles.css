@@ -488,3 +488,12 @@ details.join > * { margin-top: 8px; }
 .row.holding.former { opacity: .75; }
 .row.holding .linklike, .breadcrumb .linklike { font-size: 1rem; color: var(--text); font-family: var(--serif); }
 .readonly .content .picker-open { display: none; }
+
+/* ---------- Редактор портретів ---------- */
+.portrait-scrim { z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.dialog.portrait-editor { width: min(520px, 100%); max-width: 520px; max-height: 96vh; overflow-y: auto; }
+.crop-area { position: relative; height: min(420px, 52vh); flex: none; background: #000; border-radius: 6px; overflow: hidden; }
+.zoom-row { gap: 12px; }
+.zoom-row input { accent-color: var(--gold); }
+.tree .frame.usurper { stroke: #9c3f32; }
+.readonly .content .portrait-row .picker-open { display: none; }

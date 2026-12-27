@@ -1,6 +1,6 @@
 // Династичне дерево: спадкоємність і передача влади (не те саме, що родинні зв'язки).
-import React, { useState } from 'react';
-import { list, get, create, patch, patchMany, trash, restore, nameOf, project } from '../lib/store';
+import React, { useEffect, useState } from 'react';
+import { list, get, create, patch, patchMany, trash, restore, nameOf, project, attachmentUrl, loadAttachment } from '../lib/store';
 import { familyOf } from '../lib/kin';
 import { REIGN_ROLES, type Entity } from '../lib/model';
 import { parseYear } from '../lib/dates';
@@ -87,6 +87,9 @@ export default function DynastyTree({ dynastyId }: { dynastyId?: string }) {
   const d = get(dynastyId) || dynasties[0];
   const [sel, setSel] = useState('');
   const [zoom, setZoom] = usePref('dtree-zoom', 1);
+  const [portraits, setPortraits] = usePref('tree-portraits', true);
+  const faces = list('character').map((c) => c.portraitId).join();
+  useEffect(() => { list('character').forEach((c) => void loadAttachment(c.portraitId)); }, [faces]);
   if (!d) {
     return <div className="page"><Empty title="Ще немає династій"><p>Створіть династію, а потім додайте правителів, спадкоємців і бічні лінії.</p>
       <button className="btn primary" onClick={() => go(`dtree-${create('dynasty')}`)}>Створити династію</button></Empty></div>;
@@ -144,13 +147,27 @@ export default function DynastyTree({ dynastyId }: { dynastyId?: string }) {
     const marry = dynastiesOf(c.id).length ? [] : familyOf(c.id).partners.flatMap((x) => (x.other ? dynastiesOf(x.other.id).map((dy) => dy) : []));
     const cross = [...new Map(marry.map((x) => [x.id, x])).values()];
     const left = r.role === 'Спірний претендент';
-    const tx = left ? -18 : 18, anchor = left ? 'end' : 'start';
+    const face = portraits && c.portraitId ? attachmentUrl(c.portraitId) : '';
+    const radius = main ? 19 : 14;
+    const gap = face ? radius + 9 : 18;
+    const tx = left ? -gap : gap, anchor = left ? 'end' : 'start';
     return (
       <g className={`person ${sel === r.id ? 'selected' : ''}`} transform={`translate(${p.x} ${p.y})`} data-click tabIndex={0} role="button" aria-label={`${nameOf(c)}, ${r.role}`}
         onClick={() => setSel(r.id)} onKeyDown={(e) => { if (e.key === 'Enter') setSel(r.id); }}>
-        <circle className="hit" r="20" />
-        {c.id === d.founderId && <circle className="ring" r="12" />}
-        <circle className={main ? (r.role === 'Узурпатор' ? 'pin usurper' : 'pin') : r.role === 'Законний спадкоємець' ? 'ring' : 'pin minor'} r={main ? 7 : 5} />
+        <circle className="hit" r="22" />
+        {face ? (
+          <React.Fragment>
+            {c.id === d.founderId && <circle className="ring" r={radius + 4} />}
+            <clipPath id={`dclip-${r.id}`}><circle r={radius} /></clipPath>
+            <image href={face} x={-radius} y={-radius} width={radius * 2} height={radius * 2} clipPath={`url(#dclip-${r.id})`} preserveAspectRatio="xMidYMid slice" />
+            <circle className={`frame ${r.role === 'Узурпатор' ? 'usurper' : ''}`} r={radius} />
+          </React.Fragment>
+        ) : (
+          <React.Fragment>
+            {c.id === d.founderId && <circle className="ring" r="12" />}
+            <circle className={main ? (r.role === 'Узурпатор' ? 'pin usurper' : 'pin') : r.role === 'Законний спадкоємець' ? 'ring' : 'pin minor'} r={main ? 7 : 5} />
+          </React.Fragment>
+        )}
         <text className="name" x={tx} y="1" textAnchor={anchor}>{nameOf(c)}</text>
         <text className="title" x={tx} y="19" textAnchor={anchor}>{[main && r.role !== 'Узурпатор' ? '' : r.role, r.title, term(r)].filter(Boolean).join(' · ')}</text>
         {cross.map((x, i) => <text key={x.id} className="cross" x={tx} y={37 + i * 16} textAnchor={anchor} data-click onClick={(e) => { e.stopPropagation(); go(`dtree-${x.id}`); }}>⚭ {nameOf(x)}</text>)}
@@ -170,6 +187,7 @@ export default function DynastyTree({ dynastyId }: { dynastyId?: string }) {
             <option value="">Додати наявного персонажа…</option>
             {list('character').map((c) => <option key={c.id} value={c.id}>{nameOf(c)}</option>)}
           </select>
+          <label className="check"><input type="checkbox" checked={portraits} onChange={(e) => setPortraits(e.target.checked)} /> портрети</label>
           <button className="btn ghost" onClick={() => go(`dyns-${d.id}`)}>Картка династії</button>
         </div>
         {!all.length && !branches.length ? (
