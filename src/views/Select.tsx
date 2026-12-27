@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-export interface Option { value: string; label: string }
+export interface Option { value: string; label: string; add?: boolean; removable?: boolean }
 
 const lower = (s: string) => s.toLocaleLowerCase('uk');
 const textOf = (node: React.ReactNode): string =>
@@ -29,9 +29,9 @@ const GAP = 6;
 const MAX_HEIGHT = 320;
 
 /** Меню поверх усього: під полем, а якщо внизу тісно — над ним. */
-function Popup({ anchor, id, label, items, active, selected, onActive, onPick, onClose }: {
+function Popup({ anchor, id, label, items, active, selected, hint, onActive, onPick, onRemove, onClose }: {
   anchor: React.RefObject<HTMLElement | null>; id: string; label?: string; items: Option[]; active: number; selected: string;
-  onActive: (i: number) => void; onPick: (o: Option) => void; onClose: () => void;
+  onActive: (i: number) => void; onPick: (o: Option) => void; onClose: () => void; hint?: string; onRemove?: (value: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<React.CSSProperties & { up?: boolean }>({ visibility: 'hidden', top: 0, left: 0 });
@@ -82,11 +82,16 @@ function Popup({ anchor, id, label, items, active, selected, onActive, onPick, o
       onMouseDown={(e) => e.preventDefault()} onClick={(e) => e.stopPropagation()}>
       {items.map((o, i) => (
         <div key={`${o.value}\u0000${i}`} id={`${id}-${i}`} role="option" aria-selected={o.value === selected}
-          className={`opt${i === active ? ' active' : ''}`} onPointerMove={() => i !== active && onActive(i)} onClick={() => onPick(o)}>
+          className={`opt${i === active ? ' active' : ''}${o.add ? ' add' : ''}${o.removable ? ' removable' : ''}`} onPointerMove={() => i !== active && onActive(i)} onClick={() => onPick(o)}>
           {o.label || '—'}
+          {o.removable && (
+            <button type="button" className="opt-x" tabIndex={-1} aria-label={`Прибрати зі списку: ${o.label}`} title="Прибрати зі списку"
+              onClick={(e) => { e.stopPropagation(); onRemove?.(o.value); }}>×</button>
+          )}
         </div>
       ))}
       {!items.length && <div className="opt none">Нічого не знайдено</div>}
+      {hint && <div className="opt-hint">{hint}</div>}
     </div>,
     document.body,
   );
@@ -155,8 +160,12 @@ export default function Select({ value, onChange, children, id, className, disab
 }
 
 /** Поле, куди можна вписати будь-що, з підказками у тому ж меню. */
-export function Combo({ value, onChange, options, id, placeholder, autoFocus, 'aria-label': ariaLabel }: {
+export function Combo({ value, onChange, options, id, placeholder, autoFocus, 'aria-label': ariaLabel, onAdd, removable, onRemove }: {
   value: string; onChange: (v: string) => void; options: string[]; id?: string; placeholder?: string; autoFocus?: boolean; 'aria-label'?: string;
+  /** Дозволяє зберегти вписане як новий пункт списку. */
+  onAdd?: (v: string) => void;
+  /** Пункти, які можна прибрати зі списку. */
+  removable?: string[]; onRemove?: (v: string) => void;
 }) {
   const own = useId().replace(/:/g, '');
   const list = `${own}list`;
@@ -166,19 +175,21 @@ export function Combo({ value, onChange, options, id, placeholder, autoFocus, 'a
   const [filtering, setFiltering] = useState(false);
   const [active, setActive] = useState(-1);
   const q = lower(value.trim());
-  const items = options.filter((o) => !filtering || !q || lower(o).includes(q)).map((o) => ({ value: o, label: o }));
+  const items: Option[] = options.filter((o) => !filtering || !q || lower(o).includes(q)).map((o) => ({ value: o, label: o, removable: removable?.includes(o) }));
+  const fresh = !!onAdd && !!q && !options.some((o) => lower(o.trim()) === q);
+  if (fresh) items.push({ value: value.trim(), label: `＋ Додати тип «${value.trim()}»`, add: true });
   const close = useCallback(() => setOpen(false), []);
   const show = (filter: boolean) => { setFiltering(filter); setActive(filter ? -1 : options.indexOf(value)); setOpen(true); };
-  const pick = (o: Option) => { onChange(o.value); setOpen(false); input.current?.focus(); };
+  const pick = (o: Option) => { if (o.add) onAdd?.(o.value); onChange(o.value); setOpen(false); input.current?.focus(); };
 
   const key = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       if (!open) show(false);
       else setActive((i) => step(i, e.key, items.length));
-    } else if (e.key === 'Enter' && open && items[active]) {
+    } else if (e.key === 'Enter' && open && (items[active] || fresh)) {
       e.preventDefault();
-      pick(items[active]);
+      pick(items[active] || items[items.length - 1]);
     } else if (e.key === 'Escape' && open) {
       e.preventDefault();
       e.stopPropagation();
@@ -192,7 +203,8 @@ export function Combo({ value, onChange, options, id, placeholder, autoFocus, 'a
         role="combobox" aria-expanded={open} aria-controls={open ? list : undefined}
         onChange={(e) => { onChange(e.target.value); setFiltering(true); setActive(-1); setOpen(true); }} onKeyDown={key} />
       <button type="button" className="combo-arrow" tabIndex={-1} aria-label="Показати варіанти" onClick={() => { if (open) setOpen(false); else { show(false); input.current?.focus(); } }} />
-      {open && items.length > 0 && <Popup anchor={box} id={list} label={ariaLabel} items={items} active={active} selected={value} onActive={setActive} onPick={pick} onClose={close} />}
+      {open && items.length > 0 && <Popup anchor={box} id={list} label={ariaLabel} items={items} active={active} selected={value} onActive={setActive} onPick={pick} onClose={close}
+        onRemove={onRemove} hint={onAdd && !fresh ? 'Свій тип: впишіть назву в поле й натисніть «Додати».' : undefined} />}
     </span>
   );
 }

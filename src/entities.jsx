@@ -1,13 +1,14 @@
 // Картки персонажів, династій, релігій, народів та інших сутностей.
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { get, list, create, patch, trash, restore, nameOf } from './lib/store';
 import { Field, Picker, Empty, confirmBox, toast, go, hrefFor } from './ui';
 import { dateLabel, allEvents, EventDrawer, EventSearch, addEvent } from './timeline';
 import KinPanel from './views/KinPanel';
 import Portrait from './views/Portrait';
 import { PlacesField, PlaceLinks } from './views/Geo';
-import { PLACE_TYPES, pathOf, placeRefs, byTypeThenName } from './lib/geo';
+import { pathOf, placeRefs, byTypeThenName } from './lib/geo';
 import Extras from './views/Extras';
+import PlaceType from './views/PlaceType';
 import Select, { Combo } from './views/Select';
 
 const RELATIONS = ['Дід', 'Баба', 'Онук', 'Онука', 'Дядько', 'Тітка', 'Опікун', 'Наставник', 'Учень', 'Суперник'];
@@ -221,13 +222,23 @@ function Linked({ label, items }) {
   return <div className="field wide"><span className="lbl">{label}</span><div className="chips">{items.map((y) => <button className="chip solo" key={y.id} onClick={() => go(hrefFor(y))}>{nameOf(y)}</button>)}</div></div>;
 }
 
+function PlaceTypeField({ x }) {
+  const id = useId().replace(/:/g, '');
+  return (
+    <div className="field">
+      <label htmlFor={id}>Тип</label>
+      <PlaceType id={id} exceptId={x.id} value={x.type} onChange={(v) => patch(x.id, { type: v })} />
+    </div>
+  );
+}
+
 function PlaceForm({ x }) {
   const f = field(x);
   const refs = placeRefs(x.id);
   return (
     <div className="form">
       {f('name', 'Назва')}{f('altNames', 'Інші назви')}
-      {f('type', 'Тип', { suggestions: PLACE_TYPES })}
+      <PlaceTypeField x={x} />
       <PlaceLinks x={x} />
       <EventList events={refs.events} />
       <Linked label="Війни та конфлікти" items={refs.conflicts} />

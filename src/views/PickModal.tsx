@@ -4,7 +4,8 @@ import { createPortal } from 'react-dom';
 import { get, list, nameOf, attachmentUrl, loadAttachment, type Entity } from '../lib/store';
 import { PLACE_TYPES, pathOf, byTypeThenName, ownerIds } from '../lib/geo';
 import { createNamed } from '../ui';
-import Select, { Combo } from './Select';
+import Select from './Select';
+import PlaceType from './PlaceType';
 
 export interface PickProps {
   kind: 'place' | 'state' | 'character';
@@ -112,7 +113,7 @@ export default function PickModal({ kind, title, selected, exclude = [], single,
           <input className="grow-x" aria-label="Назва нового запису" placeholder={NEW_LABEL[kind]} value={name} onChange={(e) => setName(e.target.value)} />
           {kind === 'place' && (
             <React.Fragment>
-              <Combo aria-label="Тип нового місця" placeholder="тип" options={PLACE_TYPES} value={newType} onChange={setNewType} />
+              <PlaceType aria-label="Тип нового місця" placeholder="тип" value={newType} onChange={setNewType} />
               <Select aria-label="Нове місце входить до" value={parent} onChange={(e) => setParent(e.target.value)}>
                 <option value="">ні до чого не входить</option>
                 {list('place').sort(byTypeThenName).map((p) => <option key={p.id} value={p.id}>у: {nameOf(p)}</option>)}

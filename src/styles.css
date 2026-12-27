@@ -145,6 +145,11 @@ input::placeholder, textarea::placeholder { color: var(--placeholder); }
 .opt.active { background: var(--hover); }
 .opt[aria-selected="true"] { color: var(--gold-hi); border-left-color: var(--gold); font-weight: 700; }
 .opt.none { color: var(--muted); cursor: default; }
+.opt.add { color: var(--gold-hi); }
+.opt.removable { display: flex; align-items: center; gap: 10px; }
+.opt-x { margin-left: auto; flex: none; width: 24px; height: 20px; line-height: 1; border: 0; background: none; color: var(--muted); border-radius: 3px; cursor: pointer; }
+.opt-x:hover { color: var(--gold-hi); background: var(--hover); }
+.opt-hint { position: sticky; bottom: -4px; margin: 4px -4px -4px; padding: 6px 14px 7px; background: var(--raised); border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; max-width: 320px; }
 .inline-create { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .pill { display: inline-block; border: 1px solid var(--gold); color: var(--gold-hi); border-radius: 10px; padding: 0 8px; font-size: .8rem; font-family: var(--sans); }
 
@@ -686,12 +691,9 @@ details.join > * { margin-top: 8px; }
 @keyframes intro-show { to { visibility: visible; } }
 @keyframes intro-ink { from { opacity: 0; filter: blur(3px); } to { opacity: 1; filter: none; } }
 @keyframes intro-glow { 50% { text-shadow: 0 0 30px rgba(224, 180, 84, .95); } }
-@media (prefers-reduced-motion: reduce) {
-  .intro-book { animation: intro-appear .25s ease both; }
-  .intro-cover { display: none; }
-  .intro-page.left { visibility: visible; animation: none; }
-  .intro-page.right > *, .intro-page.right > .intro-title { opacity: 1; animation: none; }
-}
+/* Чи грати заставку, вирішує параметр акаунта «Анімація запуску», а не системне «Ефекти анімації»:
+   інакше на комп’ютері з вимкненими ефектами увімкнена в програмі заставка стояла б нерухомо. */
+@media (prefers-reduced-motion: reduce) { .intro { transition: opacity .32s ease !important; } }
 
 /* фактура паперу поверх кольору панелей (у темній темі --grain порожній) */
 .sidebar, .card, .dialog, .drawer, .atlas-side, .graph, .select-pop { background-image: var(--grain); }

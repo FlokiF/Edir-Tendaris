@@ -37,6 +37,12 @@ export interface AccountSettings {
   set(key: string, value: string): Promise<void>;
 }
 
+/** Спільне для всіх акаунтів цього комп’ютера. */
+export interface SharedSettings {
+  get(key: 'placeTypes'): Promise<string | null>;
+  set(key: 'placeTypes', value: string): Promise<void>;
+}
+
 export interface UpdateInfo { version: string; endpoint: string; built_in: string; updated_at: string; auto: boolean; checked_at: string }
 export interface UpdateCheck { current: string; available: boolean; version: string | null; date: string | null; notes: string | null }
 export type UpdateEvent = { stage: 'backup' | 'download' | 'install' } | { downloaded: number; total: number | null };
@@ -70,6 +76,7 @@ export interface Backend extends Data {
   auth: AuthProvider;
   library: Library;
   settings: AccountSettings;
+  shared: SharedSettings;
   updates: Updates;
   setZoom(scale: number): Promise<void>;
   fsList(root: string, ext: string): Promise<string[]>;
@@ -130,6 +137,10 @@ function tauriBackend(): Backend {
     settings: {
       all: () => invoke('settings_all'),
       set: (key, value) => invoke('settings_set', { key, value }),
+    },
+    shared: {
+      get: (key) => invoke('app_setting', { key }),
+      set: (key, value) => invoke('app_setting_set', { key, value }),
     },
     updates: {
       info: () => invoke('update_info'),
@@ -221,6 +232,10 @@ function memory(): Backend {
     settings: {
       async all() { return Object.entries(read<Record<string, string>>('settings', {})); },
       async set(k, v) { write('settings', { ...read('settings', {}), [k]: v }); },
+    },
+    shared: {
+      async get(k) { return read<Record<string, string>>('shared', {})[k] ?? null; },
+      async set(k, v) { write('shared', { ...read('shared', {}), [k]: v }); },
     },
     updates: {
       async info() { return { version: 'dev', endpoint: '', built_in: '', updated_at: '', auto: false, checked_at: '' }; },

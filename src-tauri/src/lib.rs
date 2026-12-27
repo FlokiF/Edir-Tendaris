@@ -84,7 +84,7 @@ fn app_setting(store: State<Store>, key: String) -> Result<Option<String>> {
 #[tauri::command]
 fn app_setting_set(store: State<Store>, key: String, value: String) -> Result<()> {
     // Вікно може змінювати лише ці загальні параметри.
-    if !["autoUpdate", "updateEndpoint", "updateChecked"].contains(&key.as_str()) {
+    if !["autoUpdate", "updateEndpoint", "updateChecked", "placeTypes"].contains(&key.as_str()) {
         return Err("Невідомий параметр".into());
     }
     with(&store, |c| c.app_set(&key, &value))
