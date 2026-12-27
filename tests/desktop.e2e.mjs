@@ -1,64 +1,29 @@
 // Наскрізна перевірка справжньої програми (Linux-збірка) через tauri-driver.
 // Запуск: EDIR_APP=…/edir-tendaris node tests/desktop.e2e.mjs  (потрібні Xvfb, WebKitWebDriver, tauri-driver)
-import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { run, check, dir, root, sleep, register, createUniverse, running, sqlite } from './driver.mjs';
 
 const app = process.env.EDIR_APP || path.resolve('src-tauri/target/release/edir-tendaris');
-const root = fs.mkdtempSync(path.join(os.tmpdir(), 'edir-e2e-'));
-const dirs = Object.fromEntries(['data', 'data2', 'vault', 'sync', 'shots'].map((n) => [n, path.join(root, n)]));
-Object.values(dirs).forEach((d) => fs.mkdirSync(d));
-if (process.env.EDIR_SHOTS) dirs.shots = process.env.EDIR_SHOTS;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let ok = 0, failed = 0;
-const check = (name, cond) => { console.log(`${cond ? 'PASS' : 'FAIL'} ${name}`); cond ? ok++ : failed++; };
+const dirs = { data: dir('data'), data2: dir('data2'), vault: dir('vault'), sync: dir('sync') };
+const PASSWORD = 'pass-12345';
 
-const xvfb = spawn('Xvfb', [':99', '-screen', '0', '1440x900x24'], { stdio: 'ignore' });
-await sleep(800);
-
-async function session(data) {
-  const driver = spawn(path.join(os.homedir(), '.cargo/bin/tauri-driver'), [], {
-    env: { ...process.env, DISPLAY: ':99', EDIR_DATA_DIR: data, NO_AT_BRIDGE: '1' }, stdio: 'ignore', detached: true,
-  });
-  await sleep(700);
-  const call = async (method, url, body) => {
-    const r = await fetch(`http://127.0.0.1:4444${url}`, { method, body: body ? JSON.stringify(body) : undefined, headers: { 'content-type': 'application/json' } });
-    const j = await r.json();
-    if (j.value?.error) throw new Error(`${j.value.error}: ${j.value.message}`);
-    return j.value;
-  };
-  const { sessionId } = await call('POST', '/session', { capabilities: { alwaysMatch: { 'tauri:options': { application: app } } } });
-  const s = `/session/${sessionId}`;
-  const js = (script, ...args) => call('POST', `${s}/execute/sync`, { script, args });
-  const find = async (xpath, timeout = 8000) => {
-    const end = Date.now() + timeout;
-    for (;;) {
-      try { return Object.values(await call('POST', `${s}/element`, { using: 'xpath', value: xpath }))[0]; }
-      catch (e) { if (Date.now() > end) throw new Error(`не знайдено ${xpath}`); await sleep(150); }
-    }
-  };
-  const api = {
-    js, find,
-    click: async (xpath) => { await call('POST', `${s}/element/${await find(xpath)}/click`, {}); await sleep(250); },
-    button: (text) => api.click(`//button[normalize-space(.)="${text}"]`),
-    type: async (xpath, text) => { const el = await find(xpath); await call('POST', `${s}/element/${el}/value`, { text }); await sleep(100); },
-    field: (label, text) => api.type(`//div[contains(@class,"field")][label[normalize-space(.)="${label}"]]//*[self::input or self::textarea]`, text),
-    go: async (route) => { await js('location.hash = arguments[0]; window.dispatchEvent(new Event("kc-route"));', route); await sleep(350); },
-    text: () => js('return document.body.innerText'),
-    shot: async (name) => fs.writeFileSync(path.join(dirs.shots, `${name}.png`), Buffer.from(await call('GET', `${s}/screenshot`), 'base64')),
-    end: async () => { await call('DELETE', s).catch(() => {}); try { process.kill(-driver.pid); } catch {} await sleep(800); },
-  };
-  return api;
-}
 const nameInput = '//div[contains(@class,"field")][label[starts-with(normalize-space(.),"Назва") or normalize-space(.)="Ім’я"]]//input';
 
-let a;
-try {
-  a = await session(dirs.data);
-  await a.find('//h1[contains(.,"Огляд всесвіту")]');
-  check('програма запускається з порожньою базою', (await a.text()).includes('Архів порожній'));
-  await js_errors_start(a);
+await run(async (start) => {
+  const session = (data) => start(data, app);
+  let a = await session(dirs.data);
+  await a.find('//div[contains(@class,"gate")]');
+  check('перший запуск пропонує створити акаунт', (await a.text()).includes('Створити акаунт'));
+  await a.shot('auth');
+  const recovery = await register(a, 'Власник', PASSWORD);
+  check('видано код відновлення', /^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/.test(recovery), recovery);
+  await a.find('//input[@aria-label="Назва нового всесвіту"]');
+  await a.shot('universes-empty');
+  await createUniverse(a, 'Перший світ');
+  check('програма запускається з порожнім всесвітом', (await a.text()).includes('Архів порожній'));
+  await a.watchErrors();
 
   await a.button('Нова держава');
   await a.button('Відомості').catch(() => {});
@@ -74,8 +39,11 @@ try {
   const png = path.join(root, 'p.png');
   fs.writeFileSync(png, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4nGP4z8DwH4QZYAwAR8oH+Rq28MYAAAAASUVORK5CYII=', 'base64'));
   await a.type('//aside//input[@type="file"]', png);
-  await a.find('//aside//img', 8000);
-  check('портрет завантажується в картку', true);
+  await a.find('//button[normalize-space(.)="Зберегти кадр"]');
+  await a.shot('portrait-editor');
+  await a.button('Зберегти кадр');
+  await a.find('//aside//div[contains(@class,"portrait-row")]//img', 8000);
+  check('портрет редагується й потрапляє в картку', true);
   await a.shot('tree-native');
 
   await a.go('obsidian');
@@ -89,20 +57,74 @@ try {
   await a.type('//input[@id="Папка синхронізації"]', dirs.sync);
   await a.button('Синхронізувати зараз');
   await sleep(1200);
-  const devices = path.join(dirs.sync, 'EdirTendaris', 'devices');
+  const [uid] = fs.readdirSync(path.join(dirs.sync, 'EdirTendaris', 'universes'));
+  const shared = path.join(dirs.sync, 'EdirTendaris', 'universes', uid);
+  const devices = path.join(shared, 'devices');
   check('синхронізація записала файл пристрою', fs.existsSync(devices) && fs.readdirSync(devices).length === 1);
-  check('портрет передано в папку обміну', fs.readdirSync(path.join(dirs.sync, 'EdirTendaris', 'attachments')).length === 1);
+  check('портрет передано в папку обміну', fs.readdirSync(path.join(shared, 'attachments')).length >= 1);
 
   const out = path.join(root, 'copy.json');
   await a.js('return window.__TAURI_INTERNALS__.invoke("save_as", { path: arguments[0], data: "{}", base64: false })', out);
   check('запис файлу копії працює', fs.existsSync(out));
   const escape = await a.js('return window.__TAURI_INTERNALS__.invoke("fs_write", { root: arguments[0], rel: "../x.md", data: "x" }).then(() => "written", () => "refused")', dirs.vault);
   check('запис за межі обраної папки заборонено', escape === 'refused' && !fs.existsSync(path.join(root, 'x.md')));
-  check('помилок інтерфейсу немає', (await a.js('return window.__errors')).length === 0);
+  // Атлас часу в обох напрямках.
+  await a.go('history');
+  await a.find('//*[contains(@class,"atlas-view") and contains(@class,"full")]');
+  check('атлас відкривається на весь екран і малює подію', await a.has('//*[local-name()="g" and contains(@class,"node")]'));
+  await a.shot('atlas-h');
+  await a.button('Вертикально');
+  check('вертикальний режим атласу', await a.has('//*[local-name()="svg" and @data-dir="v"]'));
+  await a.shot('atlas-v');
+  await a.button('✕ Закрити');
+  check('атлас закривається', !(await a.has('//*[contains(@class,"atlas-view")]', 300)));
+
+  await a.go('updates');
+  check('сторінка оновлень показує версію', (await a.text()).includes('1.1.0'));
+  await a.shot('updates');
+  check('без налаштованої адреси сторінка чесно повідомляє про це', (await a.text()).includes('сервер оновлень не налаштовано') && await a.has('//button[normalize-space(.)="Перевірити оновлення" and @disabled]'));
+
+  // Другий всесвіт не бачить даних першого.
+  await a.go('universes');
+  await createUniverse(a, 'Другий світ');
+  await a.go('states');
+  check('новий всесвіт порожній', !(await a.text()).includes('Перша держава'));
+  await a.go('universes');
+  await a.click('//div[@data-universe="Перший світ"]//button[normalize-space(.)="Відкрити"]');
+  await sleep(1200);
+  await a.go('states');
+  check('повернення в перший всесвіт показує його дані', (await a.text()).includes('Перша держава'));
+
+  // Другий акаунт не бачить чужих всесвітів; неправильний пароль не пускає.
+  await a.go('account');
+  await a.button('Вийти / змінити акаунт');
+  await register(a, 'Гість', 'guest-pass-1');
+  await a.find('//input[@aria-label="Назва нового всесвіту"]');
+  check('інший акаунт не бачить чужих всесвітів', !(await a.text()).includes('Перший світ'));
+  await a.go('account');
+  await a.button('Вийти / змінити акаунт');
+  await a.find('//input[@id="auth-nick"]');
+  await a.click('//button[contains(@class,"pick")][normalize-space(.)="Власник"]');
+  await a.type('//input[@id="auth-password"]', 'не той пароль');
+  await a.click('//button[@type="submit"]');
+  await sleep(1500);
+  check('неправильний пароль не пускає', await a.has('//p[@role="alert"]'));
+  await a.js('const i = document.getElementById("auth-password"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, ""); i.dispatchEvent(new Event("input", { bubbles: true }));');
+  await a.type('//input[@id="auth-password"]', PASSWORD);
+  await a.click('//button[@type="submit"]');
+  await a.find('//button[contains(@class,"world")]', 15000);
+  check('власник повертається у свій всесвіт', true);
+  await a.go('states');
+  check('його дані на місці', (await a.text()).includes('Перша держава'));
+  await a.watchErrors();
+  await a.go('tree');
+  await a.go('history');
+  await a.go('account');
+  check('помилок інтерфейсу немає', (await a.errors()).length === 0, (await a.errors()).join('; '));
   await a.end(); // процес завершується без жодної кнопки «Зберегти»
 
   a = await session(dirs.data);
-  await a.find('//h1');
+  await a.find('//button[contains(@class,"world")]');
   await a.go('states');
   check('держава пережила перезапуск', (await a.text()).includes('Перша держава'));
   await a.go('events');
@@ -114,7 +136,7 @@ try {
   await a.go('backups');
   await a.button('Створити знімок зараз');
   await sleep(600);
-  check('знімок бази створюється', fs.readdirSync(path.join(dirs.data, 'backups')).some((f) => f.endsWith('manual.db')));
+  check('знімок бази створюється', universeDirs(dirs.data).some((u) => fs.existsSync(path.join(u, 'backups')) && fs.readdirSync(path.join(u, 'backups')).some((f) => f.endsWith('manual.db'))));
 
   await a.go('chars');
   await a.button('Предок');
@@ -128,13 +150,17 @@ try {
   check('відновлення зі знімка повертає видаленого персонажа', (await a.text()).includes('Предок'));
   await a.end();
 
-  // «Другий комп’ютер»: порожня база та та сама папка обміну.
+  // «Другий комп’ютер»: порожня тека даних та та сама папка обміну.
   a = await session(dirs.data2);
-  await a.find('//h1');
+  await register(a, 'Друг', 'friend-pass-1');
+  await a.click('//summary[contains(.,"зі спільної папки")]');
+  await a.type('//input[@aria-label="Спільна папка"]', dirs.sync);
+  await a.button('Шукати');
+  await a.button('Підключити');
+  await a.find('//button[contains(@class,"world")]', 15000);
   await a.go('sync');
-  await a.type('//input[@id="Папка синхронізації"]', dirs.sync);
   await a.button('Синхронізувати зараз');
-  await sleep(1500);
+  await sleep(2000);
   await a.go('chars');
   await a.button('Предок');
   await a.find('//div[contains(@class,"portrait-row")]//img');
@@ -145,27 +171,18 @@ try {
   await a.field('Назва вашого всесвіту', 'Закрито одразу');
   await a.js('window.__TAURI_INTERNALS__.invoke("plugin:window|close", { label: "main" })').catch(() => {});
   await sleep(1500);
-  const running = () => { try { return execFileSync('pgrep', ['-x', 'edir-tendaris']).toString().trim(); } catch { return ''; } };
   check('вікно закривається кнопкою закриття', running() === '');
   await a.end();
   a = await session(dirs.data2);
-  await a.find('//h1');
+  await a.find('//button[contains(@class,"world")]');
   check('останні символи перед закриттям збережені', (await a.text()).includes('Закрито одразу'));
   await a.end();
 
-  const db = execFileSync('python3', ['-c', 'import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); print(c.execute("pragma integrity_check").fetchone()[0], c.execute("select count(*) from entities").fetchone()[0])', path.join(dirs.data, fs.readdirSync(dirs.data).find((f) => f.endsWith('.db')))]).toString().trim();
-  check(`база SQLite ціла (${db})`, db.startsWith('ok'));
-} catch (e) {
-  console.log('FAIL', e.message);
-  failed++;
-  try { await a.shot('failure'); console.log(await a.text()); } catch {}
-  try { await a.end(); } catch {}
-} finally {
-  xvfb.kill();
-  console.log(`${ok} PASS, ${failed} FAIL  (${root})`);
-  process.exit(failed ? 1 : 0);
-}
+  const dbs = universeDirs(dirs.data).map((u) => path.join(u, fs.readdirSync(u).find((f) => f.endsWith('.db'))));
+  check(`бази SQLite цілі (${dbs.length})`, dbs.length === 2 && [path.join(dirs.data, 'app.db'), ...dbs].every((db) => sqlite(db, 'pragma integrity_check')[0][0] === 'ok'));
+});
 
-async function js_errors_start(s) {
-  await s.js('window.__errors = []; addEventListener("error", (e) => window.__errors.push(String(e.message))); addEventListener("unhandledrejection", (e) => window.__errors.push(String(e.reason)));');
+function universeDirs(data) {
+  const base = path.join(data, 'universes');
+  return fs.readdirSync(base).map((id) => path.join(base, id));
 }
