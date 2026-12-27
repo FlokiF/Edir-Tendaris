@@ -1,7 +1,7 @@
 // Генеалогія держав: пошарова схема зв'язків (окрема від хронології).
 import React, { useState } from 'react';
 import { get, list, create, patch, trash, restore, nameOf, LINK_TYPES } from './lib/store';
-import { Field, Zoom, usePan, confirmBox, toast, go } from './ui.jsx';
+import { Field, Zoom, usePan, confirmBox, toast, go, createNamed } from './ui.jsx';
 import { eventsOf, dateLabel } from './timeline.jsx';
 
 export const liveLinks = () => list('link').filter((l) => get(l.from) && get(l.to));

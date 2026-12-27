@@ -1,5 +1,6 @@
 // Синхронізація та розв'язання конфліктів.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { backend } from '../lib/backend';
 import { settings, setSetting, raw, nameOf, resolveConflict, create, flush, KIND_LABEL, SCHEMA, type Entity, type Conflict } from '../lib/store';
 import { syncNow, syncState, SYNC_GROUPS } from '../lib/sync';
 import { FolderField } from './ObsidianPage';
@@ -84,6 +85,9 @@ function ConflictCard({ id, c }: { id: string; c: Conflict }) {
 export default function SyncPage() {
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState(settings.deviceName);
+  // Папка хмари, вказана на сторінці акаунта, пропонується й тут.
+  const [cloud, setCloud] = useState('');
+  useEffect(() => { void backend.settings.all().then((all) => { try { setCloud(String(JSON.parse(new Map(all).get('defaultSyncFolder') || '""'))); } catch { setCloud(''); } }); }, []);
   const conflicts = Object.entries(settings.conflicts).filter(([id]) => raw(id));
   const run = async () => { setBusy(true); await flush(); await syncNow(); setBusy(false); };
   return (
@@ -92,6 +96,7 @@ export default function SyncPage() {
       <p className="hint">Головна база завжди на цьому комп’ютері, і без інтернету все працює. Для обміну з іншими пристроями вкажіть папку, яку синхронізує OneDrive, Google Drive для комп’ютера, Dropbox або мережевий диск. Програма кладе туди файл зі своїми записами, а чужі читає й зливає по записах. Файл бази туди не копіюється.</p>
       <div className="form">
         <FolderField label="Папка синхронізації" value={settings.syncFolder} onChange={(v) => void setSetting('syncFolder', v)} placeholder="C:\Users\…\OneDrive\Документи" />
+        {cloud && cloud !== settings.syncFolder && <div className="field wide"><button type="button" className="btn small" onClick={() => void setSetting('syncFolder', cloud)}>Використати папку акаунта: {cloud}</button></div>}
         <div className="field wide">
           <label htmlFor="devname">Назва цього пристрою</label>
           <input id="devname" value={name} onChange={(e) => { setName(e.target.value); void setSetting('deviceName', e.target.value); }} />
