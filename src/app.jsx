@@ -1,6 +1,12 @@
 // Оболонка: бічне меню, маршрути, вкладки розділів, стан збереження.
-import React, { useState, useEffect, useRef } from 'react';
-import { useStore, list, get, nameOf, status, project, projectName, settings, LINK_TYPES } from './lib/store';
+import React, { useState, useEffect, useRef, useSyncExternalStore } from 'react';
+import { useStore, list, get, nameOf, status, project, projectName, settings, canEdit, LINK_TYPES } from './lib/store';
+import { session, onSession, sessionVersion, signOut } from './lib/session';
+import { updateState, onUpdate, updateVersion } from './lib/updater';
+import AuthScreen from './views/Auth';
+import UniversesPage, { ROLE_LABEL } from './views/UniversesPage';
+import AccountPage from './views/AccountPage';
+import UpdatesPage from './views/UpdatesPage';
 import { useRoute, go, Overlays, Empty } from './ui';
 import { StatePage, createState } from './state';
 import { EventSearch, eventsOf } from './timeline';
@@ -107,8 +113,9 @@ function SaveStatus() {
   return <span className={`status ${status.saving ? '' : 'ok'}`} role="status">{status.saving ? 'Зберігаю…' : 'Збережено на комп’ютері'}</span>;
 }
 
-export default function App() {
+function Shell() {
   useStore();
+  useSyncExternalStore(onUpdate, updateVersion);
   const route = useRoute();
   const [menu, setMenu] = useState(false);
   const [p0, p1, p2, p3] = route.split('-');
@@ -122,17 +129,6 @@ export default function App() {
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, []);
-
-  if (status.loadError) {
-    return (
-      <div className="page narrow">
-        <h1>Базу не вдалося відкрити</h1>
-        <p>Програма нічого не записувала й не змінювала. Закрийте інші копії програми та спробуйте ще раз. Знімки бази лежать у папці backups поруч із базою.</p>
-        <p className="path">{status.loadError}</p>
-      </div>
-    );
-  }
-  if (!status.ready) return <div className="page"><p className="muted">Відкриваю архів…</p></div>;
 
   const hidden = project()?.hidden || [];
   const group = MENU.find((m) => m[2].includes(p0));
@@ -151,6 +147,9 @@ export default function App() {
   else if (p0 === 'sync') page = <SyncPage />;
   else if (p0 === 'backups') page = <BackupsPage />;
   else if (p0 === 'options') page = <SettingsPage />;
+  else if (p0 === 'universes') page = <UniversesPage />;
+  else if (p0 === 'account') page = <AccountPage />;
+  else if (p0 === 'updates') page = <UpdatesPage />;
   else page = <Overview />;
 
   const states = list('state');
@@ -158,10 +157,13 @@ export default function App() {
     <button key={key} className="nav" aria-current={current ? 'page' : undefined} onClick={() => { setMenu(false); go(key); }}>{label}{extra}</button>
   );
   return (
-    <div className="shell">
+    <div className={`shell ${canEdit() ? '' : 'readonly'}`}>
       <nav className={`sidebar ${menu ? 'open' : ''}`} aria-label="Розділи">
         <div className="brand"><span className="seal" aria-hidden="true" /><span>Едір - Тендаріс</span></div>
-        {projectName() && <div className="world">{projectName()}</div>}
+        <button className="world" aria-current={p0 === 'universes' ? 'page' : undefined} onClick={() => { setMenu(false); go('universes'); }} title="Усі всесвіти">
+          <span className="world-name">{projectName() || session.universe?.name}</span>
+          <span className="world-sub">{canEdit() ? 'усі всесвіти' : ROLE_LABEL.viewer}</span>
+        </button>
         {MENU.filter(([k]) => !hidden.includes(k)).map(([k, label, routes]) => {
           const n = COUNT[k] ? list(COUNT[k]).length : 0;
           return (
@@ -178,6 +180,9 @@ export default function App() {
         ))}
         <div className="nav-sep" />
         {TOOLS.filter(([k]) => !hidden.includes(k)).map(([k, label]) => nav(k, label, p0 === k, k === 'sync' && conflicts > 0 && <span className="count alert" title="Конфлікти синхронізації">{conflicts}</span>))}
+        <div className="nav-sep" />
+        {nav('account', session.account?.nickname || 'Акаунт', p0 === 'account')}
+        {nav('updates', 'Оновлення програми', p0 === 'updates', updateState.check?.available && <span className="count alert" title="Є нова версія">{updateState.check.version}</span>)}
       </nav>
       {menu && <div className="scrim menu-scrim" onClick={() => setMenu(false)} />}
       <div className="main">
@@ -192,9 +197,40 @@ export default function App() {
           <button className="search-open" onClick={() => go('search')}>Пошук <kbd>Ctrl K</kbd></button>
           <SaveStatus />
         </header>
+        {!canEdit() && <div className="readonly-note" role="note">У цьому всесвіті у вас доступ лише для перегляду.</div>}
         <main className="content" ref={content}>{page}</main>
       </div>
       <Overlays />
     </div>
   );
+}
+
+function Gate() {
+  if (session.phase === 'auth') return <AuthScreen />;
+  if (session.phase === 'choose') {
+    return (
+      <div className="gate wide">
+        <div className="gate-brand"><span className="seal" aria-hidden="true" /> Едір - Тендаріс</div>
+        <div className="row center"><span className="muted">Акаунт: {session.account?.nickname}</span><button className="btn small ghost" onClick={() => void signOut()}>Вийти / змінити акаунт</button></div>
+        <UniversesPage />
+      </div>
+    );
+  }
+  if (session.phase === 'error') {
+    return (
+      <div className="page narrow">
+        <h1>Базу не вдалося відкрити</h1>
+        <p>Програма нічого не записувала й не змінювала. Закрийте інші копії програми та спробуйте ще раз. Знімки бази лежать у папці backups поруч із базою.</p>
+        <p className="path">{status.loadError || session.error}</p>
+        <button className="btn" onClick={() => void signOut().then(() => location.reload())}>Увійти з іншим акаунтом</button>
+      </div>
+    );
+  }
+  return <div className="page"><p className="muted">Відкриваю архів…</p></div>;
+}
+
+export default function App() {
+  useSyncExternalStore(onSession, sessionVersion);
+  if (session.phase === 'ready') return <Shell />;
+  return <React.Fragment><Gate /><Overlays /></React.Fragment>;
 }

@@ -458,7 +458,8 @@ impl Core {
                 if !uid.chars().all(|c| c.is_ascii_alphanumeric()) || uid.is_empty() || uid.len() > 64 {
                     return Err("Некоректний ідентифікатор всесвіту.".into());
                 }
-                if self.universes()?.iter().any(|u| u.uid == uid) {
+                // «legacy» — спільний ідентифікатор усіх баз 1.0.0, тож таких може бути кілька.
+                if uid != "legacy" && self.universes()?.iter().any(|u| u.uid == uid) {
                     return Err("Цей всесвіт уже підключено до вашого акаунта.".into());
                 }
                 (uid, if layout == "legacy" { "legacy" } else { "v2" }, 0)

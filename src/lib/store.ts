@@ -1,6 +1,6 @@
 // Стан програми в пам'яті + запис у локальну базу. Інтерфейс працює лише через ці функції.
 import { useSyncExternalStore } from 'react';
-import { backend, type Attachment } from './backend';
+import { backend, type Attachment, type Universe } from './backend';
 import { Entity, Kind, SCHEMA, normalize, migrateLegacy, nameOf, okId, KIND_LABEL } from './model';
 import { mergeOne, maxVV, compareVV } from './merge';
 
@@ -24,6 +24,17 @@ export const settings: DeviceSettings = {
 };
 export const status = { saving: false, error: '', dataDir: '', ready: false, loadError: '' };
 
+/** Відкритий всесвіт і права на нього. */
+export const universe = { id: 'main', uid: 'legacy', layout: 'legacy' as Universe['layout'], role: 'owner' as Universe['role'] };
+export const canEdit = () => universe.role !== 'viewer';
+let denied = () => {};
+export const onDenied = (f: () => void) => { denied = f; };
+const refuse = () => { if (canEdit()) return false; denied(); return true; };
+
+/** Ці налаштування належать акаунту, решта — самому всесвіту на цьому комп’ютері. */
+const ACCOUNT_KEYS = ['syncFolder', 'syncAuto', 'syncSkip', 'vault', 'deviceName', 'lastSync'];
+export const accountKey = (key: string, uid = universe.uid) => `u:${uid}:${key}`;
+
 function emit() { version++; subs.forEach((f) => f()); }
 const subscribe = (f: () => void) => { subs.add(f); return () => void subs.delete(f); };
 export function useStore() { return useSyncExternalStore(subscribe, () => version); }
@@ -32,7 +43,8 @@ export const onChange = subscribe;
 export async function setSetting<K extends keyof DeviceSettings>(key: K, value: DeviceSettings[K]) {
   settings[key] = value;
   emit();
-  await backend.metaSet(key, JSON.stringify(value));
+  if (ACCOUNT_KEYS.includes(key)) await backend.settings.set(accountKey(key), JSON.stringify(value));
+  else if (canEdit()) await backend.metaSet(key, JSON.stringify(value));
 }
 
 export const get = (id: string | null | undefined): Entity | null => {
@@ -98,6 +110,7 @@ function commit(e: Entity) {
 }
 
 export function create(kind: Kind, data: Record<string, unknown> = {}): string {
+  if (refuse()) return '';
   const id = kind === 'project' ? 'project' : newId(kind === 'record' ? 'x' : kind);
   const u = stamp(ents[id]);
   commit(normalize({ ...SCHEMA[kind], ...data, id, kind, u, c: u, vv: ents[id]?.vv || {} })!);
@@ -106,18 +119,19 @@ export function create(kind: Kind, data: Record<string, unknown> = {}): string {
 }
 export function patch(id: string, changes: Record<string, unknown>) {
   const e = ents[id];
-  if (!e) return;
+  if (!e || refuse()) return;
   commit({ ...e, ...changes, u: stamp(e) });
   emit();
 }
 export function patchMany(pairs: [string, Record<string, unknown>][]) {
+  if (refuse()) return;
   pairs.forEach(([id, ch]) => { const e = ents[id]; if (e) commit({ ...e, ...ch, u: stamp(e) }); });
   emit();
 }
 export const trash = (id: string) => patch(id, { del: Date.now() });
 export function restore(id: string) {
   const e = ents[id];
-  if (!e) return;
+  if (!e || refuse()) return;
   const next = { ...e, u: stamp(e) };
   delete next.del;
   commit(next);
@@ -126,7 +140,7 @@ export function restore(id: string) {
 const tombstone = (e: Entity): Entity => ({ id: e.id, kind: e.kind, u: stamp(e), c: e.c, vv: e.vv, purged: true });
 export function purge(id: string) {
   const e = ents[id];
-  if (!e) return;
+  if (!e || refuse()) return;
   const live = Object.values(ents).filter((x) => !x.purged);
   if (e.kind === 'state') {
     // Спільні події переходять до іншої держави, решта видаляються разом із цією.
@@ -136,7 +150,8 @@ export function purge(id: string) {
     });
   }
   live.filter((x) => (x.kind === 'link' && (x.from === id || x.to === id)) || (x.kind === 'kin' && (x.a === id || x.b === id))
-    || (x.kind === 'reign' && (x.characterId === id || x.dynastyId === id)) || (x.kind === 'record' && x.categoryId === id))
+    || (x.kind === 'reign' && (x.characterId === id || x.dynastyId === id)) || (x.kind === 'record' && x.categoryId === id)
+    || (x.kind === 'holding' && (x.placeId === id || x.stateId === id)))
     .forEach((x) => commit(tombstone(x)));
   commit(tombstone(e));
   emit();
@@ -158,6 +173,7 @@ export async function loadAttachment(id: string) {
   if (a) { urls.set(id, `data:${a.mime};base64,${a.data}`); emit(); }
 }
 export async function addAttachment(a: Omit<Attachment, 'id'>): Promise<string> {
+  if (refuse()) return '';
   const id = newId('a');
   await backend.attachPut({ ...a, id });
   urls.set(id, `data:${a.mime};base64,${a.data}`);
@@ -165,15 +181,22 @@ export async function addAttachment(a: Omit<Attachment, 'id'>): Promise<string> 
 }
 
 /* ---------- Запуск ---------- */
-export async function boot() {
+export async function boot(open?: Pick<Universe, 'id' | 'uid' | 'layout' | 'role'>) {
   try {
+    if (open) Object.assign(universe, { id: open.id, uid: open.uid, layout: open.layout, role: open.role });
+    backend.bind(universe.id);
     const data = await backend.load();
     status.dataDir = data.data_dir;
     for (const s of data.entities) {
       try { const e = normalize(JSON.parse(s)); if (e) ents[e.id] = e; } catch { /* пропустити пошкоджений запис */ }
     }
     for (const [k, v] of data.meta) {
-      try { if (k in settings) (settings as any)[k] = JSON.parse(v); } catch { /* залишити типове */ }
+      // Налаштування акаунта з бази 1.0.0 читаються з акаунта, а не звідси.
+      try { if (k in settings && !ACCOUNT_KEYS.includes(k)) (settings as any)[k] = JSON.parse(v); } catch { /* залишити типове */ }
+    }
+    const mine = new Map(await backend.settings.all());
+    for (const k of ACCOUNT_KEYS) {
+      try { const v = mine.get(accountKey(k)); if (v !== undefined) (settings as any)[k] = JSON.parse(v); } catch { /* залишити типове */ }
     }
     if (!okId(settings.deviceId)) await setSetting('deviceId', `d${random(12)}`);
     if (!settings.deviceName) await setSetting('deviceName', 'Мій комп’ютер');
@@ -186,9 +209,27 @@ export async function boot() {
 }
 
 /* ---------- Резервна копія ---------- */
+/** Версія формату файлів копій і обміну. 3 — з географічними зв’язками та оригіналами портретів. */
+export const FILE_SCHEMA = 3;
+const NEW_FIELDS: Partial<Record<Kind, string[]>> = { character: ['placeIds', 'portraitSourceId', 'portraitCrop'], org: ['placeIds'], period: ['placeIds'] };
+/** Файл старої програми не знає нових полів: не даємо йому стерти те, що вже є тут. */
+export function keepNewFields(raw: any): any {
+  const local = ents[raw?.id];
+  const fields = local && !local.purged ? NEW_FIELDS[local.kind] : undefined;
+  if (!fields || raw.purged) return raw;
+  const out = { ...raw };
+  for (const f of fields) {
+    if (f in raw) continue;
+    if (f.startsWith('portrait') && raw.portraitId !== local.portraitId) continue;
+    out[f] = local[f];
+  }
+  return out;
+}
+export const backupText = (entities: unknown[], attachments: Attachment[]) =>
+  JSON.stringify({ app: 'edir-tendaris', schema: FILE_SCHEMA, exportedAt: new Date().toISOString(), entities, attachments }, null, 1);
 export async function backup(): Promise<string> {
   await flush();
-  return JSON.stringify({ app: 'edir-tendaris', schema: 2, exportedAt: new Date().toISOString(), entities: Object.values(ents), attachments: await backend.attachGet(null) }, null, 1);
+  return backupText(Object.values(ents), await backend.attachGet(null));
 }
 export interface Parsed { items: Entity[]; attachments: Attachment[]; skipped: number; exportedAt: string; legacy: boolean }
 export function parseBackup(text: string): Parsed {
@@ -196,8 +237,9 @@ export function parseBackup(text: string): Parsed {
   try { data = JSON.parse(text.replace(/^\uFEFF/, '')); } catch { throw new Error('Це не коректний JSON. Перевірте, що файл або текст повний.'); }
   const legacy = data?.app === 'kingdom-chronicle';
   if ((!legacy && data?.app !== 'edir-tendaris') || !Array.isArray(data.entities)) throw new Error('Це не резервна копія Едір - Тендаріс чи Kingdom Chronicle.');
-  if (data.schema > 2) throw new Error('Копію створено новішою версією програми. Спершу оновіть Едір - Тендаріс.');
-  let items = data.entities.map(normalize).filter((e: Entity | null) => e && !e.purged) as Entity[];
+  if (data.schema > FILE_SCHEMA) throw new Error('Копію створено новішою версією програми. Спершу оновіть Едір - Тендаріс.');
+  const source = !legacy && data.schema < 3 ? data.entities.map(keepNewFields) : data.entities;
+  let items = source.map(normalize).filter((e: Entity | null) => e && !e.purged) as Entity[];
   const skipped = data.entities.filter((x: any) => !x?.purged).length - items.length;
   if (legacy) items = migrateLegacy(items);
   const attachments = Array.isArray(data.attachments) ? data.attachments.filter((a: any) => okId(a?.id) && typeof a.data === 'string') : [];
@@ -205,6 +247,7 @@ export function parseBackup(text: string): Parsed {
 }
 /** merge — додати відсутнє й оновити старіше; replace — повернути стан із копії, зайве перенести в кошик. */
 export async function importBackup(parsed: Pick<Parsed, 'items' | 'attachments'>, mode: 'merge' | 'replace') {
+  if (refuse()) throw new Error('У вас доступ лише для перегляду.');
   await flush();
   await backend.snapshotCreate('before-import');
   for (const a of parsed.attachments) await backend.attachPut(a);
@@ -233,7 +276,7 @@ export async function importBackup(parsed: Pick<Parsed, 'items' | 'attachments'>
 export function restoreVersion(json: string): boolean {
   let old: Entity | null = null;
   try { old = normalize(JSON.parse(json)); } catch { return false; }
-  if (!old || old.purged) return false;
+  if (!old || old.purged || refuse()) return false;
   commit({ ...old, vv: ents[old.id]?.vv || old.vv, u: stamp(ents[old.id]) });
   emit();
   return true;
@@ -241,6 +284,7 @@ export function restoreVersion(json: string): boolean {
 
 /* ---------- Злиття з іншими пристроями ---------- */
 export function applyRemote(items: Entity[], from: string): { taken: number; conflicts: number } {
+  if (!canEdit()) return { taken: 0, conflicts: 0 };
   let taken = 0;
   const conflicts = { ...settings.conflicts };
   for (const r of items) {
@@ -263,7 +307,7 @@ export function applyRemote(items: Entity[], from: string): { taken: number; con
 }
 export async function resolveConflict(id: string, result: Entity) {
   const c = settings.conflicts[id];
-  if (!c) return;
+  if (!c || refuse()) return;
   const local = ents[id];
   commit({ ...result, vv: maxVV(local.vv, c.remote.vv), u: stamp(local) });
   const rest = { ...settings.conflicts };

@@ -14,6 +14,9 @@ pub struct Info {
     version: String,
     endpoint: String,
     built_in: String,
+    updated_at: String,
+    auto: bool,
+    checked_at: String,
 }
 
 #[derive(Serialize)]
@@ -58,10 +61,20 @@ async fn find(app: &AppHandle, store: &State<'_, Store>) -> Result<Option<Update
 
 #[tauri::command]
 pub fn update_info(app: AppHandle, store: State<Store>) -> Result<Info, String> {
+    let (updated_at, auto, checked_at) = with(&store, |c| {
+        Ok((
+            c.app_get("updatedAt")?.unwrap_or_default(),
+            c.app_get("autoUpdate")?.as_deref() != Some("false"),
+            c.app_get("updateChecked")?.unwrap_or_default(),
+        ))
+    })?;
     Ok(Info {
         version: app.package_info().version.to_string(),
         endpoint: endpoint(&store)?,
         built_in: BUILT_IN_ENDPOINT.unwrap_or("").to_string(),
+        updated_at,
+        auto,
+        checked_at,
     })
 }
 

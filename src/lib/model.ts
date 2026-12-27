@@ -1,7 +1,7 @@
 // Модель даних. Жодних наперед заповнених даних: лише порожні поля.
 export type Kind =
   | 'project' | 'state' | 'event' | 'link' | 'character' | 'dynasty' | 'religion' | 'people'
-  | 'period' | 'place' | 'conflict' | 'org' | 'category' | 'record' | 'kin' | 'reign';
+  | 'period' | 'place' | 'conflict' | 'org' | 'category' | 'record' | 'kin' | 'reign' | 'holding';
 
 /** Версійний вектор: лічильник правок кожного пристрою (для виявлення конфліктів). */
 export type VV = Record<string, number>;
@@ -35,8 +35,8 @@ export const SCHEMA: Record<Kind, Record<string, unknown>> = {
   },
   link: { from: '', to: '', type: 'Розпад', date: '', reason: '', territory: '', notes: '', eventId: '' },
   character: {
-    name: '', nicknames: '', portraitId: '', gender: '', mark: '', born: '', died: '', origin: '', peopleIds: [],
-    relations: [], titles: '', stateIds: [], bio: '', notes: '',
+    name: '', nicknames: '', portraitId: '', portraitSourceId: '', portraitCrop: '', gender: '', mark: '', born: '', died: '', origin: '', peopleIds: [],
+    relations: [], titles: '', stateIds: [], placeIds: [], bio: '', notes: '',
   },
   dynasty: {
     name: '', altNames: '', founderId: '', start: '', end: '', memberIds: [], stateIds: [], parentId: '',
@@ -44,17 +44,19 @@ export const SCHEMA: Record<Kind, Record<string, unknown>> = {
   },
   religion: { name: '', altNames: '', founder: '', origin: '', deities: '', beliefs: '', spread: '', notes: '' },
   people: { name: '', altNames: '', origin: '', desc: '', notes: '' },
-  period: { name: '', altNames: '', start: '', end: '', startYear: '', endYear: '', stateIds: [], desc: '', notes: '' },
+  period: { name: '', altNames: '', start: '', end: '', startYear: '', endYear: '', stateIds: [], placeIds: [], desc: '', notes: '' },
   place: { name: '', altNames: '', type: '', parentId: '', stateIds: [], desc: '', notes: '' },
   conflict: {
     name: '', altNames: '', type: '', start: '', end: '', startYear: '', endYear: '', sideA: '', sideB: '',
     stateIds: [], characterIds: [], placeIds: [], causes: '', course: '', outcome: '', notes: '',
   },
-  org: { name: '', altNames: '', type: '', founded: '', dissolved: '', leaderIds: [], memberIds: [], stateIds: [], desc: '', notes: '' },
+  org: { name: '', altNames: '', type: '', founded: '', dissolved: '', leaderIds: [], memberIds: [], stateIds: [], placeIds: [], desc: '', notes: '' },
   category: { name: '', fields: [] },
   record: { name: '', altNames: '', categoryId: '', values: {}, refIds: [], notes: '' },
   // Родинний зв'язок. parent: a — батько/мати, b — дитина; partner і sibling — пара.
   kin: { type: 'parent', a: '', b: '', role: '', nature: '', legit: '', start: '', end: '', ended: '', notes: '' },
+  // Володіння: яка держава володіла місцем. ended = '1' — зв'язок уже в минулому (запис лишається в історії).
+  holding: { placeId: '', stateId: '', start: '', end: '', ended: '', notes: '' },
   // Місце в династичній послідовності.
   reign: { dynastyId: '', characterId: '', stateId: '', role: '', title: '', start: '', end: '', order: 0, prevId: '', withId: '', notes: '' },
 };
@@ -68,7 +70,7 @@ export const REIGN_ROLES = ['Правитель', 'Законний спадко
 export const KIND_LABEL: Record<Kind, string> = {
   project: 'Всесвіт', state: 'Держава', event: 'Подія', link: 'Зв’язок держав', character: 'Персонаж', dynasty: 'Династія',
   religion: 'Релігія', people: 'Народ', period: 'Період', place: 'Місце', conflict: 'Війна або конфлікт', org: 'Організація',
-  category: 'Власна категорія', record: 'Запис', kin: 'Родинний зв’язок', reign: 'Правління',
+  category: 'Власна категорія', record: 'Запис', kin: 'Родинний зв’язок', reign: 'Правління', holding: 'Володіння місцем',
 };
 const UNNAMED: Partial<Record<Kind, string>> = {
   state: 'Держава без назви', event: 'Подія без назви', character: 'Персонаж без імені', dynasty: 'Династія без назви',

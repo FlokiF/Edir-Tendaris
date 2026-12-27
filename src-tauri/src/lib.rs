@@ -261,6 +261,12 @@ pub fn run() {
                 None => app.path().app_data_dir()?,
             };
             let core = Core::open_at(&dir)?;
+            // Коли встановлено цю версію (для сторінки «Оновлення програми»).
+            let version = app.package_info().version.to_string();
+            if core.app_get("version")?.as_deref() != Some(version.as_str()) {
+                core.app_set("version", &version)?;
+                core.app_set("updatedAt", &db::now_ms().to_string())?;
+            }
             app.manage(Store(Mutex::new(core)));
             Ok(())
         })

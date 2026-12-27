@@ -13,21 +13,29 @@ import '@fontsource/cormorant-sc/600.css';
 import '@fontsource/cormorant-garamond/400-italic.css';
 import './styles.css';
 import App from './app';
-import { boot, flush, onChange, status, loadAttachment, list } from './lib/store';
+import { flush, onChange, status, loadAttachment, list, canEdit, onDenied } from './lib/store';
 import { startAutoSync } from './lib/sync';
 import { backend } from './lib/backend';
-import { confirmBox } from './ui';
+import { start, session } from './lib/session';
+import { autoCheck } from './lib/updater';
+import { confirmBox, toast, go } from './ui';
 
 async function main() {
   createRoot(document.getElementById('root')!).render(<App />);
-  await boot();
-  if (!status.ready) return;
-  startAutoSync();
+  onDenied(() => toast('У цьому всесвіті у вас доступ лише для перегляду.'));
+  await start();
 
-  // Портрети підвантажуються в міру появи персонажів.
-  const portraits = () => list('character').forEach((c) => void loadAttachment(c.portraitId));
-  portraits();
-  onChange(portraits);
+  if (session.phase === 'ready') {
+    if (canEdit()) startAutoSync();
+    // Портрети підвантажуються в міру появи персонажів.
+    const portraits = () => list('character').forEach((c) => void loadAttachment(c.portraitId));
+    portraits();
+    onChange(portraits);
+  }
+  // Тиха перевірка оновлень: лише повідомлення, без завантаження.
+  if (backend.native) {
+    setTimeout(() => void autoCheck((v) => toast(`Доступна нова версія ${v}`, session.phase === 'ready' ? { label: 'Переглянути', run: () => go('updates') } : undefined)).catch(() => {}), 4000);
+  }
 
   // Перед закриттям вікна дописуємо все незбережене.
   if (backend.native) {
