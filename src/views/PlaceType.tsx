@@ -2,9 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { Combo } from './Select';
 import { addPlaceType, removePlaceType, customPlaceTypes, loadPlaceTypes, onPlaceTypes, placeTypeOptions } from '../lib/placeTypes';
 import { list } from '../lib/store';
-import { toast } from '../ui';
+import { oops } from '../ui';
 
-const failed = () => toast('Не вдалося зберегти список типів.');
+const failed = () => oops('Не вдалося зберегти список типів.');
 
 /** Поле «Тип» місця зі своїми типами. exceptId: місце, яке редагується (його недописаний тип не є пунктом списку). */
 export default function PlaceType({ value, onChange, exceptId, id, placeholder = 'Оберіть або впишіть свій', 'aria-label': ariaLabel }: {

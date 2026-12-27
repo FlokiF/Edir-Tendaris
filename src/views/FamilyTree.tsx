@@ -8,6 +8,7 @@ import { Empty, go, usePref } from '../ui';
 import Canvas from './Canvas';
 import { CharacterForm } from '../entities';
 import Select from './Select';
+import Plate, { plateBox, useFontsReady, useSheets } from './Plate';
 
 const lifeDates = (c: any) => [c.born?.trim(), c.died?.trim()].filter(Boolean).join(' — ');
 
@@ -45,6 +46,7 @@ function treeData(rootId: string, dynastyId: string) {
 }
 
 export default function FamilyTree({ rootId }: { rootId?: string }) {
+  useFontsReady();
   const [dynasty, setDynasty] = useState('');
   const [selected, setSelected] = useState('');
   const [hover, setHover] = useState('');
@@ -56,10 +58,13 @@ export default function FamilyTree({ rootId }: { rootId?: string }) {
   const collapsed = new Set(collapsedList);
   const eras: Era[] = project()?.eras || [];
   const { chars, edges, couples } = treeData(rootId || '', dynasty);
+  const sheets = useSheets() && light;
+  const sheetOf = (c: any) => { const r = portraits && c.portraitId ? 17 : 4.5; return { name: nameOf(c), lines: [String(c.titles || '').split('\n')[0]], r, textAt: r + 9 }; };
+  const boxes = sheets ? Object.fromEntries(chars.map((c) => [c.id, plateBox(sheetOf(c))])) : undefined;
   const layout = useMemo(() => layoutTree(
     chars.map((c) => ({ id: c.id, name: nameOf(c), sub: String(c.titles || '').split('\n')[0], year: parseYear(c.born, eras) })),
-    edges, couples, { byYear, collapsed },
-  ), [JSON.stringify([chars.map((c) => [c.id, c.name, c.titles, c.born]), edges, couples, byYear, collapsedList, eras])]);
+    edges, couples, { byYear, collapsed, boxes },
+  ), [JSON.stringify([chars.map((c) => [c.id, c.name, c.titles, c.born]), edges, couples, byYear, collapsedList, eras, boxes])]);
 
   useEffect(() => { chars.forEach((c) => void loadAttachment(c.portraitId)); }, [chars.map((c) => c.portraitId).join()]);
 
@@ -106,7 +111,8 @@ export default function FamilyTree({ rootId }: { rootId?: string }) {
           <Empty title="Дерево ще порожнє"><p>Створіть першого персонажа, а батьків, партнерів і дітей додавайте з його картки просто тут.</p>
             <button className="btn primary" onClick={() => setSelected(create('character'))}>Створити персонажа</button></Empty>
         ) : (
-          <Canvas width={layout.width} height={layout.height} zoom={zoom} setZoom={setZoom} ruler={ruler} className={`tree ${light ? 'parchment' : ''}`}>
+          <Canvas width={layout.width} height={layout.height} zoom={zoom} setZoom={setZoom} ruler={ruler} className={`tree ${light ? 'parchment' : ''} ${chars.length > 250 ? 'calm' : ''}`}
+            focus={layout.nodes.find((n) => n.id === selected) || null}>
             {layout.paths.map((p) => <path key={p.key} className={`bond ${p.style}`} d={p.d} />)}
             {lit.map((p) => <path key={`o${p.key}`} className="lit-outer" d={p.d} />)}
             {lit.map((p) => <path key={`i${p.key}`} className="lit-inner" d={p.d} />)}
@@ -121,6 +127,7 @@ export default function FamilyTree({ rootId }: { rootId?: string }) {
                 <g key={n.id} className={`person ${selected === n.id ? 'selected' : ''}`} transform={`translate(${n.x} ${n.y})`} data-click tabIndex={0} role="button" aria-label={n.name}
                   onClick={() => setSelected(n.id)} onKeyDown={(e) => { if (e.key === 'Enter') setSelected(n.id); }}
                   onMouseEnter={() => setHover(n.id)} onMouseLeave={() => setHover('')}>
+                  {sheets && <Plate {...sheetOf(c)} left={n.side === 'left'} />}
                   <circle className="hit" r="20" />
                   {img ? (
                     <React.Fragment>

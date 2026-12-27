@@ -7,6 +7,7 @@ import { parseYear } from '../lib/dates';
 import { Empty, Field, Picker, go, usePref, confirmBox, toast } from '../ui';
 import Canvas from './Canvas';
 import Select from './Select';
+import Plate, { plateBox, useFontsReady, useSheets } from './Plate';
 
 const isMain = (r: Entity) => !r.role || r.role === 'Правитель' || r.role === 'Узурпатор';
 
@@ -81,9 +82,11 @@ function ReignEditor({ r, all, close }: { r: Entity; all: Entity[]; close: () =>
   );
 }
 
-const ROW = 118, MAIN = 420, TOP = 60;
+const ROW = 118, TOP = 60;
 
 export default function DynastyTree({ dynastyId }: { dynastyId?: string }) {
+  const sheets = useSheets();
+  useFontsReady();
   const dynasties = list('dynasty');
   const d = get(dynastyId) || dynasties[0];
   const [sel, setSel] = useState('');
@@ -102,6 +105,27 @@ export default function DynastyTree({ dynastyId }: { dynastyId?: string }) {
   const successor = get(d.successorId);
   const top = TOP + (from.length ? 50 : 0);
 
+  const dynastiesOf = (cid: string) => dynasties.filter((x) => x.id !== d.id && x.memberIds.includes(cid));
+  /** Усе, що написано біля вузла; за цим рахуються і підписи, і розмір аркушика. */
+  const factsOf = (r: Entity) => {
+    const c = get(r.characterId)!;
+    const main = isMain(r);
+    const marry = dynastiesOf(c.id).length ? [] : familyOf(c.id).partners.flatMap((x) => (x.other ? dynastiesOf(x.other.id).map((dy) => dy) : []));
+    const cross = [...new Map(marry.map((x) => [x.id, x])).values()];
+    const face = portraits && c.portraitId ? attachmentUrl(c.portraitId) : '';
+    const radius = main ? 19 : 14;
+    const gap = face ? radius + 9 : 18;
+    const caption = [main && r.role !== 'Узурпатор' ? '' : r.role, r.title, term(r)].filter(Boolean).join(' · ');
+    return { c, main, cross, face, radius, gap, caption, sheet: { name: nameOf(c), lines: [caption, ...cross.map((x) => `⚭ ${nameOf(x)}`)], r: c.id === d.founderId ? radius + 5 : radius, textAt: gap, nameY: 1 } };
+  };
+  // Аркушики непрозорі, тому в пергаментній темі бічні стовпці відступають на справжню ширину карток.
+  const boxOf = (r: Entity) => plateBox(factsOf(r).sheet);
+  const reach = sheets ? Math.max(0, ...mains.map((r) => boxOf(r).far)) : 0;
+  const sideRight = Math.max(260, reach + 44);
+  const sideReach = sheets ? Math.max(0, ...all.filter((r) => !isMain(r) && r.role !== 'Спірний претендент').map((r) => boxOf(r).far)) : 0;
+  const claimReach = sheets ? Math.max(0, ...all.filter((r) => r.role === 'Спірний претендент').map((r) => boxOf(r).far)) : 0;
+  const MAIN = Math.max(420, 250 + claimReach + 20);
+
   const at: Record<string, { x: number; y: number }> = {};
   mains.forEach((r, i) => (at[r.id] = { x: MAIN, y: top + i * ROW }));
   const sideCount: Record<string, number> = {};
@@ -112,9 +136,9 @@ export default function DynastyTree({ dynastyId }: { dynastyId?: string }) {
     const k = `${anchor.y}${left}`;
     const n = (sideCount[k] = (sideCount[k] || 0) + 1) - 1;
     const down = r.role === 'Законний спадкоємець' ? ROW * 0.5 : 0;
-    at[r.id] = { x: MAIN + (left ? -250 : 260), y: anchor.y + down + n * 46 };
+    at[r.id] = { x: MAIN + (left ? -250 : sideRight), y: anchor.y + down + n * (sheets ? 62 : 46) };
   }
-  const branchX = MAIN + 560;
+  const branchX = MAIN + Math.max(560, sideReach ? sideRight + sideReach + 50 : 0);
   let cursor = top;
   const branchCols = branches.map((b) => {
     const source = mains.find((r) => r.characterId === b.branchFromId);
@@ -125,8 +149,7 @@ export default function DynastyTree({ dynastyId }: { dynastyId?: string }) {
   });
   const endY = top + Math.max(1, mains.length) * ROW - 30;
   const height = Math.max(endY + 120, cursor, ...Object.values(at).map((p) => p.y + 90));
-  const width = branches.length ? branchX + 280 : MAIN + 520;
-  const dynastiesOf = (cid: string) => dynasties.filter((x) => x.id !== d.id && x.memberIds.includes(cid));
+  const width = branches.length ? branchX + 280 : MAIN + Math.max(520, reach + 40, sideReach ? sideRight + sideReach + 40 : 0);
   const inReigns = new Set(all.map((r) => r.characterId));
   const others = [...new Set([d.founderId, ...d.memberIds])].filter((i) => i && !inReigns.has(i) && get(i));
 
@@ -141,20 +164,15 @@ export default function DynastyTree({ dynastyId }: { dynastyId?: string }) {
   };
   const selected = all.find((r) => r.id === sel);
 
-  const Node = ({ r }: { r: Entity }) => {
+  const drawNode = (r: Entity) => {
     const p = at[r.id];
-    const c = get(r.characterId)!;
-    const main = isMain(r);
-    const marry = dynastiesOf(c.id).length ? [] : familyOf(c.id).partners.flatMap((x) => (x.other ? dynastiesOf(x.other.id).map((dy) => dy) : []));
-    const cross = [...new Map(marry.map((x) => [x.id, x])).values()];
+    const { c, main, cross, face, radius, gap, caption, sheet } = factsOf(r);
     const left = r.role === 'Спірний претендент';
-    const face = portraits && c.portraitId ? attachmentUrl(c.portraitId) : '';
-    const radius = main ? 19 : 14;
-    const gap = face ? radius + 9 : 18;
     const tx = left ? -gap : gap, anchor = left ? 'end' : 'start';
     return (
       <g className={`person ${sel === r.id ? 'selected' : ''}`} transform={`translate(${p.x} ${p.y})`} data-click tabIndex={0} role="button" aria-label={`${nameOf(c)}, ${r.role}`}
         onClick={() => setSel(r.id)} onKeyDown={(e) => { if (e.key === 'Enter') setSel(r.id); }}>
+        {sheets && <Plate {...sheet} left={left} />}
         <circle className="hit" r="22" />
         {face ? (
           <React.Fragment>
@@ -170,7 +188,7 @@ export default function DynastyTree({ dynastyId }: { dynastyId?: string }) {
           </React.Fragment>
         )}
         <text className="name" x={tx} y="1" textAnchor={anchor}>{nameOf(c)}</text>
-        <text className="title" x={tx} y="19" textAnchor={anchor}>{[main && r.role !== 'Узурпатор' ? '' : r.role, r.title, term(r)].filter(Boolean).join(' · ')}</text>
+        <text className="title" x={tx} y="19" textAnchor={anchor}>{caption}</text>
         {cross.map((x, i) => <text key={x.id} className="cross" x={tx} y={37 + i * 16} textAnchor={anchor} data-click onClick={(e) => { e.stopPropagation(); go(`dtree-${x.id}`); }}>⚭ {nameOf(x)}</text>)}
       </g>
     );
@@ -195,7 +213,7 @@ export default function DynastyTree({ dynastyId }: { dynastyId?: string }) {
           <Empty title={`${nameOf(d)}: порядок правління не заданий`}><p>Сини не стають спадкоємцями самі. Додайте правителів, а потім укажіть спадкоємців, співправителів, регентів і претендентів.</p>
             <button className="btn primary" onClick={add}>Додати першого правителя</button></Empty>
         ) : (
-          <Canvas width={width} height={height} zoom={zoom} setZoom={setZoom} className="tree parchment dynasty">
+          <Canvas width={width} height={height} zoom={zoom} setZoom={setZoom} className="tree parchment dynasty" focus={selected ? { id: selected.id, ...at[selected.id] } : null}>
             {from.map((x, i) => (
               <g key={x.id} className="person" data-click onClick={() => go(`dtree-${x.id}`)} transform={`translate(${MAIN} ${24 + i * 18})`}>
                 <text className="cross" textAnchor="middle">Влада прийшла від: {nameOf(x)} ↓</text>
@@ -237,7 +255,7 @@ export default function DynastyTree({ dynastyId }: { dynastyId?: string }) {
                 ))}
               </g>
             ))}
-            {all.map((r) => <Node key={r.id} r={r} />)}
+            {all.map((r) => <React.Fragment key={r.id}>{drawNode(r)}</React.Fragment>)}
             {(d.endReason || d.end || successor) && (
               <g transform={`translate(${MAIN} ${endY})`}>
                 {mains.length > 0 && <path className="bond doubt" d={`M0 ${at[mains[mains.length - 1].id].y - endY}L0 0`} />}

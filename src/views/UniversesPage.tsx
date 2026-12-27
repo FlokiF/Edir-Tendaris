@@ -8,13 +8,15 @@ import {
 import { parseBackup } from '../lib/store';
 import type { Shared } from '../lib/sync';
 import { saveFile } from '../files';
-import { confirmBox, toast } from '../ui';
+import { confirmBox, toast, oops } from '../ui';
 import { when } from './Extras';
 import Select from './Select';
+import Fold from './Fold';
+import { play } from '../lib/sounds';
 
 export const ROLE_LABEL: Record<Role, string> = { owner: 'власник', editor: 'редактор', viewer: 'лише перегляд' };
 
-const fail = (e: unknown) => toast(String(e));
+const fail = (e: unknown) => oops(e);
 const day = () => new Date().toISOString().slice(0, 10);
 const fileName = (s: string) => s.replace(/[^\p{L}\p{N} _.-]/gu, ' ').replace(/\s+/g, ' ').trim() || 'Всесвіт';
 const exportFile = async (u: Universe) => {
@@ -68,13 +70,14 @@ function Card({ u }: { u: Universe }) {
   const [typed, setTyped] = useState('');
   const current = u.id === session.universe?.id;
   const owner = u.role === 'owner';
+  const { opened, about } = session.notes[u.id] || {};
   const toggle = (p: typeof panel) => { setPanel(panel === p ? '' : p); setName(u.name); setTyped(''); };
   const rename = async (e: React.FormEvent) => {
     e.preventDefault();
     try { await renameUniverse(u, name); setPanel(''); } catch (x) { fail(x); }
   };
   const remove = async () => {
-    try { await deleteUniverse(u, typed); toast(`Всесвіт «${u.name}» видалено. Повернути можна внизу цієї сторінки.`); } catch (x) { fail(x); }
+    try { await deleteUniverse(u, typed); play('remove'); toast(`Всесвіт «${u.name}» видалено. Повернути можна внизу цієї сторінки.`); } catch (x) { fail(x); }
   };
   return (
     <div className={`card universe ${current ? 'current' : ''}`} data-universe={u.name}>
@@ -85,11 +88,13 @@ function Card({ u }: { u: Universe }) {
         <span className="spacer" />
         {!current && <button className="btn primary small" onClick={() => void switchUniverse(u.id).catch(fail)}>Відкрити</button>}
       </div>
+      {about && <p className="about">{about}</p>}
+      {!!opened && !current && <p className="muted opened">Востаннє відкрито: {when(opened)}</p>}
       <div className="row actions">
         {owner && <button className="btn small ghost" aria-expanded={panel === 'rename'} onClick={() => toggle('rename')}>Перейменувати</button>}
         <button className="btn small ghost" aria-expanded={panel === 'members'} onClick={() => toggle('members')}>Учасники</button>
         <button className="btn small ghost" onClick={() => void exportFile(u)}>Експортувати…</button>
-        {owner && <button className="btn small ghost" onClick={() => void archiveUniverse(u, true).catch(fail)}>В архів</button>}
+        {owner && <button className="btn small ghost" onClick={() => void archiveUniverse(u, true).then(() => play('remove')).catch(fail)}>В архів</button>}
         {owner && <button className="btn small ghost danger" aria-expanded={panel === 'delete'} onClick={() => toggle('delete')}>Видалити…</button>}
       </div>
       {panel === 'rename' && (
@@ -148,8 +153,7 @@ function Join() {
     try { setFound(await findShared(path.trim())); } catch (e) { fail(e); }
   };
   return (
-    <details className="join">
-      <summary>Підключити всесвіт зі спільної папки</summary>
+    <Fold id="universes.join" className="join" summary="Підключити всесвіт зі спільної папки">
       <p className="hint">Вкажіть ту саму папку OneDrive, Google Drive чи Dropbox, куди синхронізує власник всесвіту. Тут з’явиться окрема локальна копія.</p>
       <div className="row nowrap">
         <input className="grow-x" aria-label="Спільна папка" value={folder} onChange={(e) => setFolder(e.target.value)} />
@@ -166,30 +170,40 @@ function Join() {
           </div>
         );
       })}
-    </details>
+    </Fold>
   );
 }
 
 export default function UniversesPage() {
+  return (
+    <div className="page narrow">
+      <h1>Всесвіти</h1>
+      <p className="hint">Кожен всесвіт має власну базу: держави, персонажі, літочислення, копії та налаштування обміну не перетинаються.</p>
+      <Shelf />
+    </div>
+  );
+}
+
+/** Усі всесвіти акаунта й дії з ними: у головному меню та на сторінці «Всесвіти». */
+export function Shelf() {
   const [name, setName] = useState('');
   const [deleted, setDeleted] = useState<Deleted[]>([]);
   const loadDeleted = () => backend.library.deleted().then(setDeleted, () => setDeleted([]));
   useEffect(() => { void loadDeleted(); }, [session.universes.length]);
-  const active = session.universes.filter((u) => !u.archived);
+  const active = session.universes.filter((u) => !u.archived)
+    .sort((a, b) => (session.notes[b.id]?.opened || 0) - (session.notes[a.id]?.opened || 0) || b.created - a.created);
   const archived = session.universes.filter((u) => u.archived);
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
-    try { await createUniverse(name); setName(''); } catch (x) { fail(x); }
+    try { play('create'); await createUniverse(name); setName(''); } catch (x) { fail(x); }
   };
   const purge = async (d: Deleted) => {
     if (!(await confirmBox({ title: `Стерти «${d.name}» остаточно?`, text: 'Базу й усі її копії буде стерто з диска. Повернути можна буде лише з файлу копії, якщо ви його зберегли.', requireWord: 'СТЕРТИ', ok: 'Стерти' }))) return;
     try { await backend.library.purge(d.folder); await loadDeleted(); } catch (e) { fail(e); }
   };
   return (
-    <div className="page narrow">
-      <h1>Всесвіти</h1>
-      <p className="hint">Кожен всесвіт має власну базу: держави, персонажі, літочислення, копії та налаштування обміну не перетинаються.</p>
-      {active.map((u) => <Card key={u.id + u.name} u={u} />)}
+    <React.Fragment>
+      {active.length > 0 && <div className="volumes">{active.map((u) => <Card key={u.id + u.name} u={u} />)}</div>}
       {!active.length && <p className="muted">У вас ще немає всесвітів. Створіть перший або підключіть наявний.</p>}
       <h3>Новий всесвіт</h3>
       <form className="row" onSubmit={create}>
@@ -222,6 +236,6 @@ export default function UniversesPage() {
           ))}
         </React.Fragment>
       )}
-    </div>
+    </React.Fragment>
   );
 }

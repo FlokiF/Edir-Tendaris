@@ -34,7 +34,7 @@ await run(async (start) => {
   await sleep(2000);
 
   a = await start(data, app);
-  await a.find('//button[contains(@class,"world")] | //h1[normalize-space(.)="Світ до оновлення"]', 30000);
+  await a.find('//button[contains(@class,"world")] | //main[contains(@class,"menu-body")] | //h1[normalize-space(.)="Світ до оновлення"]', 30000);
   await a.go('updates');
   check('запущена нова версія', (await a.text()).includes(expected));
   await a.go('states');

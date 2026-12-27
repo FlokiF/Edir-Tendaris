@@ -1,12 +1,13 @@
 // Копіювання та збереження файлів через системне вікно «Зберегти як».
 import React, { useRef, useState } from 'react';
 import { backend } from './lib/backend';
-import { toast } from './ui';
+import { toast, oops } from './ui';
+import { play } from './lib/sounds';
 
 export async function saveFile(filename, data) {
   try {
-    if (await backend.saveAs(filename, data)) { toast(`Файл ${filename} збережено`); return true; }
-  } catch (e) { toast(`Не вдалося зберегти файл: ${e}`); }
+    if (await backend.saveAs(filename, data)) { play('confirm'); toast(`Файл ${filename} збережено`); return true; }
+  } catch (e) { oops(`Не вдалося зберегти файл: ${e}`); }
   return false;
 }
 

@@ -221,11 +221,11 @@ function memory(): Backend {
     dataFor: (universe) => data(universe === 'main' ? '' : `u:${universe}:`),
     auth: {
       id: 'dev',
-      async state() { return { accounts: [me], current: me, opened: 'main', data_dir: '' }; },
+      async state() { return { accounts: [me], current: me, opened: sessionStorage.getItem('edir-dev:closed') ? null : 'main', data_dir: '' }; },
       register: unavailable, login: unavailable, logout: unavailable, changePassword: unavailable, resetPassword: unavailable, rename: unavailable,
     },
     library: {
-      async list() { return [only]; }, async open() { return only; }, async close() {}, async setTitle() {},
+      async list() { return [only, ...read<Universe[]>('universes', [])]; }, async open() { sessionStorage.removeItem('edir-dev:closed'); return only; }, async close() { sessionStorage.setItem('edir-dev:closed', '1'); }, async setTitle() {},
       create: unavailable, rename: unavailable, archive: unavailable, remove: unavailable, async deleted() { return []; }, restore: unavailable, purge: unavailable,
       exportData: unavailable, async members() { return []; }, setMember: unavailable, removeMember: unavailable,
     },

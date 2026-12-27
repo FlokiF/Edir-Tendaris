@@ -2,13 +2,16 @@
 import { plainText } from './lib/richtext';
 import React, { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useStore, list, get, nameOf, status, project, projectName, settings, canEdit, LINK_TYPES } from './lib/store';
-import { session, onSession, sessionVersion, signOut } from './lib/session';
+import { session, onSession, sessionVersion, signOut, toMenu } from './lib/session';
 import { updateState, onUpdate, updateVersion } from './lib/updater';
 import AuthScreen from './views/Auth';
 import UniversesPage, { ROLE_LABEL } from './views/UniversesPage';
 import AccountPage from './views/AccountPage';
 import UpdatesPage from './views/UpdatesPage';
-import { useRoute, go, Overlays, Empty } from './ui';
+import MainMenu from './views/MainMenu';
+import AmbientButton from './views/AmbientButton';
+import Icon from './views/Icon';
+import { useRoute, go, oops, Overlays, Empty } from './ui';
 import { StatePage, createState } from './state';
 import { EventSearch, eventsOf } from './timeline';
 import { Graph, LinkEditor, NewLink, liveLinks } from './genealogy';
@@ -165,6 +168,7 @@ function Shell() {
     <div className={`shell ${canEdit() ? '' : 'readonly'}`}>
       <nav className={`sidebar ${menu ? 'open' : ''}`} aria-label="Розділи">
         <div className="brand"><span className="seal" aria-hidden="true" /><span>Едір - Тендаріс</span></div>
+        <button className="nav home-menu" onClick={() => void toMenu().catch(oops)}><span className="with-icon"><Icon name="menu" size={16} /> Головне меню</span></button>
         <button className="world" aria-current={p0 === 'universes' ? 'page' : undefined} onClick={() => { setMenu(false); go('universes'); }} title="Усі всесвіти">
           <span className="world-name">{projectName() || session.universe?.name}</span>
           <span className="world-sub">{canEdit() ? 'усі всесвіти' : ROLE_LABEL.viewer}</span>
@@ -199,6 +203,7 @@ function Shell() {
             </nav>
           )}
           <span className="spacer" />
+          <AmbientButton />
           <button className="search-open" onClick={() => go('search')}>Пошук <kbd>Ctrl K</kbd></button>
           <SaveStatus />
         </header>
@@ -212,15 +217,7 @@ function Shell() {
 
 function Gate() {
   if (session.phase === 'auth') return <AuthScreen />;
-  if (session.phase === 'choose') {
-    return (
-      <div className="gate wide">
-        <div className="gate-brand"><span className="seal" aria-hidden="true" /> Едір - Тендаріс</div>
-        <div className="row center"><span className="muted">Акаунт: {session.account?.nickname}</span><button className="btn small ghost" onClick={() => void signOut()}>Вийти / змінити акаунт</button></div>
-        <UniversesPage />
-      </div>
-    );
-  }
+  if (session.phase === 'menu') return <MainMenu />;
   if (session.phase === 'error') {
     return (
       <div className="page narrow">

@@ -6,7 +6,7 @@ import { settings, setSetting, list, get, nameOf, flush, KIND_LABEL } from '../l
 import { buildNotes, entityNote, safeName, EXPORT_KINDS, FOLDERS, type Scope } from '../lib/markdown';
 import { planVault, applyVault, parseNote, importNotes, matchExisting, IMPORT_KINDS, VAULT_DIR, type VaultPlan, type Choice } from '../lib/obsidian';
 import type { Entity, Kind } from '../lib/model';
-import { confirmBox, toast } from '../ui';
+import { confirmBox, toast, oops } from '../ui';
 import { ExportBox, saveFile } from '../files';
 import { IMAGE_DIR, loadImages } from '../lib/noteImages';
 import Select from './Select';
@@ -35,7 +35,7 @@ async function send(scope: Scope, setPlan: (p: VaultPlan | null) => void) {
     if (plan.blocked.length) return setPlan(plan);
     const r = await applyVault(settings.vault, plan);
     toast(`Записано файлів: ${r.written}, без змін: ${r.unchanged}.${staleNote(r.stale)}${missingNote(r.missing)}`);
-  } catch (e) { toast(String(e)); }
+  } catch (e) { oops(e); }
 }
 
 function Blocked({ plan, close }: { plan: VaultPlan; close: () => void }) {
@@ -131,7 +131,7 @@ function Importer() {
       const found = (await backend.fsList(folder, '.md')).filter((p) => !p.startsWith(`${VAULT_DIR}/`) || folder !== settings.vault);
       setFiles(found); setMarked(new Set()); setChoices(null);
       if (!found.length) toast('Нотаток .md тут не знайдено');
-    } catch (e) { toast(String(e)); }
+    } catch (e) { oops(e); }
   };
   const preview = async () => {
     const out: Choice[] = [];

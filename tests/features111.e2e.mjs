@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { run, check, dir, sleep, register, createUniverse, sqlite } from './driver.mjs';
+import { run, check, dir, sleep, register, createUniverse, enter, sqlite } from './driver.mjs';
 
 const app = process.env.EDIR_APP || path.resolve('src-tauri/target/release/edir-tendaris');
 const dirs = { data: dir('data'), data2: dir('data2'), vault: dir('vault'), sync: dir('sync') };
@@ -38,6 +38,8 @@ await run(async (start) => {
   // Особисті параметри першого акаунта.
   await a.go('options');
   await choose(a, 'Тема', 'пергаментна');
+  await a.click('//*[@data-fold="settings.motion"]/summary');
+  await sleep(400);
   await choose(a, 'Анімація запуску', 'вимкнена');
   check('тема змінюється одразу', (await theme(a)) === 'parchment');
   await a.shot('settings-parchment');
@@ -128,7 +130,7 @@ await run(async (start) => {
   await a.click('//button[contains(@class,"pick")][normalize-space(.)="Ада"]');
   await a.type('//input[@id="auth-password"]', 'pass-12345');
   await a.click('//button[@type="submit"]');
-  await a.find('//button[contains(@class,"world")]', 15000);
+  await enter(a);
   check('повернення до першого акаунта повертає його тему', (await theme(a)) === 'parchment');
   check('помилок інтерфейсу немає', (await a.errors()).length === 0, (await a.errors()).join('; '));
   // Вікну потрібна мить, щоб записати свою пам’ять на диск (при звичайному закритті це відбувається саме).
@@ -137,7 +139,7 @@ await run(async (start) => {
 
   // Перезапуск: налаштування та вміст на місці, вимкнена заставка не показується.
   a = await start(dirs.data, app, { keepIntro: '1' });
-  await a.find('//button[contains(@class,"world")]', 15000);
+  await enter(a);
   check('після перезапуску тема збережена', (await theme(a)) === 'parchment');
   check('вимкнена заставка не з’являється', !(await a.has('//div[contains(@class,"intro")]', 300)));
   await a.go('chars');
@@ -170,7 +172,7 @@ await run(async (start) => {
   await a.type('//input[@aria-label="Спільна папка"]', dirs.sync);
   await a.button('Шукати');
   await a.button('Підключити');
-  await a.find('//button[contains(@class,"world")]', 15000);
+  await enter(a);
   await a.go('sync');
   await a.button('Синхронізувати зараз');
   await sleep(2500);

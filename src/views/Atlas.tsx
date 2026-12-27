@@ -7,6 +7,8 @@ import { buildModel, placeLane, shorten, categoryOf, WORLD, type AtlasEvent, typ
 import { Empty, go, usePref } from '../ui';
 import { EventDrawer } from '../timeline';
 import Select from './Select';
+import Fold from './Fold';
+import { animate } from '../lib/motion';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -190,6 +192,10 @@ export default function Atlas({ only, onClose }: { only?: string; onClose?: () =
   const up = (e: React.PointerEvent) => { pointers.current.delete(e.pointerId); };
   const clicked = () => moved.current <= 4;
 
+  // Фільтр чи напрям змінює багато ліній одразу: м’який перехід усього малюнка, а не кожної лінії.
+  const drawing = useRef<SVGSVGElement>(null);
+  useEffect(() => animate(drawing.current, [{ opacity: 0.25 }, { opacity: 1 }], 260), [JSON.stringify([filter, hidden]), dir]);
+
   const close = () => { if (onClose) onClose(); else setFull(false); };
   useEffect(() => {
     if (!full) return;
@@ -365,7 +371,7 @@ export default function Atlas({ only, onClose }: { only?: string; onClose?: () =
               {(hidden.length > 0 || filter.types.length > 0) && <button className="btn" onClick={() => { setHidden([]); setFilter({ types: [], world: true, periods: true }); }}>Зняти фільтри</button>}
             </Empty>
           ) : (
-            <svg width={W} height={H} className="atlas-svg" data-dir={dir}>
+            <svg ref={drawing} width={W} height={H} className="atlas-svg" data-dir={dir}>
               {model.lanes.map((l, i) => (i % 2 ? <rect key={l.key} className="lane-bg" {...(vertical ? { x: cross(i) - lane / 2, y: 0, width: lane, height: H } : { x: 0, y: cross(i) - lane / 2, width: W, height: lane })} /> : null))}
               {model.periods.map((p, n) => {
                 const a = along(p.a), b = Math.max(a + 3, along(p.b));
@@ -457,10 +463,9 @@ export default function Atlas({ only, onClose }: { only?: string; onClose?: () =
       </div>
 
       {model.undated.length > 0 && (
-        <details className="atlas-undated">
-          <summary>Без року на осі: {model.undated.length}</summary>
+        <Fold id="atlas.undated" className="atlas-undated" summary={`Без року на осі: ${model.undated.length}`}>
           <div className="chips">{model.undated.slice(0, 200).map((e) => <button key={e.id} className="chip solo" onClick={() => setSel(e.id)}>{e.title}</button>)}</div>
-        </details>
+        </Fold>
       )}
     </div>
   );

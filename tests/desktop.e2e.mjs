@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { run, check, dir, root, sleep, register, createUniverse, running, sqlite } from './driver.mjs';
+import { run, check, dir, root, sleep, register, createUniverse, enter, running, sqlite } from './driver.mjs';
 
 const app = process.env.EDIR_APP || path.resolve('src-tauri/target/release/edir-tendaris');
 const dirs = { data: dir('data'), data2: dir('data2'), vault: dir('vault'), sync: dir('sync') };
@@ -80,7 +80,7 @@ await run(async (start) => {
   check('атлас закривається', !(await a.has('//*[contains(@class,"atlas-view")]', 300)));
 
   await a.go('updates');
-  check('сторінка оновлень показує версію', (await a.text()).includes('1.1.2'));
+  check('сторінка оновлень показує версію', (await a.text()).includes('1.2.0'));
   await a.shot('updates');
   check('без налаштованої адреси сторінка чесно повідомляє про це', (await a.text()).includes('сервер оновлень не налаштовано') && await a.has('//button[normalize-space(.)="Перевірити оновлення" and @disabled]'));
 
@@ -112,7 +112,7 @@ await run(async (start) => {
   await a.js('const i = document.getElementById("auth-password"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, ""); i.dispatchEvent(new Event("input", { bubbles: true }));');
   await a.type('//input[@id="auth-password"]', PASSWORD);
   await a.click('//button[@type="submit"]');
-  await a.find('//button[contains(@class,"world")]', 15000);
+  await enter(a);
   check('власник повертається у свій всесвіт', true);
   await a.go('states');
   check('його дані на місці', (await a.text()).includes('Перша держава'));
@@ -124,7 +124,7 @@ await run(async (start) => {
   await a.end(); // процес завершується без жодної кнопки «Зберегти»
 
   a = await session(dirs.data);
-  await a.find('//button[contains(@class,"world")]');
+  await enter(a);
   await a.go('states');
   check('держава пережила перезапуск', (await a.text()).includes('Перша держава'));
   await a.go('events');
@@ -157,7 +157,7 @@ await run(async (start) => {
   await a.type('//input[@aria-label="Спільна папка"]', dirs.sync);
   await a.button('Шукати');
   await a.button('Підключити');
-  await a.find('//button[contains(@class,"world")]', 15000);
+  await enter(a);
   await a.go('sync');
   await a.button('Синхронізувати зараз');
   await sleep(2000);
@@ -174,7 +174,7 @@ await run(async (start) => {
   check('вікно закривається кнопкою закриття', running() === '');
   await a.end();
   a = await session(dirs.data2);
-  await a.find('//button[contains(@class,"world")]');
+  await enter(a);
   check('останні символи перед закриттям збережені', (await a.text()).includes('Закрито одразу'));
   await a.end();
 

@@ -20,7 +20,7 @@ export interface Entity {
 }
 
 export const SCHEMA: Record<Kind, Record<string, unknown>> = {
-  project: { name: '', eras: [], hidden: [] },
+  project: { name: '', about: '', eras: [], hidden: [] },
   state: {
     name: '', altNames: '', nameOrigin: '', type: '', peopleIds: [], capital: '', capitalId: '', territory: '', summary: '', status: '',
     fDate: '', fPeriod: '', fFounders: '', fFounderIds: [], fOrigin: '', fReason: '', fCircumstances: '',

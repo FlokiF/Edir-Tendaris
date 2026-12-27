@@ -3,8 +3,9 @@ import React, { useEffect, useState } from 'react';
 import { backend, type Snapshot, type HistoryRow } from '../lib/backend';
 import { backup, parseBackup, importBackup, flush, trashed, restore, purge, raw, nameOf, status, KIND_LABEL, type Entity } from '../lib/store';
 import { normalize } from '../lib/model';
-import { confirmBox, toast } from '../ui';
+import { confirmBox, toast, oops } from '../ui';
 import { saveFile } from '../files';
+import { play } from '../lib/sounds';
 import { when, ACTION_LABEL, revert } from './Extras';
 
 const SNAP_LABEL: Record<string, string> = {
@@ -30,7 +31,7 @@ export default function BackupsPage() {
   const [undo, setUndo] = useState<(() => void) | null>(null);
   const [snaps, setSnaps] = useState<Snapshot[]>([]);
   const [journal, setJournal] = useState<HistoryRow[] | null>(null);
-  const reload = () => backend.snapshotList().then(setSnaps, (e) => toast(String(e)));
+  const reload = () => backend.snapshotList().then(setSnaps, (e) => oops(e));
   useEffect(() => { void reload(); }, []);
 
   const save = async () => { await saveFile(`Едір - Тендаріс ${new Date().toISOString().slice(0, 10)}.json`, await backup()); };
@@ -96,7 +97,7 @@ export default function BackupsPage() {
 
       <h3>Знімки бази</h3>
       <p className="hint">Створюються раз на день під час запуску та перед імпортом, синхронізацією й оновленням програми. Лежать поруч із базою, тож від поломки диска не рятують.</p>
-      <button className="btn" onClick={async () => { await flush(); await backend.snapshotCreate('manual'); await reload(); toast('Знімок створено'); }}>Створити знімок зараз</button>
+      <button className="btn" onClick={async () => { await flush(); await backend.snapshotCreate('manual'); await reload(); play('confirm'); toast('Знімок створено'); }}>Створити знімок зараз</button>
       <div className="table">
         {snaps.slice(0, 30).map((s) => (
           <div key={s.name}>

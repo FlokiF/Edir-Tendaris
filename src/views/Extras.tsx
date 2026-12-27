@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { backend, type HistoryRow } from '../lib/backend';
 import { flush, restoreVersion, nameOf, KIND_LABEL, type Entity } from '../lib/store';
 import { mentions } from '../lib/refs';
+import Fold from './Fold';
 import { go, hrefFor, toast, confirmBox } from '../ui';
 
 export const ACTION_LABEL: Record<string, string> = { create: 'створено', update: 'змінено', delete: 'перенесено в кошик', restore: 'повернуто', purge: 'видалено назавжди' };
@@ -29,8 +30,7 @@ export default function Extras({ entity }: { entity: Entity }) {
           </div>
         </div>
       )}
-      <details onToggle={(e) => { if ((e.target as HTMLDetailsElement).open) void load(); }} key={entity.id}>
-        <summary className="muted">Історія змін</summary>
+      <Fold id={`${entity.kind}.editor.changes`} onOpen={() => void load()} key={entity.id} summary="Історія змін" summaryClass="muted">
         {rows && !rows.length && <p className="hint">Змін ще немає.</p>}
         {rows?.map((r) => (
           <div className="hist" key={r.seq}>
@@ -39,7 +39,7 @@ export default function Extras({ entity }: { entity: Entity }) {
           </div>
         ))}
         <p className="hint">Правки, зроблені протягом 10 хвилин, складаються в один крок.</p>
-      </details>
+      </Fold>
     </div>
   );
 }

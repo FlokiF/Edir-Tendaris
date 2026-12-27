@@ -2,7 +2,7 @@
 //   EDIR_APP=…/edir-tendaris node tests/features112.e2e.mjs
 import fs from 'node:fs';
 import path from 'node:path';
-import { run, check, dir, sleep, register, createUniverse, windows } from './driver.mjs';
+import { run, check, dir, sleep, register, createUniverse, enter, windows } from './driver.mjs';
 
 const app = process.env.EDIR_APP || path.resolve('src-tauri/target/release/edir-tendaris');
 const data = dir('data');
@@ -57,6 +57,7 @@ await run(async (start) => {
   await a.end();
 
   a = await start(data, app, env);
+  await enter(a);
   await newPlace(a, 'Затока');
   check('після перезапуску тип лишився', (await openList(a)).includes('Вежа магів'));
   await a.click('//div[contains(@class,"select-pop")]//button[@aria-label="Прибрати зі списку: Вежа магів"]');

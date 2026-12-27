@@ -44,6 +44,12 @@ const subscribe = (f: () => void) => { subs.add(f); return () => void subs.delet
 export function useStore() { return useSyncExternalStore(subscribe, () => version); }
 export const onChange = subscribe;
 
+/** Для відгуку інтерфейсу: що людина створила чи прибрала і коли правки лягли в базу. */
+let act: (what: 'create' | 'remove', kind: Kind) => void = () => {};
+export const onAct = (f: typeof act) => { act = f; };
+let saved = () => {};
+export const onSaved = (f: () => void) => { saved = f; };
+
 export async function setSetting<K extends keyof DeviceSettings>(key: K, value: DeviceSettings[K]) {
   settings[key] = value;
   emit();
@@ -91,6 +97,7 @@ export function flush(): Promise<void> {
     try {
       await backend.save(ids.map((id) => ({ id, kind: ents[id].kind, u: ents[id].u, data: JSON.stringify(ents[id]) })));
       status.error = '';
+      saved();
     } catch (e) {
       ids.forEach((id) => dirty.add(id));
       status.error = `Не вдалося записати в базу: ${e}`;
@@ -114,7 +121,9 @@ function commit(e: Entity) {
 }
 
 export function create(kind: Kind, data: Record<string, unknown> = {}): string {
-  return createWithId(kind, kind === 'project' ? 'project' : newId(kind === 'record' ? 'x' : kind), data);
+  const id = createWithId(kind, kind === 'project' ? 'project' : newId(kind === 'record' ? 'x' : kind), data);
+  if (id && kind !== 'project') act('create', kind);
+  return id;
 }
 /** Запис зі сталим ідентифікатором (однаковим на всіх пристроях). */
 export function createWithId(kind: Kind, id: string, data: Record<string, unknown> = {}): string {
@@ -135,7 +144,10 @@ export function patchMany(pairs: [string, Record<string, unknown>][]) {
   pairs.forEach(([id, ch]) => { const e = ents[id]; if (e) commit({ ...e, ...ch, u: stamp(e) }); });
   emit();
 }
-export const trash = (id: string) => patch(id, { del: Date.now() });
+export function trash(id: string) {
+  patch(id, { del: Date.now() });
+  if (ents[id]?.del) act('remove', ents[id].kind);
+}
 export function restore(id: string) {
   const e = ents[id];
   if (!e || refuse()) return;
@@ -221,7 +233,7 @@ export async function boot(open?: Pick<Universe, 'id' | 'uid' | 'layout' | 'role
 /* ---------- Резервна копія ---------- */
 /** Версія формату файлів копій і обміну. 4 — столиця як зв’язок і зображення всередині описів. */
 export const FILE_SCHEMA = 4;
-const NEW_FIELDS: Partial<Record<Kind, string[]>> = { character: ['placeIds', 'portraitSourceId', 'portraitCrop'], org: ['placeIds'], period: ['placeIds'], state: ['capitalId'] };
+const NEW_FIELDS: Partial<Record<Kind, string[]>> = { character: ['placeIds', 'portraitSourceId', 'portraitCrop'], org: ['placeIds'], period: ['placeIds'], state: ['capitalId'], project: ['about'] };
 /** Файл старої програми не знає нових полів: не даємо йому стерти те, що вже є тут. */
 export function keepNewFields(raw: any): any {
   const local = ents[raw?.id];
@@ -248,7 +260,7 @@ export function parseBackup(text: string): Parsed {
   const legacy = data?.app === 'kingdom-chronicle';
   if ((!legacy && data?.app !== 'edir-tendaris') || !Array.isArray(data.entities)) throw new Error('Це не резервна копія Едір - Тендаріс чи Kingdom Chronicle.');
   if (data.schema > FILE_SCHEMA) throw new Error('Копію створено новішою версією програми. Спершу оновіть Едір - Тендаріс.');
-  const source = !legacy && data.schema < FILE_SCHEMA ? data.entities.map(keepNewFields) : data.entities;
+  const source = !legacy ? data.entities.map(keepNewFields) : data.entities;
   let items = source.map(normalize).filter((e: Entity | null) => e && !e.purged) as Entity[];
   const skipped = data.entities.filter((x: any) => !x?.purged).length - items.length;
   if (legacy) items = migrateLegacy(items);

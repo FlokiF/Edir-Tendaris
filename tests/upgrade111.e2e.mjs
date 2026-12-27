@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { run, check, dir, sleep, register, createUniverse, sqlite } from './driver.mjs';
+import { run, check, dir, sleep, register, createUniverse, enter, sqlite } from './driver.mjs';
 
 const oldApp = process.env.EDIR_OLD_APP;
 const app = process.env.EDIR_APP || path.resolve('src-tauri/target/release/edir-tendaris');
@@ -14,6 +14,7 @@ const data = dir('data'), vault = dir('vault');
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4nGP4z8DwH4QZYAwAR8oH+Rq28MYAAAAASUVORK5CYII=';
 // Старі описи з усім, що могло б зіпсуватися під час «покращення» тексту.
 const BIO = 'Перший абзац.\n\n\nДругий: * зірочка, _підкреслення_ та [[Старе місто]].\n  відступ\n1) пункт\n![[карта.png]]\n> цитата\n';
+const version = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
 const password = 'дуже-таємний-пароль-42';
 
 await run(async (start) => {
@@ -49,6 +50,7 @@ await run(async (start) => {
   }
 
   a = await start(data, app);
+  await enter(a, 'Давній світ');
   await a.find('//h1[normalize-space(.)="Давній світ"]', 15000);
   check('вхід зберігся: повторна реєстрація не потрібна', true);
   await a.watchErrors();
@@ -64,7 +66,7 @@ await run(async (start) => {
   await a.go('s-s2-info');
   check('невпізнаний напис столиці збережено', await a.has('//div[contains(@class,"capital")]//*[contains(@class,"unconfirmed-name")][.="Невідома гавань"]', 5000));
   await a.go('updates');
-  check('запущена саме нова версія', (await a.text()).includes('1.1.1'));
+  check('запущена саме нова версія', (await a.text()).includes(version));
   await a.go('account');
   check('помилок інтерфейсу немає', (await a.errors()).length === 0, (await a.errors()).join('; '));
   await sleep(800);

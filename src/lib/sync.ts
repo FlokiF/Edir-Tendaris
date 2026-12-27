@@ -63,7 +63,8 @@ export async function syncNow(): Promise<{ taken: number; conflicts: number } | 
         const data = JSON.parse((await backend.fsRead(root, path)) || '');
         if (data.app !== 'edir-tendaris' || !Array.isArray(data.entities)) throw new Error('чужий файл');
         if (data.schema > FILE_SCHEMA) { newer.push(String(data.name || data.device)); continue; }
-        const source = data.schema < FILE_SCHEMA ? data.entities.map(keepNewFields) : data.entities;
+        // Опис всесвіту (1.2.0) не міняє версію формату: файл без цього поля просто не чіпає наш опис.
+        const source = data.entities.map(keepNewFields);
         incoming.push({ device: String(data.name || data.device), items: source.map(normalize).filter(Boolean).filter(include) });
       } catch { broken++; /* хмарний клієнт ще не докачав файл */ }
     }

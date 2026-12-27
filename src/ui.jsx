@@ -5,6 +5,8 @@ import { get, list, create, nameOf, KIND_LABEL } from './lib/store';
 import Select, { Combo } from './views/Select';
 import PickModal from './views/PickModal';
 import RichEditor from './views/RichEditor';
+import { play } from './lib/sounds';
+import { useLeave } from './lib/motion';
 
 /* ---------- Навігація через #hash ---------- */
 export function useRoute() {
@@ -52,6 +54,18 @@ export function confirmBox(opts) {
 }
 /** @param {string} text @param {{ label: string, run: () => void } | null} [action] */
 export function toast(text, action) { setToast({ text, action, key: Date.now() }); }
+/** Невдала дія: повідомлення та звук помилки. @param {unknown} e */
+export function oops(e) { play('error'); toast(String(e)); }
+
+/** Звук і плавне зникнення вікна поверх сторінки. @param {React.RefObject<HTMLElement | null>} ref @param {unknown} [open] */
+export function useWindow(ref, open = true) {
+  useLeave(ref, open);
+  useEffect(() => {
+    if (!open) return;
+    play('windowOpen');
+    return () => play('windowClose');
+  }, [!!open]);
+}
 
 /** Створити запис за назвою, але спершу спитати, якщо такий уже є. Порожній рядок — передумали. */
 export async function createNamed(kind, name, extra = {}) {
@@ -71,7 +85,9 @@ export function Overlays() {
   setDialog = (d) => { setTyped(''); sd(d); };
   setToast = st;
   useEffect(() => { if (!t) return; const h = setTimeout(() => st(null), t.action ? 9000 : 3500); return () => clearTimeout(h); }, [t]);
-  const close = (v) => { dlg.resolve(v); sd(null); };
+  const scrim = useRef(null);
+  useWindow(scrim, dlg);
+  const close = (v) => { if (v && dlg.tone) play('confirm'); dlg.resolve(v); sd(null); };
   useEffect(() => {
     if (!dlg) return;
     const k = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(false); } };
@@ -81,7 +97,7 @@ export function Overlays() {
   return (
     <React.Fragment>
       {dlg && (
-        <div className="scrim dialog-scrim" onClick={() => close(false)}>
+        <div className="scrim dialog-scrim" ref={scrim} onClick={() => close(false)}>
           <div className="dialog" role="alertdialog" aria-modal="true" aria-label={dlg.title} onClick={(e) => e.stopPropagation()}>
             <h3>{dlg.title}</h3>
             {dlg.text && <p>{dlg.text}</p>}

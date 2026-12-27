@@ -2,6 +2,8 @@
 // Власне меню замість системного: стоїть впритул під полем або над ним і однаково виглядає в обох темах.
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { play } from '../lib/sounds';
+import { useLeave } from '../lib/motion';
 
 export interface Option { value: string; label: string; add?: boolean; removable?: boolean }
 
@@ -55,6 +57,8 @@ function Popup({ anchor, id, label, items, active, selected, hint, onActive, onP
     });
   }, [anchor, onClose]);
 
+  useLeave(ref);
+  useEffect(() => { play('menuOpen'); return () => play('menuClose'); }, []);
   useLayoutEffect(place, [place, items.length]);
   useEffect(() => {
     const outside = (e: Event) => {

@@ -1,6 +1,7 @@
 // Тема та анімація запуску. Джерело правди — параметри акаунта; копія у вікні потрібна лише для того,
 // щоб екран входу й заставка одразу виглядали так, як востаннє, ще до читання бази.
 import { getPref, onPrefs, prefsLoaded } from './prefs';
+import { introAllowed } from './motion';
 
 export type Theme = 'dark' | 'parchment';
 
@@ -23,4 +24,4 @@ export function applyLook() {
   write('edir-intro', getPref('intro', true) ? 'on' : 'off');
 }
 /** Чи показувати анімацію запуску (за вибором того, хто заходив востаннє). */
-export const introWanted = () => read('edir-intro') !== 'off';
+export const introWanted = () => read('edir-intro') !== 'off' && introAllowed();

@@ -4,22 +4,27 @@ import { backend } from '../lib/backend';
 import { updateState, updateVersion, onUpdate, loadInfo, checkNow, installNow, setAuto, setEndpoint } from '../lib/updater';
 import { CHANGELOG } from '../changelog';
 import { when } from './Extras';
+import Fold from './Fold';
 
 const mb = (n: number) => `${(n / 1048576).toFixed(1)} МБ`;
 const STAGE = { check: 'Перевіряю…', backup: 'Перевіряю бази та роблю копії…', download: 'Завантажую пакет…', install: 'Підпис перевірено. Встановлюю, програма перезапуститься…', '': '' };
 
 export default function UpdatesPage() {
+  return <div className="page narrow"><h1>Оновлення програми</h1><Updates /></div>;
+}
+
+/** Те саме на сторінці «Оновлення програми» та в налаштуваннях. */
+export function Updates() {
   useSyncExternalStore(onUpdate, updateVersion);
   const { info, check, busy, progress, error } = updateState;
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => { void loadInfo(); }, []);
-  if (!info) return <div className="page narrow"><h1>Оновлення програми</h1></div>;
+  if (!info) return null;
   const status = error ? 'помилка' : busy ? STAGE[busy] : !info.endpoint ? 'сервер оновлень не налаштовано'
     : !check ? 'ще не перевірялося в цьому запуску' : check.available ? `доступна версія ${check.version}` : 'у вас остання версія';
   const custom = info.endpoint !== info.built_in;
   return (
-    <div className="page narrow">
-      <h1>Оновлення програми</h1>
+    <React.Fragment>
       <dl className="facts">
         <dt>Поточна версія</dt><dd>{info.version}</dd>
         <dt>Остання версія</dt><dd>{check ? (check.available ? check.version : check.current) : '—'}</dd>
@@ -48,8 +53,7 @@ export default function UpdatesPage() {
       <label className="check"><input type="checkbox" checked={info.auto} onChange={(e) => void setAuto(e.target.checked)} /> перевіряти оновлення під час запуску (без завантаження та встановлення)</label>
       <p className="hint">Перед встановленням програма перевіряє всі бази й робить копії. Пакет приймається лише з підписом розробника; якщо щось не так, лишається поточна версія. Акаунти, всесвіти, налаштування та папки не чіпаються.</p>
 
-      <details open={!info.endpoint}>
-        <summary>Адреса сервера оновлень</summary>
+      <Fold id="updates.endpoint" initial={!info.endpoint} summary="Адреса сервера оновлень">
         <p className="hint">{info.built_in ? 'У цій збірці адресу задано. Змінюйте лише якщо власник програми дав іншу.' : 'У цій збірці адресу не задано. Вставте посилання, яке дав власник програми.'}</p>
         <p className="hint">Підходить посилання на latest.json або на сторінку репозиторію чи релізів GitHub.</p>
         <div className="row nowrap">
@@ -57,7 +61,7 @@ export default function UpdatesPage() {
           <button className="btn" onClick={() => void setEndpoint(url ?? info.endpoint).then(() => setUrl(null))}>Зберегти адресу</button>
           {custom && info.built_in && <button className="btn ghost" onClick={() => void setEndpoint('').then(() => setUrl(null))}>Типова</button>}
         </div>
-      </details>
+      </Fold>
 
       <h3>Список змін</h3>
       {CHANGELOG.map((c) => (
@@ -66,6 +70,6 @@ export default function UpdatesPage() {
           <ul>{c.items.map((i) => <li key={i}>{i}</li>)}</ul>
         </div>
       ))}
-    </div>
+    </React.Fragment>
   );
 }

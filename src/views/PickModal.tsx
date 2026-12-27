@@ -1,9 +1,9 @@
 // Вікно вибору: пошук, фільтр за типом, кілька записів одразу, створення нового, перегляд і прибирання зв'язків.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { get, list, nameOf, attachmentUrl, loadAttachment, type Entity } from '../lib/store';
 import { PLACE_TYPES, pathOf, byTypeThenName, ownerIds } from '../lib/geo';
-import { createNamed } from '../ui';
+import { createNamed, useWindow } from '../ui';
 import Select from './Select';
 import PlaceType from './PlaceType';
 
@@ -38,6 +38,8 @@ function Face({ e }: { e: Entity }) {
 }
 
 export default function PickModal({ kind, title, selected, exclude = [], single, replaces, search = '', accept, newPlaceType = '', onAdd, onRemove, onClose }: PickProps) {
+  const scrim = useRef<HTMLDivElement>(null);
+  useWindow(scrim);
   const [q, setQ] = useState(search);
   const [limit, setLimit] = useState(PAGE);
   const [type, setType] = useState('');
@@ -78,7 +80,7 @@ export default function PickModal({ kind, title, selected, exclude = [], single,
 
   // У кінець body: вікно не повинно обрізатися панеллю, з якої його відкрили.
   return createPortal(
-    <div className="scrim pick-scrim" onClick={onClose}>
+    <div className="scrim pick-scrim" ref={scrim} onClick={onClose}>
       <div className="dialog pick" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="row"><h3>{title}</h3><span className="spacer" /><button className="btn small primary" onClick={onClose}>Готово</button></div>
         <div className="chips" aria-label="Прив’язані">

@@ -85,7 +85,10 @@ function toChild(jx: number, jy: number, x: number, y: number, seed: number) {
     + `Q${x} ${bend} ${x} ${bend + r}${wave(x, bend + r, y, seed)}`;
 }
 
-export function layoutTree(people: Person[], allEdges: ParentEdge[], allCouples: Couple[], opts: { byYear?: boolean; collapsed?: Set<string> } = {}): Layout {
+/** Скільки місця займає аркушик персонажа від вузла: у бік вузла, у бік імені, вгору, вниз. */
+export interface Box { near: number; far: number; top: number; bottom: number }
+
+export function layoutTree(people: Person[], allEdges: ParentEdge[], allCouples: Couple[], opts: { byYear?: boolean; collapsed?: Set<string>; boxes?: Record<string, Box> } = {}): Layout {
   const collapsed = opts.collapsed || new Set<string>();
   const hidden = visible(people.map((p) => p.id), allEdges, allCouples, collapsed);
   const shown = people.filter((p) => !hidden.has(p.id));
@@ -211,6 +214,35 @@ export function layoutTree(people: Person[], allEdges: ParentEdge[], allCouples:
     if (!moved) break;
   }
 
+  const sideOf = (id: string): 'left' | 'right' => {
+    const mates = matesOf(id).filter((m) => gen[m] === gen[id]);
+    return mates.length && mates.every((m) => pos[m] > pos[id]) ? 'left' : 'right';
+  };
+  // Непрозорі аркушики не можуть заходити один на одного навіть краєм: розсуваємо за їхніми справжніми розмірами.
+  const boxes = opts.boxes;
+  if (boxes) {
+    const sides = Object.fromEntries(ids.map((i) => [i, sideOf(i)]));
+    const room = (i: string, towards: 'left' | 'right') => (sides[i] === towards ? boxes[i].far : boxes[i].near);
+    const sorted = [...ids].sort((a, b) => y[a] - y[b]);
+    for (let pass = 0; pass < 80; pass++) {
+      let moved = false;
+      for (let i = 0; i < sorted.length; i++) for (let j = i + 1; j < sorted.length; j++) {
+        let [a, b] = [sorted[i], sorted[j]];
+        if (y[b] - y[a] > 120) break;
+        if (y[a] + boxes[a].bottom + 8 <= y[b] - boxes[b].top || y[b] + boxes[b].bottom + 8 <= y[a] - boxes[a].top) continue;
+        if (pos[a] > pos[b]) [a, b] = [b, a];
+        const push = room(a, 'right') + room(b, 'left') + 14 - (pos[b] - pos[a]);
+        if (push <= 0.5) continue;
+        const [p, q] = [blockOf[a], blockOf[b]];
+        // Подружжя роздвигається саме, решта рухається цілими сім'ями.
+        for (const m of p === q ? [a] : blocks[p].ids) pos[m] -= push / 2;
+        for (const m of p === q ? [b] : blocks[q].ids) pos[m] += push / 2;
+        moved = true;
+      }
+      if (!moved) break;
+    }
+  }
+
   // Сім'ї: набір батьків → їхні діти.
   const families = new Map<string, { parents: string[]; kids: ParentEdge[] }>();
   for (const child of ids) {
@@ -266,11 +298,11 @@ export function layoutTree(people: Person[], allEdges: ParentEdge[], allCouples:
     }
   }
 
-  const left = Math.min(...ids.map((i) => pos[i] - slot(i))), right = Math.max(...ids.map((i) => pos[i] + slot(i)));
+  const reach = (i: string) => Math.max(slot(i), boxes?.[i].far || 0);
+  const left = Math.min(...ids.map((i) => pos[i] - reach(i))), right = Math.max(...ids.map((i) => pos[i] + reach(i)));
   const dx = -left + 20;
   const nodes: Node[] = shown.map((p) => {
-    const mates = matesOf(p.id).filter((m) => gen[m] === gen[p.id]);
-    const side = mates.length && mates.every((m) => pos[m] > pos[p.id]) ? 'left' : 'right';
+    const side = sideOf(p.id);
     const hiddenBelow = collapsed.has(p.id) ? allEdges.filter((e) => e.parent === p.id && hidden.has(e.child)).length : 0;
     return { ...p, x: pos[p.id] + dx, y: y[p.id], gen: gen[p.id], side, hiddenBelow };
   });

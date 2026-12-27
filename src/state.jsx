@@ -7,7 +7,9 @@ import { Timeline, EventDrawer, eventsOf, dateLabel } from './timeline.jsx';
 import { Graph, LinkEditor, NewLink, liveLinks } from './genealogy.jsx';
 import { ExportPanel } from './views/ObsidianPage';
 import Atlas from './views/Atlas';
+import { moving } from './lib/motion';
 import Extras from './views/Extras';
+import Fold from './views/Fold';
 import { StateGeography, CapitalField } from './views/Geo';
 import { placeIdsOf, capitalName, capitalOf } from './lib/geo';
 const { useState } = React;
@@ -29,12 +31,11 @@ async function deleteState(s) {
   toast('Державу перенесено в кошик', { label: 'Повернути', run: () => restore(s.id) });
 }
 
-function Section({ id, mark, title, children }) {
+function Section({ id, fold, mark, title, children }) {
   return (
-    <details open className="section" id={id}>
-      <summary><span className="mark">{mark}</span>{title}</summary>
+    <Fold id={`kingdom.editor.${fold}`} initial className="section" anchor={id} summary={<React.Fragment><span className="mark">{mark}</span>{title}</React.Fragment>}>
       <div className="form">{children}</div>
-    </details>
+    </Fold>
   );
 }
 
@@ -54,8 +55,7 @@ function Religions({ s }) {
         if (!r) return null;
         const set = (k) => (v) => patch(r.id, { [k]: v });
         return (
-          <details className="card wide" key={r.id}>
-            <summary>{nameOf(r)} {l.status && <span className="pill">{l.status}</span>}</summary>
+          <Fold id={`kingdom.editor.religion.${r.id}`} className="card wide" key={r.id} summary={<React.Fragment>{nameOf(r)} {l.status && <span className="pill">{l.status}</span>}</React.Fragment>}>
             <div className="form">
               <Field label="Статус у цій державі" value={l.status} onChange={(v) => setOne(r.id, { status: v })} suggestions={REL_STATUS} />
               <Field label="Вплив на цю державу" value={l.influence} onChange={(v) => setOne(r.id, { influence: v })} long />
@@ -68,7 +68,7 @@ function Religions({ s }) {
               <Field label="Поширення" value={r.spread} onChange={set('spread')} long rows={2} />
               <Field label="Нотатки" value={r.notes} onChange={set('notes')} long rows={2} />
             </div>
-          </details>
+          </Fold>
         );
       })}
     </React.Fragment>
@@ -78,14 +78,14 @@ function Religions({ s }) {
 function Info({ s }) {
   const f = (k, label, extra) => <Field label={label} value={s[k]} onChange={(v) => patch(s.id, { [k]: v })} {...extra} />;
   const p = (k, label, kind, extra) => <Picker label={label} kind={kind} ids={s[k]} onChange={(v) => patch(s.id, { [k]: v })} {...extra} />;
-  const jump = (id) => { const el = document.getElementById(id); if (el) { el.open = true; el.scrollIntoView({ behavior: 'smooth' }); } };
+  const jump = (id) => { const el = document.getElementById(id); if (el) { el.open = true; el.scrollIntoView({ behavior: moving() ? 'smooth' : 'auto' }); } };
   return (
     <div className="page narrow">
       <nav className="jumps" aria-label="Категорії">
         {[['sa', 'Основне'], ['sb', 'Заснування'], ['sc', 'Політика'], ['sd', 'Релігія'], ['se', 'Опис']].map(([id, t]) => <button key={id} onClick={() => jump(id)}>{t}</button>)}
       </nav>
       <p className="hint">Жодне поле не є обов’язковим. Зміни зберігаються самі.</p>
-      <Section id="sa" mark="А" title="Основна інформація">
+      <Section id="sa" fold="general" mark="А" title="Основна інформація">
         {f('name', 'Назва держави')}
         {f('altNames', 'Альтернативні назви')}
         {f('nameOrigin', 'Походження назви', { long: true, rows: 2 })}
@@ -96,7 +96,7 @@ function Info({ s }) {
         {f('territory', 'Територія', { long: true, rows: 2 })}
         {f('summary', 'Короткий опис', { long: true })}
       </Section>
-      <Section id="sb" mark="Б" title="Заснування держави">
+      <Section id="sb" fold="founding" mark="Б" title="Заснування держави">
         {f('fDate', 'Дата заснування')}
         {f('fPeriod', 'Назва історичного періоду')}
         {f('fFounders', 'Засновник або засновники', { long: true, rows: 1 })}
@@ -109,7 +109,7 @@ function Info({ s }) {
         {p('fReligionIds', 'Початкова релігія', 'religion')}
         {f('fNotes', 'Додатковий опис', { long: true })}
       </Section>
-      <Section id="sc" mark="В" title="Політична структура">
+      <Section id="sc" fold="politics" mark="В" title="Політична структура">
         {f('government', 'Форма правління')}
         {p('dynastyIds', 'Правляча династія', 'dynasty')}
         {f('succession', 'Принцип передачі влади', { long: true, rows: 2 })}
@@ -117,8 +117,8 @@ function Info({ s }) {
         {f('divisions', 'Адміністративний поділ', { long: true })}
         {f('polFeatures', 'Важливі політичні особливості', { long: true })}
       </Section>
-      <Section id="sd" mark="Г" title="Релігія"><Religions s={s} /></Section>
-      <Section id="se" mark="Д" title="Історичний опис">
+      <Section id="sd" fold="religion" mark="Г" title="Релігія"><Religions s={s} /></Section>
+      <Section id="se" fold="history" mark="Д" title="Історичний опис">
         {f('history', 'Культура, особливості, історія', { long: true, rows: 12 })}
         {f('notes', 'Додаткові нотатки', { long: true })}
       </Section>

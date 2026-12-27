@@ -2,7 +2,7 @@
 //   EDIR_OLD_APP=…/edir-tendaris-1.0.0 EDIR_APP=…/edir-tendaris node tests/upgrade.e2e.mjs
 import fs from 'node:fs';
 import path from 'node:path';
-import { run, check, dir, sleep, register, sqlite } from './driver.mjs';
+import { run, check, dir, sleep, register, sqlite, enter } from './driver.mjs';
 
 const oldApp = process.env.EDIR_OLD_APP;
 const app = process.env.EDIR_APP || path.resolve('src-tauri/target/release/edir-tendaris');
@@ -39,6 +39,7 @@ await run(async (session) => {
   a = await session(data, app);
   const password = 'дуже-таємний-пароль-42';
   await register(a, 'Тарас', password);
+  await enter(a);
   await a.find('//h1[contains(.,"Огляд всесвіту")]', 15000);
   await a.watchErrors();
   await sleep(1200);
@@ -77,6 +78,7 @@ await run(async (session) => {
   check('пароль не зберігається відкритим текстом', bytes.every((b) => !b.includes(Buffer.from(password))) && bytes.some((b) => b.includes('$argon2')));
 
   a = await session(data, app);
+  await enter(a);
   await a.find('//h1[contains(.,"Огляд всесвіту")]', 15000);
   check('повторний запуск відкриває той самий всесвіт без входу', true);
   await a.go('chars');

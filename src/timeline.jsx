@@ -173,7 +173,7 @@ export function Timeline({ state, eventId }) {
           <button className="btn primary" onClick={() => addEvent(sid, null, null)}>Додати першу подію</button>
         </Empty>
       ) : (
-        <div className={`road ${dir} ${z <= 0.6 ? 'compact' : ''} ${z >= 1.2 ? 'detail' : ''}`} style={{ '--z': z }} {...pan}>
+        <div className={`road ${events.length > 150 ? 'calm ' : ''}${dir} ${z <= 0.6 ? 'compact' : ''} ${z >= 1.2 ? 'detail' : ''}`} style={{ '--z': z }} {...pan}>
           <div className="track">
             {ins.filter((l) => !onTimeline(l)).length > 0 && <Fork dir="in" links={ins.filter((l) => !onTimeline(l))} />}
             {showFounding ? (

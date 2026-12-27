@@ -109,6 +109,16 @@ export async function register(a, nickname, password) {
   return code;
 }
 
+/** З головного меню — у всесвіт (потрібний або перший). Якщо вікно відкрило його саме, лише дочекатися. */
+export async function enter(a, name) {
+  await a.find('//div[contains(@class,"menu-body")] | //main[contains(@class,"menu-body")] | //button[contains(@class,"world")]', 15000);
+  if (await a.has('//main[contains(@class,"menu-body")]', 200)) {
+    // За масштабу, відмінного від 100%, WebDriver цілить повз кнопку, тому натискаємо її зі сторінки.
+    await a.js('const card = [...document.querySelectorAll("[data-universe]")].find((x) => !arguments[0] || x.dataset.universe === arguments[0]); [...card.querySelectorAll("button")].find((b) => b.textContent === "Відкрити").click();', name || '');
+  }
+  await a.find('//button[contains(@class,"world")]', 15000);
+}
+
 export async function createUniverse(a, name) {
   await a.type('//input[@aria-label="Назва нового всесвіту"]', name);
   await a.button('Створити всесвіт');

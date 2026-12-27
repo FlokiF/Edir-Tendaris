@@ -1,9 +1,9 @@
 // Вікно кадрування портрета. Нічого не зберігається, доки кадр не підтверджено.
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Cropper from 'react-easy-crop';
 import { cropImage, type Area } from '../lib/image';
-import { toast } from '../ui';
+import { oops, useWindow } from '../ui';
 
 export interface CropState { rotation: number; area: Area; percent: Area }
 
@@ -18,6 +18,8 @@ export default function PortraitEditor({ src, initial, onSave, onCancel }: {
   const [area, setArea] = useState<{ percent: Area; pixels: Area } | null>(null);
   const [busy, setBusy] = useState(false);
   const [reset, setReset] = useState(0);
+  const scrim = useRef<HTMLDivElement>(null);
+  useWindow(scrim);
   const done = useCallback((percent: Area, pixels: Area) => setArea({ percent, pixels }), []);
 
   useEffect(() => {
@@ -33,11 +35,11 @@ export default function PortraitEditor({ src, initial, onSave, onCancel }: {
     setBusy(true);
     try {
       await onSave(await cropImage(src, area.pixels, rotation), { rotation, area: area.pixels, percent: area.percent });
-    } catch (e) { toast(String(e)); setBusy(false); }
+    } catch (e) { oops(e); setBusy(false); }
   };
 
   return createPortal(
-    <div className="scrim portrait-scrim">
+    <div className="scrim portrait-scrim" ref={scrim}>
       <div className="dialog portrait-editor" role="dialog" aria-modal="true" aria-label="Кадрування портрета">
         <h3>Портрет</h3>
         <p className="hint">Перетягніть зображення мишею. Коліщатко змінює масштаб.</p>
