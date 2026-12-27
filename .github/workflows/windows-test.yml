@@ -58,7 +58,6 @@ jobs:
           "EDGE_DRIVER=$env:EdgeWebDriver\msedgedriver.exe" >> $env:GITHUB_ENV
           "EDIR_SHOTS=$pwd\shots" >> $env:GITHUB_ENV
           New-Item -ItemType Directory -Force shots | Out-Null
-      - run: cargo install tauri-driver --locked
       - name: Оновлення з попередньої версії
         run: node tests/upgrade111.e2e.mjs
       - name: Основні сценарії

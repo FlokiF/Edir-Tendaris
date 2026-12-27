@@ -1,5 +1,6 @@
-// Спільне для наскрізних перевірок: справжня програма під tauri-driver.
-// Linux: потрібні Xvfb і WebKitWebDriver. Windows: msedgedriver (змінна EDGE_DRIVER — шлях до нього).
+// Спільне для наскрізних перевірок: справжня програма, керована через WebDriver.
+// Linux: tauri-driver, Xvfb і WebKitWebDriver. Windows: програма запускається з портом налагодження WebView2,
+// а msedgedriver (змінна EDGE_DRIVER — шлях до нього) під’єднується до вже відкритого вікна.
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -24,19 +25,42 @@ export const killApp = () => { try { execFileSync(windows ? 'taskkill' : 'pkill'
 const xvfb = windows ? null : spawn('Xvfb', [':99', '-screen', '0', '1440x900x24'], { stdio: 'ignore' });
 await sleep(800);
 
+let port = 9300;
+/** Запускає програму й повертає драйвер, команди та спосіб усе закрити. */
+async function launch(data, app, env) {
+  const full = { ...process.env, DISPLAY: ':99', EDIR_DATA_DIR: data, XDG_DATA_HOME: dir('xdg'), NO_AT_BRIDGE: '1', ...env };
+  if (!windows) {
+    const driver = spawn(path.join(os.homedir(), '.cargo', 'bin', 'tauri-driver'), [], { env: full, stdio: 'ignore', detached: true });
+    await sleep(800);
+    return { capabilities: { 'tauri:options': { application: app } }, stop: () => process.kill(-driver.pid) };
+  }
+  killApp();
+  await sleep(500);
+  const debug = ++port;
+  spawn(app, [], { env: { ...full, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${debug}` }, stdio: 'ignore' });
+  for (let i = 0; ; i++) {
+    const pages = await fetch(`http://127.0.0.1:${debug}/json/list`).then((r) => r.json(), () => []);
+    if (pages.some((x) => x.type === 'page' && /tauri\.localhost/.test(x.url))) break;
+    if (i > 240) throw new Error('програма не відкрила вікно з портом налагодження');
+    await sleep(250);
+  }
+  const driver = spawn(process.env.EDGE_DRIVER || 'msedgedriver.exe', ['--port=4444'], { stdio: 'ignore' });
+  await sleep(1500);
+  return {
+    capabilities: { browserName: 'webview2', 'ms:edgeOptions': { debuggerAddress: `127.0.0.1:${debug}` } },
+    stop: () => { try { execFileSync('taskkill', ['/F', '/T', '/PID', String(driver.pid)], { stdio: 'ignore' }); } catch {} killApp(); },
+  };
+}
+
 export async function session(data, app, env = {}) {
-  const driver = spawn(path.join(os.homedir(), '.cargo', 'bin', windows ? 'tauri-driver.exe' : 'tauri-driver'), windows ? ['--native-driver', process.env.EDGE_DRIVER || 'msedgedriver.exe'] : [], {
-    // XDG_DATA_HOME відокремлює сховище вікна (localStorage) від справжнього.
-    env: { ...process.env, DISPLAY: ':99', EDIR_DATA_DIR: data, XDG_DATA_HOME: dir('xdg'), NO_AT_BRIDGE: '1', ...env }, stdio: 'ignore', detached: !windows,
-  });
-  await sleep(windows ? 2000 : 800);
+  const host = await launch(data, app, env);
   const call = async (method, url, body) => {
     const r = await fetch(`http://127.0.0.1:4444${url}`, { method, body: body ? JSON.stringify(body) : undefined, headers: { 'content-type': 'application/json' } });
     const j = await r.json();
     if (j.value?.error) throw new Error(`${j.value.error}: ${j.value.message}`);
     return j.value;
   };
-  const { sessionId } = await call('POST', '/session', { capabilities: { alwaysMatch: { 'tauri:options': { application: app } } } });
+  const { sessionId } = await call('POST', '/session', { capabilities: { alwaysMatch: host.capabilities } });
   const s = `/session/${sessionId}`;
   const js = (script, ...args) => call('POST', `${s}/execute/sync`, { script, args });
   const find = async (xpath, timeout = 10000) => {
@@ -64,8 +88,7 @@ export async function session(data, app, env = {}) {
     shot: async (name) => fs.writeFileSync(path.join(shots, `${name}.png`), Buffer.from(await call('GET', `${s}/screenshot`), 'base64')),
     end: async () => {
       await call('DELETE', s).catch(() => {});
-      try { if (windows) execFileSync('taskkill', ['/F', '/T', '/PID', String(driver.pid)], { stdio: 'ignore' }); else process.kill(-driver.pid); } catch {}
-      if (windows) killApp();
+      try { host.stop(); } catch {}
       await sleep(900);
     },
   };

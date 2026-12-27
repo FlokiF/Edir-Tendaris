@@ -19,7 +19,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - uses: dtolnay/rust-toolchain@stable
       - name: Встановити попередню версію
         shell: pwsh
         env:
@@ -34,5 +33,4 @@ jobs:
           "EDIR_APP=$app" >> $env:GITHUB_ENV
           "EDIR_EXPECT=$expect" >> $env:GITHUB_ENV
           "EDGE_DRIVER=$env:EdgeWebDriver\msedgedriver.exe" >> $env:GITHUB_ENV
-      - run: cargo install tauri-driver --locked
       - run: node tests/winupdate.e2e.mjs
