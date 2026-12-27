@@ -42,7 +42,8 @@
       "endpoints": [],
       "windows": {
         "installMode": "passive"
-      }
+      },
+      "requireSignedVersion": true
     }
   }
 }
