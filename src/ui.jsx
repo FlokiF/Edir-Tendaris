@@ -1,5 +1,6 @@
 // Спільні елементи інтерфейсу.
-import React, { useState, useEffect, useRef, useId } from 'react';
+import React, { useState, useEffect, useRef, useId, useSyncExternalStore } from 'react';
+import { getPref, setPref, onPrefs } from './lib/prefs';
 import { get, list, create, nameOf, KIND_LABEL } from './lib/store';
 
 /* ---------- Навігація через #hash ---------- */
@@ -211,6 +212,7 @@ export function Zoom({ z, setZ, min = 0.6, max = 1.6 }) {
  * @returns {[T, (next: T) => void]}
  */
 export function usePref(key, initial) {
-  const [v, setV] = useState(() => { try { const s = localStorage.getItem(`kc-pref:${key}`); return s === null ? initial : JSON.parse(s); } catch (_) { return initial; } });
-  return [v, (next) => { setV(next); try { localStorage.setItem(`kc-pref:${key}`, JSON.stringify(next)); } catch (_) {} }];
+  // Зберігається в акаунті; однаковий параметр у різних місцях оновлюється разом.
+  const stored = useSyncExternalStore(onPrefs, () => getPref(key, undefined));
+  return [stored === undefined ? initial : stored, (next) => setPref(key, next)];
 }

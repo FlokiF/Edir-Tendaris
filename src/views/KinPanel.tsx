@@ -1,9 +1,9 @@
 // Родинні зв'язки персонажа: перегляд, редагування та створення родичів на місці.
 import React, { useState } from 'react';
-import { list, get, create, patch, nameOf } from '../lib/store';
+import { list, get, patch, nameOf } from '../lib/store';
 import { familyOf, addParent, addPartner, addSibling, removeKin, parentRole, roleByGender, type Rel } from '../lib/kin';
 import { PARENT_NATURE, PARTNER_NATURE, PARTNER_ENDED, type Entity } from '../lib/model';
-import { go, toast } from '../ui';
+import { go, toast, createNamed } from '../ui';
 
 type Mode = 'parent' | 'partner' | 'child' | 'sibling';
 
@@ -17,11 +17,14 @@ function AddForm({ c, mode, close }: { c: Entity; mode: Mode; close: () => void 
   const people = list('character').filter((x) => x.id !== c.id);
   const unknown = who === '?';
   const chosen = who && !unknown ? get(who) : null;
-  const save = () => {
+  const save = async () => {
     // Вибір «батько» чи «мати» задає стать самої людини, а не окрему властивість зв'язку.
     const gender = role === 'Батько' ? 'Чоловік' : role === 'Мати' ? 'Жінка' : '';
-    const target = unknown ? '' : who || create('character', { name: name.trim(), gender: mode === 'parent' ? gender : '' });
-    if (mode === 'parent' && chosen && !chosen.gender && gender) patch(chosen.id, { gender });
+    const target: string = unknown ? '' : who || await createNamed('character', name, { gender: mode === 'parent' ? gender : '' });
+    if (!unknown && !target) return; // створення скасовано
+    if (target === c.id) return toast('Це той самий персонаж.');
+    const relative = target ? get(target) : null;
+    if (mode === 'parent' && relative && !relative.gender && gender) patch(relative.id, { gender });
     let error: string | null = null;
     if (mode === 'parent') error = addParent(c.id, target, unknown ? role : '', nature);
     if (mode === 'partner') error = addPartner(c.id, target, { nature });
@@ -51,7 +54,7 @@ function AddForm({ c, mode, close }: { c: Entity; mode: Mode; close: () => void 
         {who === '' && (
           <div className="field">
             <label htmlFor="kin-name">Ім’я нового персонажа</label>
-            <input id="kin-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && name.trim()) save(); }} />
+            <input id="kin-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && name.trim()) void save(); }} />
           </div>
         )}
         {mode === 'parent' && (chosen?.gender ? (

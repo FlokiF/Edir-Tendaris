@@ -191,11 +191,13 @@ export function NewLink({ state }) {
   const [from, setFrom] = useState('');
   const source = state?.id || from;
   const canSave = mode === 'child' ? !!source : !!source && !!other && source !== other;
-  const save = () => {
-    const target = mode === 'child' ? create('state', { name: name.trim() }) : other;
+  const save = async () => {
+    const target = mode === 'child' ? await createNamed('state', name) : other;
+    if (!target) return;
+    if (target === source) return toast('Держава не може бути власним нащадком.');
     const forward = mode === 'child' || dirn === 'out';
     create('link', { from: forward ? source : target, to: forward ? target : source, type, date, reason, territory });
-    toast(mode === 'child' ? 'Державу-нащадка створено' : 'Зв’язок додано', mode === 'child' ? { label: 'Відкрити', run: () => go(`s-${target}-info`) } : null);
+    toast(mode === 'child' ? 'Державу-нащадка додано' : 'Зв’язок додано', mode === 'child' ? { label: 'Відкрити', run: () => go(`s-${target}-info`) } : null);
     setMode(null);
   };
   if (!mode) {

@@ -120,6 +120,9 @@ function Shell() {
   const [menu, setMenu] = useState(false);
   const [p0, p1, p2, p3] = route.split('-');
   const content = useRef(null);
+  // Куди повертатися після закриття повноекранного атласу.
+  const back = useRef('home');
+  if (p0 !== 'history') back.current = route;
   // Новий розділ відкривається з початку сторінки.
   useEffect(() => { setMenu(false); if (content.current) content.current.scrollTop = 0; }, [route]);
   useEffect(() => {
@@ -141,7 +144,7 @@ function Shell() {
   else if (p0 === 'cat') page = <EntityPage key={p1} category={p1} id={p2} />;
   else if (p0 === 'tree') page = <FamilyTree key={p1 || ''} rootId={p1} />;
   else if (p0 === 'dtree') page = <DynastyTree dynastyId={p1} />;
-  else if (p0 === 'history') page = <div className="page"><h1>Атлас часу</h1><Atlas /></div>;
+  else if (p0 === 'history') page = <Atlas onClose={() => go(back.current)} />;
   else if (p0 === 'search') page = <SearchPage />;
   else if (p0 === 'obsidian') page = <ObsidianPage />;
   else if (p0 === 'sync') page = <SyncPage />;
