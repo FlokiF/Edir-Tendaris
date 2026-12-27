@@ -11,12 +11,9 @@
 3. Settings → Secrets and variables → Actions → New repository secret:
    - `TAURI_SIGNING_PRIVATE_KEY` — увесь вміст файлу `edir-update.key`;
    - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` — лише якщо ключ має пароль.
-4. Випустіть версію 1.1.0:
-
-       git tag v1.1.0
-       git push origin v1.1.0
-
-   Вкладка Actions збере програму, інсталятор, підпис і `latest.json` та створить реліз.
+4. Випустіть версію 1.1.0: вкладка **Actions** → ліворуч **Release** → **Run workflow** →
+   зелена кнопка **Run workflow**. GitHub збере програму, інсталятор, підпис і `latest.json`
+   та створить реліз `v1.1.0`.
 5. **Друзям давайте інсталятор із цього релізу**: у ньому вже вшита адреса оновлень.
    Інсталятор, зібраний без GitHub, адреси не має — її треба один раз вставити на сторінці
    «Оновлення програми»:
@@ -27,7 +24,8 @@
 1. `node scripts/set-version.mjs 1.1.1`
 2. Допишіть зміни зверху в `src/changelog.ts` (цей текст побачать користувачі).
 3. `npm test && npm run typecheck`
-4. `git commit -am "1.1.1"`, `git tag v1.1.1`, `git push && git push origin v1.1.1`
+4. `git commit -am "1.1.1"`, `git push`
+5. Actions → Release → **Run workflow**.
 
 Після публікації натисніть у своїй програмі «Перевірити оновлення» і переконайтеся, що
 нова версія видна та встановлюється.
