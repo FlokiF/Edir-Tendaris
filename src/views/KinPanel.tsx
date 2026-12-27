@@ -1,7 +1,7 @@
 // Родинні зв'язки персонажа: перегляд, редагування та створення родичів на місці.
 import React, { useState } from 'react';
 import { list, get, create, patch, nameOf } from '../lib/store';
-import { familyOf, addParent, addPartner, addSibling, removeKin, type Rel } from '../lib/kin';
+import { familyOf, addParent, addPartner, addSibling, removeKin, parentRole, roleByGender, type Rel } from '../lib/kin';
 import { PARENT_NATURE, PARTNER_NATURE, PARTNER_ENDED, type Entity } from '../lib/model';
 import { go, toast } from '../ui';
 
@@ -16,18 +16,21 @@ function AddForm({ c, mode, close }: { c: Entity; mode: Mode; close: () => void 
   const partners = familyOf(c.id).partners.map((p) => p.other).filter(Boolean) as Entity[];
   const people = list('character').filter((x) => x.id !== c.id);
   const unknown = who === '?';
+  const chosen = who && !unknown ? get(who) : null;
   const save = () => {
-    const target = unknown ? '' : who || create('character', { name: name.trim() });
+    // Вибір «батько» чи «мати» задає стать самої людини, а не окрему властивість зв'язку.
+    const gender = role === 'Батько' ? 'Чоловік' : role === 'Мати' ? 'Жінка' : '';
+    const target = unknown ? '' : who || create('character', { name: name.trim(), gender: mode === 'parent' ? gender : '' });
+    if (mode === 'parent' && chosen && !chosen.gender && gender) patch(chosen.id, { gender });
     let error: string | null = null;
-    if (mode === 'parent') error = addParent(c.id, target, role, nature);
+    if (mode === 'parent') error = addParent(c.id, target, unknown ? role : '', nature);
     if (mode === 'partner') error = addPartner(c.id, target, { nature });
     if (mode === 'sibling') addSibling(c.id, target);
     if (mode === 'child') {
-      const myRole = c.gender === 'Чоловік' ? 'Батько' : c.gender === 'Жінка' ? 'Мати' : '';
-      error = addParent(target, c.id, myRole, nature);
+      error = addParent(target, c.id, '', nature);
       if (!error && other) {
-        const o = other === '?' ? null : get(other);
-        error = addParent(target, o?.id || '', o ? (o.gender === 'Чоловік' ? 'Батько' : o.gender === 'Жінка' ? 'Мати' : '') : myRole === 'Батько' ? 'Мати' : 'Батько', '');
+        const mine = roleByGender(c.gender);
+        error = addParent(target, other === '?' ? '' : other, other !== '?' ? '' : mine === 'Батько' ? 'Мати' : mine === 'Мати' ? 'Батько' : '', '');
       }
     }
     if (error) toast(error);
@@ -51,12 +54,18 @@ function AddForm({ c, mode, close }: { c: Entity; mode: Mode; close: () => void 
             <input id="kin-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && name.trim()) save(); }} />
           </div>
         )}
-        {mode === 'parent' && (
+        {mode === 'parent' && (chosen?.gender ? (
+          <div className="field">
+            <span className="lbl">Ким є</span>
+            <span className="muted">{roleByGender(chosen.gender) || 'Батько/мати'} — за статтю персонажа</span>
+          </div>
+        ) : (
           <div className="field">
             <label htmlFor="kin-role">Ким є</label>
             <select id="kin-role" value={role} onChange={(e) => setRole(e.target.value)}><option value="">не вказано</option><option>Батько</option><option>Мати</option></select>
+            {!unknown && <span className="hint">Вибір запише стать: чоловік або жінка.</span>}
           </div>
-        )}
+        ))}
         {mode === 'child' && (
           <div className="field">
             <label htmlFor="kin-other">Другий із батьків</label>
@@ -99,6 +108,20 @@ function Pick({ rec, field, options, label, empty }: { rec: Entity; field: strin
   );
 }
 
+/** Роль видно за статтю; якщо стать не вказана, її можна задати тут же. */
+function Role({ r }: { r: Rel }) {
+  if (!r.other) return <Pick rec={r.rec!} field="role" options={['Батько', 'Мати']} label="Роль невідомого" empty="Батько/мати" />;
+  const role = parentRole(r.rec!);
+  if (role || r.other.gender === 'Інше') return <span className="kin-role">{role || 'Батько/мати'}</span>;
+  return (
+    <select className="kin-role" aria-label={`Стать: ${nameOf(r.other)}`} value="" onChange={(e) => e.target.value && patch(r.other!.id, { gender: e.target.value })}>
+      <option value="">Батько/мати</option>
+      <option value="Чоловік">вказати: чоловік</option>
+      <option value="Жінка">вказати: жінка</option>
+    </select>
+  );
+}
+
 export default function KinPanel({ c }: { c: Entity }) {
   const f = familyOf(c.id);
   const [mode, setMode] = useState<Mode | null>(null);
@@ -115,7 +138,7 @@ export default function KinPanel({ c }: { c: Entity }) {
       <Group title="Батьки" m="parent" add="Додати з батьків" rows={f.parents.map((r) => (
         <div className="kin-row" key={r.rec!.id}>
           <Who r={r} />
-          <Pick rec={r.rec!} field="role" options={['Батько', 'Мати']} label="Роль" empty="роль?" />
+          <Role r={r} />
           <Pick rec={r.rec!} field="nature" options={PARENT_NATURE} label="Вид спорідненості" empty="вид?" />
           <label className="check"><input type="checkbox" checked={!!r.rec!.legit} onChange={(e) => patch(r.rec!.id, { legit: e.target.checked ? 'Позашлюбна' : '' })} /> позашлюбна дитина</label>
           <button className="chip-x" aria-label="Прибрати зв’язок" onClick={() => remove(r)}>×</button>

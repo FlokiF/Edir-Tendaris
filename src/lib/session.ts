@@ -4,6 +4,7 @@ import { backend, type Account, type Universe } from './backend';
 import { boot, flush, status, canEdit, onChange, projectName, setProject, backupText, keepNewFields, parseBackup, accountKey } from './store';
 import { loadPrefs, migrateOldPrefs, getPref } from './prefs';
 import { syncState, findShared, type Shared } from './sync';
+import { migrate110 } from './migrate';
 
 export type Phase = 'loading' | 'auth' | 'choose' | 'ready' | 'error';
 export const session = {
@@ -46,6 +47,7 @@ export async function start() {
     applyScale();
     await boot(open);
     if (!status.ready) throw new Error(status.loadError);
+    await migrate110();
     await followName();
     onChange(() => void followName());
     session.phase = 'ready';

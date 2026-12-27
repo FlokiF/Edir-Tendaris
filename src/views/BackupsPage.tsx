@@ -10,6 +10,7 @@ import { when, ACTION_LABEL, revert } from './Extras';
 const SNAP_LABEL: Record<string, string> = {
   daily: 'щоденний', manual: 'створений вами', 'before-import': 'перед імпортом', 'before-sync': 'перед синхронізацією',
   'before-obsidian-import': 'перед імпортом нотаток', 'before-restore': 'перед відновленням', 'before-migration': 'перед оновленням бази',
+  'before-migration-1-1-0': 'стан версії 1.0.0', 'before-migration-110': 'перед виправленням ролей батьків', 'before-update': 'перед оновленням програми', 'before-delete': 'перед видаленням',
 };
 const snapLabel = (name: string) => SNAP_LABEL[name.replace(/^edir-\d+-/, '').replace(/\.db$/, '')] || name;
 
@@ -93,7 +94,7 @@ export default function BackupsPage() {
       {undo && <div className="row"><button className="btn ghost" onClick={async () => { undo(); await flush(); setUndo(null); toast('Відновлення скасовано'); }}>Скасувати останнє відновлення</button></div>}
 
       <h3>Знімки бази</h3>
-      <p className="hint">Створюються раз на день під час запуску та перед імпортом і синхронізацією. Лежать поруч із базою, тож від поломки диска не рятують.</p>
+      <p className="hint">Створюються раз на день під час запуску та перед імпортом, синхронізацією й оновленням програми. Лежать поруч із базою, тож від поломки диска не рятують.</p>
       <button className="btn" onClick={async () => { await flush(); await backend.snapshotCreate('manual'); await reload(); toast('Знімок створено'); }}>Створити знімок зараз</button>
       <div className="table">
         {snaps.slice(0, 30).map((s) => (

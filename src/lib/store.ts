@@ -12,6 +12,8 @@ export interface Conflict { remote: Entity; from: string; at: number }
 export interface DeviceSettings {
   deviceId: string; deviceName: string; syncFolder: string; syncAuto: boolean; syncSkip: string[]; lastSync: number;
   vault: string; obsFiles: Record<string, { id: string; hash: string }>; conflicts: Record<string, Conflict>;
+  /** Звіт про перенесення ролей батьків (один раз на всесвіт). */
+  migration110: { at: number; fixed: { kin: string; parent: string; child: string; from: string; to: string }[]; seen: boolean } | null;
 }
 
 let ents: Record<string, Entity> = {};
@@ -20,7 +22,7 @@ const subs = new Set<() => void>();
 const dirty = new Set<string>();
 
 export const settings: DeviceSettings = {
-  deviceId: '', deviceName: '', syncFolder: '', syncAuto: true, syncSkip: [], lastSync: 0, vault: '', obsFiles: {}, conflicts: {},
+  deviceId: '', deviceName: '', syncFolder: '', syncAuto: true, syncSkip: [], lastSync: 0, vault: '', obsFiles: {}, conflicts: {}, migration110: null,
 };
 export const status = { saving: false, error: '', dataDir: '', ready: false, loadError: '' };
 

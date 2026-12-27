@@ -5,6 +5,7 @@ import { cards, yearsOf } from '../lib/refs';
 import { go, hrefFor } from '../ui';
 import { createState } from '../state';
 import { dateLabel, allEvents } from '../timeline';
+import MigrationNotice from './MigrationNotice';
 import { when } from './Extras';
 
 export default function Overview() {
@@ -25,6 +26,7 @@ export default function Overview() {
   return (
     <div className="page">
       <h1>{projectName() || 'Огляд всесвіту'}</h1>
+      <MigrationNotice />
       <div className="stats">
         {counts.map(([route, label, n]) => <button key={route} className="stat" onClick={() => go(route)}><strong>{n}</strong><span>{label}</span></button>)}
       </div>

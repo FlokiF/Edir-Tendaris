@@ -5,6 +5,15 @@ import type { Entity } from './model';
 
 export const kinList = () => list('kin').filter((k) => (k.a === '' || get(k.a)) && get(k.b));
 
+/* Роль «батько» чи «мати» не є окремою властивістю зв'язку: її визначає стать персонажа.
+   Збережене в записі kin.role враховується лише для невідомого з батьків. */
+export type ParentRole = 'Батько' | 'Мати' | '';
+export const roleByGender = (gender: string | undefined): ParentRole => (gender === 'Чоловік' ? 'Батько' : gender === 'Жінка' ? 'Мати' : '');
+export function parentRole(rec: Entity): ParentRole {
+  if (!rec.a) return rec.role === 'Батько' || rec.role === 'Мати' ? rec.role : '';
+  return roleByGender(get(rec.a)?.gender);
+}
+
 export interface Rel { rec: Entity | null; other: Entity | null; note?: string }
 
 export function familyOf(id: string) {
@@ -50,6 +59,7 @@ export function isAncestor(anc: string, id: string): boolean {
 
 export function addParent(childId: string, parentId: string, role = '', nature = '', legit = ''): string | null {
   if (parentId && (parentId === childId || isAncestor(childId, parentId))) return 'Так вийшло б коло: ця людина вже є нащадком.';
+  if (parentId) role = roleByGender(get(parentId)?.gender) || role;
   const exists = kinList().find((k) => k.type === 'parent' && k.a === parentId && k.b === childId && (parentId || k.role === role));
   if (exists) patch(exists.id, { role: role || exists.role, nature: nature || exists.nature, legit: legit || exists.legit });
   else create('kin', { type: 'parent', a: parentId, b: childId, role, nature, legit });

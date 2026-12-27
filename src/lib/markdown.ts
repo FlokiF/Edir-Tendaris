@@ -1,6 +1,6 @@
 // Формування Markdown для Obsidian. Виводяться лише заповнені дані.
 import { get, list, alive, nameOf, project } from './store';
-import { familyOf } from './kin';
+import { familyOf, parentRole } from './kin';
 import { parseYear } from './dates';
 import type { Entity, Kind } from './model';
 
@@ -49,7 +49,7 @@ function characterBody(c: Entity, w: W) {
   const f = familyOf(c.id);
   const who = (e: Entity | null) => (e ? w.link(e) : 'невідомий');
   const tail = (...xs: string[]) => { const t = xs.filter(Boolean).join(', '); return t ? ` (${t})` : ''; };
-  const parents = (role: string) => f.parents.filter((p) => p.rec!.role === role).map((p) => who(p.other) + tail(p.rec!.nature, p.rec!.legit)).join(', ');
+  const parents = (role: string) => f.parents.filter((p) => parentRole(p.rec!) === role).map((p) => who(p.other) + tail(p.rec!.nature, p.rec!.legit)).join(', ');
   const dyns = list('dynasty').filter((d) => d.memberIds.includes(c.id) || d.founderId === c.id);
   const reigns = list('reign').filter((r) => r.characterId === c.id && get(r.dynastyId))
     .map((r) => `${r.role} (${w.link(get(r.dynastyId)!)})${[r.start, r.end].filter(Boolean).length ? `, ${[r.start, r.end].filter(Boolean).join(' — ')}` : ''}`).join('; ');

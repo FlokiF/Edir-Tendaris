@@ -469,3 +469,7 @@ details.join > * { margin-top: 8px; }
 .readonly-note { padding: 4px 16px; background: var(--raised); color: var(--gold-hi); font-size: .9rem; flex: none; }
 .readonly .content :is(.picker select, .chip-x, .btn.danger) { display: none; }
 .readonly .content :is(.field textarea, .field input) { opacity: .8; }
+.kin-role { min-width: 92px; color: var(--gold-hi); font-family: var(--serif); }
+.notice { border-color: var(--gold); }
+.notice ul { margin: 0; padding-left: 20px; }
+.notice .linklike { font-size: 1em; color: var(--text); }
