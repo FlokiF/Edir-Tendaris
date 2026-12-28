@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { satisfies, compareVersions, validRange } from '../src/lib/semver';
 import { parseManifest } from '../src/lib/modules/manifest';
 import { journal, map } from './support/sampleModules';
 
 const View = () => null;
+const opened: { flush(): Promise<void> }[] = [];
 async function app(version = '1.4.0') {
   vi.resetModules();
   const store = await import('../src/lib/store');
   await store.boot();
+  opened.push(store);
   const prefs = await import('../src/lib/prefs');
   const backend = (await import('../src/lib/backend')).backend;
   prefs.loadPrefs(await backend.settings.all(), 'legacy');
@@ -21,6 +23,8 @@ type D = Awaited<ReturnType<typeof app>>;
 const add = (d: D, m: any, extra: object = {}) => d.reg.register({ manifest: m, views: Object.fromEntries(m.views.map((v: any) => [v.id, View])), ...extra });
 const ready = async (version?: string) => { const d = await app(version); add(d, journal()); await d.reg.install('probe.journal', journal().permissions as any); await d.reg.activate('probe.journal'); return d; };
 const code = (p: Promise<unknown>) => p.then(() => 'ok', (e) => e.code || e.message);
+// Відкладений запис однієї перевірки не має потрапити в наступну.
+afterEach(async () => { await Promise.all(opened.splice(0).map((s) => s.flush())); });
 beforeEach(() => localStorage.clear());
 
 describe('версії', () => {

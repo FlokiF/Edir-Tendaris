@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { layoutTree, type ParentEdge, type SibEdge } from '../src/lib/tree';
 
+const opened: { flush(): Promise<void> }[] = [];
 async function app() {
   vi.resetModules();
   const store = await import('../src/lib/store');
   await store.boot();
+  opened.push(store);
   return { store, kin: await import('../src/lib/kin'), sib: await import('../src/lib/siblings'), md: await import('../src/lib/markdown') };
 }
+// Відкладений запис однієї перевірки не має потрапити в наступну.
+afterEach(async () => { await Promise.all(opened.splice(0).map((s) => s.flush())); });
 beforeEach(() => localStorage.clear());
 type D = Awaited<ReturnType<typeof app>>;
 const person = (d: D, name: string, gender = '', born = '') => d.store.create('character', { name, gender: gender === 'm' ? 'Чоловік' : gender === 'f' ? 'Жінка' : '', born });
