@@ -77,6 +77,11 @@ jobs:
             $m = New-Object System.Drawing.Bitmap $b.Width, $b.Height
             [System.Drawing.Graphics]::FromImage($m).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
             $m.Save("$pwd\shots\$name.png")
+            # Зменшена копія у журналі: її видно й без завантаження архіву.
+            $s = New-Object System.Drawing.Bitmap $m, 900, ([int](900 * $b.Height / $b.Width))
+            $o = New-Object System.IO.MemoryStream
+            $s.Save($o, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+            "SHOT:" + [Convert]::ToBase64String($o.ToArray())
           }
           $env:EDIR_DATA_DIR = "$pwd\smoke"
           $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9555'
@@ -93,13 +98,8 @@ jobs:
           $net = Get-NetTCPConnection -State Established -ErrorAction SilentlyContinue | Where-Object { $_.OwningProcess -eq $p.Id -and $_.RemoteAddress -notmatch '^(127\.|::1)' }
           "Зовнішніх з'єднань програми: $(@($net).Count)"
           Stop-Process -Id $p.Id -Force
-      - name: Перехід із попередньої версії та нове
-        timeout-minutes: 8
-        run: node tests/features140.e2e.mjs
-      - name: Основні сценарії
-        if: success() || failure()
-        timeout-minutes: 8
-        run: node tests/desktop.e2e.mjs
+      # Сценарії з клацанням (tests/*.e2e.mjs) тут не запускаються: WebView2 158 не приймає --remote-debugging-port
+      # від змінної середовища, тож керувати вікном нічим. Вони виконуються на Linux.
       - uses: actions/upload-artifact@v4
         if: success() || failure()
         with:
