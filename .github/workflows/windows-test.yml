@@ -68,6 +68,31 @@ jobs:
           $shown = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\EdirTendaris').DisplayVersion
           $expected = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).version
           if ($shown -ne $expected) { throw "Встановлено $shown замість $expected" }
+      - name: Встановлена програма запускається
+        shell: pwsh
+        run: |
+          function Shot($name) {
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $m = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($m).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $m.Save("$pwd\shots\$name.png")
+          }
+          $env:EDIR_DATA_DIR = "$pwd\smoke"
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9555'
+          $p = Start-Process $env:EDIR_APP -PassThru
+          Start-Sleep 25
+          Shot 'windows-start'
+          $p.Refresh()
+          if ($p.HasExited) { throw "Програма завершилася з кодом $($p.ExitCode)" }
+          "Вікно: '$($p.MainWindowTitle)'"
+          if ($p.MainWindowTitle -notmatch 'Тендаріс') { throw "Вікна програми немає" }
+          if (-not (Test-Path smoke\app.db)) { throw "База не створена" }
+          Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Select-Object -First 1 -ExpandProperty CommandLine
+          try { (Invoke-WebRequest http://127.0.0.1:9555/json/list -TimeoutSec 5).Content } catch { "Порт налагодження: $_" }
+          $net = Get-NetTCPConnection -State Established -ErrorAction SilentlyContinue | Where-Object { $_.OwningProcess -eq $p.Id -and $_.RemoteAddress -notmatch '^(127\.|::1)' }
+          "Зовнішніх з'єднань програми: $(@($net).Count)"
+          Stop-Process -Id $p.Id -Force
       - name: Перехід із попередньої версії та нове
         timeout-minutes: 8
         run: node tests/features140.e2e.mjs
