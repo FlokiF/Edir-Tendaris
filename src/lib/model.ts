@@ -2,7 +2,7 @@
 export type Kind =
   | 'project' | 'state' | 'event' | 'link' | 'character' | 'dynasty' | 'religion' | 'people'
   | 'period' | 'place' | 'conflict' | 'org' | 'category' | 'record' | 'kin' | 'reign' | 'holding'
-  | 'god' | 'creature' | 'artifact' | 'term' | 'rel' | 'possession';
+  | 'god' | 'creature' | 'artifact' | 'term' | 'rel' | 'possession' | 'mod';
 
 /** Види, що мають власну сторінку: пошук, посилання, експорт і вибір записів беруть список звідси. */
 export const CARD_KINDS: Kind[] = ['state', 'character', 'dynasty', 'religion', 'people', 'event', 'period', 'place', 'conflict', 'org', 'god', 'creature', 'artifact', 'term', 'record'];
@@ -59,8 +59,8 @@ export const SCHEMA: Record<Kind, Record<string, unknown>> = {
   org: { name: '', altNames: '', type: '', founded: '', dissolved: '', leaderIds: [], memberIds: [], stateIds: [], placeIds: [], desc: '', notes: '' },
   category: { name: '', fields: [] },
   record: { name: '', altNames: '', categoryId: '', values: {}, refIds: [], notes: '' },
-  // Родинний зв'язок. parent: a — батько/мати, b — дитина; partner і sibling — пара.
-  kin: { type: 'parent', a: '', b: '', role: '', nature: '', legit: '', start: '', end: '', ended: '', notes: '' },
+  // Родинний зв'язок. parent: a — батько/мати, b — дитина; partner і sibling — пара. twin = '1' — близнюки (лише sibling).
+  kin: { type: 'parent', a: '', b: '', role: '', nature: '', legit: '', twin: '', start: '', end: '', ended: '', notes: '' },
   // Володіння: яка держава володіла місцем. ended = '1' — зв'язок уже в минулому (запис лишається в історії).
   holding: { placeId: '', stateId: '', start: '', end: '', ended: '', notes: '' },
   god: {
@@ -81,6 +81,9 @@ export const SCHEMA: Record<Kind, Record<string, unknown>> = {
   rel: { a: '', b: '', label: '', notes: '' },
   // Шлях артефакту: у кого (ownerId або ownerText) і де він був.
   possession: { artifactId: '', ownerId: '', ownerText: '', placeId: '', start: '', end: '', how: '', order: 0, notes: '' },
+  // Запис доповнення: одна будова для всіх, тож копії, обмін, журнал і кошик працюють із ним без змін.
+  // data належить доповненню, v — версія її будови, origin — звідки запис імпортовано (modules/exchange.ts).
+  mod: { moduleId: '', collection: '', v: 1, name: '', data: {}, origin: {} },
   // Місце в династичній послідовності.
   reign: { dynastyId: '', characterId: '', stateId: '', role: '', title: '', start: '', end: '', order: 0, prevId: '', withId: '', notes: '' },
 };
@@ -95,7 +98,7 @@ export const KIND_LABEL: Record<Kind, string> = {
   project: 'Всесвіт', state: 'Держава', event: 'Подія', link: 'Зв’язок держав', character: 'Персонаж', dynasty: 'Династія',
   religion: 'Релігія', people: 'Народ', period: 'Період', place: 'Місце', conflict: 'Війна або конфлікт', org: 'Організація',
   category: 'Власна категорія', record: 'Запис', kin: 'Родинний зв’язок', reign: 'Правління', holding: 'Володіння місцем',
-  god: 'Божество', creature: 'Сутність', artifact: 'Артефакт', term: 'Термін', rel: 'Зв’язок', possession: 'Власник артефакту',
+  god: 'Божество', creature: 'Сутність', artifact: 'Артефакт', term: 'Термін', rel: 'Зв’язок', possession: 'Власник артефакту', mod: 'Запис доповнення',
 };
 const UNNAMED: Partial<Record<Kind, string>> = {
   state: 'Держава без назви', event: 'Подія без назви', character: 'Персонаж без імені', dynasty: 'Династія без назви',
@@ -132,6 +135,8 @@ export function normalize(raw: any): Entity | null {
       e[k] = Array.isArray(v) ? v.filter((r) => obj(r) && okId(r.id)).map((r: any) => ({ id: r.id, label: str(r.label), long: !!r.long })) : [];
     } else if (k === 'values') {
       e[k] = obj(v) ? Object.fromEntries(Object.entries(v).filter(([key]) => okId(key)).map(([key, x]) => [key, str(x)])) : {};
+    } else if (kind === 'mod' && (k === 'data' || k === 'origin')) {
+      e[k] = obj(v) ? v : {};
     } else if (k === 'hidden') {
       e[k] = Array.isArray(v) ? v.map(str) : [];
     } else if (Array.isArray(def)) {

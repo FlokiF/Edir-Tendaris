@@ -9,7 +9,8 @@ export interface Snapshot { name: string; size: number; at: number }
 
 import { localAuthProvider, type Account, type AuthProvider } from './auth';
 export type { Account, AuthProvider, AuthState } from './auth';
-export type Role = 'owner' | 'editor' | 'viewer';
+import type { Role } from './roles';
+export type { Role };
 export interface Universe { id: string; uid: string; name: string; layout: 'legacy' | 'v2'; role: Role; archived: boolean; pending_name: boolean; created: number }
 export interface Member { id: string; nickname: string; role: Role }
 export interface Deleted { folder: string; name: string; at: number }
@@ -37,7 +38,7 @@ export interface AccountSettings {
   set(key: string, value: string): Promise<void>;
 }
 
-export type SharedKey = 'placeTypes' | 'creatureTypes' | 'artifactTypes' | 'termTypes';
+export type SharedKey = 'placeTypes' | 'creatureTypes' | 'artifactTypes' | 'termTypes' | 'modules' | 'device';
 /** Спільне для всіх акаунтів цього комп’ютера. */
 export interface SharedSettings {
   get(key: SharedKey): Promise<string | null>;

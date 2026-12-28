@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { backend } from '../lib/backend';
 import { settings, setSetting, raw, nameOf, resolveConflict, create, flush, KIND_LABEL, SCHEMA, type Entity, type Conflict } from '../lib/store';
+import { hasModules } from './Modules';
 import { syncNow, syncState, SYNC_GROUPS } from '../lib/sync';
 import { FolderField } from './ObsidianPage';
 import { confirmBox, toast } from '../ui';
@@ -103,7 +104,7 @@ export default function SyncPage() {
         </div>
       </div>
       <h3>Що синхронізувати</h3>
-      {SYNC_GROUPS.map((g) => (
+      {SYNC_GROUPS.filter((g) => g.id !== 'modules' || hasModules()).map((g) => (
         <label className="check" key={g.id}>
           <input type="checkbox" checked={!settings.syncSkip.includes(g.id)} onChange={(e) => void setSetting('syncSkip', e.target.checked ? settings.syncSkip.filter((x) => x !== g.id) : [...settings.syncSkip, g.id])} /> {g.label}
         </label>

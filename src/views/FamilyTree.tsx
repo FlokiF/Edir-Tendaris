@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { list, get, create, nameOf, attachmentUrl, loadAttachment, project } from '../lib/store';
 import { kinList, familyOf } from '../lib/kin';
+import { siblingLinks, SIBLING_MEANING } from '../lib/siblings';
 import { layoutTree, lineage, type ParentEdge, type Couple } from '../lib/tree';
 import { parseYear, ticks, eraAt, type Era } from '../lib/dates';
 import { Empty, go, hrefFor, usePref } from '../ui';
@@ -47,7 +48,42 @@ function treeData(kind: Kind, rootId: string, dynastyId: string) {
     // Найпізніший запис про пару визначає вигляд лінії.
     if (i >= 0) couples[i] = c; else couples.push(c);
   }
-  return { chars, edges, couples };
+  return { chars, edges, couples, sibs: siblingLinks(ids) };
+}
+
+const SIB_WORD: Record<string, string> = { full: 'Рідні', father: 'Єдинокровні', mother: 'Єдиноутробні', half: 'Неповнорідні', step: 'Зведені', adopt: 'Усиновлені', open: 'Вид не уточнено', twin: 'Близнюки' };
+/** Знак посередині дужки: заповнений — рідні, половина — один спільний з батьків, порожній — без кровної спорідненості. */
+function SibGlyph({ style, x, y }: { style: string; x: number; y: number }) {
+  const r = 5;
+  if (style === 'open') return <path className="sib-glyph line" d={`M${x} ${y - 5}v10`} />;
+  if (style === 'step') return <rect className="sib-glyph" x={x - 4} y={y - 4} width="8" height="8" transform={`rotate(45 ${x} ${y})`} />;
+  return (
+    <g className="sib-glyph">
+      <circle className={style === 'full' ? 'full' : ''} cx={x} cy={y} r={r} />
+      {(style === 'father' || style === 'half') && <path className="full" d={`M${x} ${y - r}A${r} ${r} 0 0 0 ${x} ${y + r}Z`} />}
+      {style === 'mother' && <path className="full" d={`M${x} ${y - r}A${r} ${r} 0 0 1 ${x} ${y + r}Z`} />}
+      {style === 'adopt' && <circle className="full" cx={x} cy={y} r="1.6" />}
+    </g>
+  );
+}
+const LEGEND: [string, string][] = [['full', 'рідні'], ['father', 'єдинокровні: спільний батько'], ['mother', 'єдиноутробні: спільна мати'], ['step', 'зведені: через шлюб батьків'], ['adopt', 'усиновлені'], ['open', 'вид не уточнено']];
+function Legend({ light }: { light: boolean }) {
+  const Row = ({ children, text }: { children: React.ReactNode; text: string }) => <li><svg className={`tree canvas ${light ? 'parchment' : ''}`} width="74" height="30" viewBox="0 0 74 30" aria-hidden="true">{children}</svg><span>{text}</span></li>;
+  return (
+    <div className="tree-legend" role="note" aria-label="Умовні позначення">
+      <h4>Брати й сестри: дужка над іменами</h4>
+      <ul>
+        {LEGEND.map(([s, text]) => <Row key={s} text={text}><path className={`sib ${s}`} d="M8 26V20Q8 10 18 10H56Q66 10 66 20V26" /><SibGlyph style={s} x={37} y={10} /></Row>)}
+        <Row text="близнюки: подвійна дуга"><path className="twin-outer" d="M10 22C20 8 54 8 64 22" /><path className="twin-inner" d="M10 22C20 8 54 8 64 22" /></Row>
+      </ul>
+      <h4>Шлюб і діти: лінії під іменами</h4>
+      <ul>
+        <Row text="шлюб, від нього діти"><path className="bond couple" d="M8 4V8Q8 16 18 16H56Q66 16 66 8V4M37 16V28" /></Row>
+        <Row text="усиновлена дитина"><path className="bond adopt" d="M37 2V28" /></Row>
+        <Row text="батьківство непевне"><path className="bond doubt" d="M37 2V28" /></Row>
+      </ul>
+    </div>
+  );
 }
 
 export default function FamilyTree({ rootId, kind = 'character' }: { rootId?: string; kind?: Kind }) {
@@ -62,17 +98,21 @@ export default function FamilyTree({ rootId, kind = 'character' }: { rootId?: st
   const [byYear, setByYear] = usePref('tree-years', true);
   const [light, setLight] = usePref('tree-light', true);
   const [portraits, setPortraits] = usePref('tree-portraits', true);
+  const [showSibs, setShowSibs] = usePref('tree-sibs', true);
+  const [legend, setLegend] = useState(false);
   const [collapsedList, setCollapsed] = usePref<string[]>('tree-collapsed', []);
   const collapsed = new Set(collapsedList);
   const eras: Era[] = project()?.eras || [];
-  const { chars, edges, couples } = treeData(kind, rootId || '', dynasty);
+  const { chars, edges, couples, sibs: allSibs } = treeData(kind, rootId || '', dynasty);
+  const sibs = showSibs ? allSibs : [];
   const sheets = useSheets() && light;
   const sheetOf = (c: any) => { const r = portraits && c.portraitId ? 17 : 4.5; return { name: nameOf(c), lines: [String(c.titles || '').split('\n')[0]], r, textAt: r + 9 }; };
   const boxes = sheets ? Object.fromEntries(chars.map((c) => [c.id, plateBox(sheetOf(c))])) : undefined;
+  const radius = Object.fromEntries(chars.map((c) => [c.id, sheetOf(c).r]));
   const layout = useMemo(() => layoutTree(
     chars.map((c) => ({ id: c.id, name: nameOf(c), sub: String(c.titles || '').split('\n')[0], year: parseYear(c.born || '', eras) })),
-    edges, couples, { byYear: byYear && !gods, collapsed, boxes },
-  ), [JSON.stringify([chars.map((c) => [c.id, c.name, c.titles, c.born]), edges, couples, byYear, collapsedList, eras, boxes])]);
+    edges, couples, { byYear: byYear && !gods, collapsed, boxes, sibs, radius },
+  ), [JSON.stringify([chars.map((c) => [c.id, c.name, c.titles, c.born]), edges, couples, sibs, byYear, collapsedList, eras, boxes, radius])]);
 
   useEffect(() => { chars.forEach((c) => void loadAttachment(c.portraitId)); }, [chars.map((c) => c.portraitId).join()]);
 
@@ -109,12 +149,15 @@ export default function FamilyTree({ rootId, kind = 'character' }: { rootId?: st
           )}
           {!gods && <label className="check"><input type="checkbox" checked={byYear} onChange={(e) => setByYear(e.target.checked)} /> за роками народження</label>}
           <label className="check"><input type="checkbox" checked={portraits} onChange={(e) => setPortraits(e.target.checked)} /> портрети</label>
+          <label className="check" title="Дужки над іменами. Видно й тоді, коли батьків на дереві немає."><input type="checkbox" checked={showSibs} onChange={(e) => setShowSibs(e.target.checked)} /> брати й сестри</label>
           <div className="seg" role="group" aria-label="Тло дерева">
             <button aria-pressed={light} onClick={() => setLight(true)}>Пергамент</button>
             <button aria-pressed={!light} onClick={() => setLight(false)}>Темне</button>
           </div>
+          <button className="btn ghost" aria-expanded={legend} onClick={() => setLegend(!legend)}><Icon name="info" size={15} /> Позначення</button>
           {collapsedList.length > 0 && <button className="btn ghost" onClick={() => setCollapsed([])}>Розгорнути все</button>}
         </div>
+        {legend && <Legend light={light} />}
         {!chars.length ? (
           <Empty title="Дерево ще порожнє"><p>{gods ? 'Створіть перше божество' : 'Створіть першого персонажа'}, а батьків, партнерів і дітей додавайте з його картки просто тут.</p>
             <button className="btn primary" onClick={() => setSelected(create(kind))}>{gods ? 'Створити божество' : 'Створити персонажа'}</button></Empty>
@@ -124,6 +167,18 @@ export default function FamilyTree({ rootId, kind = 'character' }: { rootId?: st
             {layout.paths.map((p) => <path key={p.key} className={`bond ${p.style}`} d={p.d} />)}
             {lit.map((p) => <path key={`o${p.key}`} className="lit-outer" d={p.d} />)}
             {lit.map((p) => <path key={`i${p.key}`} className="lit-inner" d={p.d} />)}
+            {layout.sibs.map((s) => (
+              <g key={s.key} className={`sib-group ${focus && s.people.includes(focus) ? 'on' : ''}`} data-sib={s.style}>
+                <title>{`${SIB_WORD[s.style]}: ${s.people.map((p) => nameOf(get(p))).join(', ')}${SIBLING_MEANING[SIB_WORD[s.style]] ? `\n${SIBLING_MEANING[SIB_WORD[s.style]]}` : ''}`}</title>
+                <path className="sib-hit" d={s.d} />
+                <path className={`sib ${s.style}`} d={s.d} />
+                <SibGlyph style={s.style} x={s.x} y={s.y} />
+              </g>
+            ))}
+            {layout.twins.map((s) => (
+              <g key={s.key} className="sib-group" data-sib="twin"><title>{`Близнюки: ${s.people.map((p) => nameOf(get(p))).join(', ')}`}</title>
+                <path className="sib-hit" d={s.d} /><path className="twin-outer" d={s.d} /><path className="twin-inner" d={s.d} /></g>
+            ))}
             {layout.breaks.map((b) => <path key={`b${b.key}`} className="bond" d={`M${b.x - 6} ${b.y + 7}l5 -14M${b.x + 1} ${b.y + 7}l5 -14`} />)}
             {layout.nodes.map((n) => {
               const c = get(n.id)!;

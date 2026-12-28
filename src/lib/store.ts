@@ -14,6 +14,7 @@ export interface DeviceSettings {
   vault: string; obsFiles: Record<string, { id: string; hash: string }>; conflicts: Record<string, Conflict>;
   /** Коли зроблено знімок перед першим відкриттям у 1.3.0. */
   upgrade130: number;
+  upgrade140: number;
   /** Звіт про перенесення ролей батьків (один раз на всесвіт). */
   /** Коли всесвіт уперше відкрили у 1.1.1 і скільки столиць зіставлено. */
   upgrade111: { at: number; capitals: number } | null;
@@ -26,7 +27,7 @@ const subs = new Set<() => void>();
 const dirty = new Set<string>();
 
 export const settings: DeviceSettings = {
-  deviceId: '', deviceName: '', syncFolder: '', syncAuto: true, syncSkip: [], lastSync: 0, vault: '', obsFiles: {}, conflicts: {}, migration110: null, upgrade111: null, upgrade130: 0,
+  deviceId: '', deviceName: '', syncFolder: '', syncAuto: true, syncSkip: [], lastSync: 0, vault: '', obsFiles: {}, conflicts: {}, migration110: null, upgrade111: null, upgrade130: 0, upgrade140: 0,
 };
 export const status = { saving: false, error: '', dataDir: '', ready: false, loadError: '' };
 
@@ -241,7 +242,7 @@ export async function boot(open?: Pick<Universe, 'id' | 'uid' | 'layout' | 'role
 /* ---------- Резервна копія ---------- */
 /** Версія формату файлів копій і обміну. 4 — столиця як зв’язок і зображення всередині описів. */
 export const FILE_SCHEMA = 4;
-const NEW_FIELDS: Partial<Record<Kind, string[]>> = { character: ['placeIds', 'portraitSourceId', 'portraitCrop'], org: ['placeIds'], period: ['placeIds'], state: ['capitalId'], project: ['about'] };
+const NEW_FIELDS: Partial<Record<Kind, string[]>> = { character: ['placeIds', 'portraitSourceId', 'portraitCrop'], org: ['placeIds'], period: ['placeIds'], state: ['capitalId'], project: ['about'], kin: ['twin'] };
 /** Файл старої програми не знає нових полів: не даємо йому стерти те, що вже є тут. */
 export function keepNewFields(raw: any): any {
   const local = ents[raw?.id];

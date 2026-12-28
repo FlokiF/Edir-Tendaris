@@ -6,6 +6,7 @@ import { useRoute, go, oops } from '../ui';
 import { Shelf } from './UniversesPage';
 import SettingsPage from './SettingsPage';
 import Icon from './Icon';
+import { ModuleShelf } from './Modules';
 import AmbientButton from './AmbientButton';
 
 /** Стелаж із книгами для тла: нерухомий малюнок, однаковий щоразу. */
@@ -77,6 +78,7 @@ export default function MainMenu() {
             <h2>Ваші всесвіти</h2>
             <Shelf />
           </section>
+          <ModuleShelf />
           <Footer />
         </main>
       )}

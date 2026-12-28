@@ -14,7 +14,9 @@ import Select from './Select';
 import Fold from './Fold';
 import { play } from '../lib/sounds';
 
-export const ROLE_LABEL: Record<Role, string> = { owner: 'власник', editor: 'редактор', viewer: 'лише перегляд' };
+/** Роль адміністратора вже розуміє база, але пропонувати її почнемо разом зі спільними всесвітами. */
+const OFFERED: Role[] = ['owner', 'editor', 'viewer'];
+export const ROLE_LABEL: Record<Role, string> = { owner: 'власник', admin: 'адміністратор', editor: 'редактор', viewer: 'лише перегляд' };
 
 const fail = (e: unknown) => oops(e);
 const day = () => new Date().toISOString().slice(0, 10);
@@ -40,7 +42,7 @@ function Members({ u }: { u: Universe }) {
           {owner ? (
             <React.Fragment>
               <Select aria-label={`Права: ${m.nickname}`} value={m.role} onChange={(e) => void run(() => backend.library.setMember(u.id, m.id, e.target.value as Role))}>
-                {(Object.keys(ROLE_LABEL) as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+                {[...new Set([...OFFERED, m.role])].map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
               </Select>
               <button className="btn small ghost" onClick={() => void run(() => backend.library.removeMember(u.id, m.id))}>Прибрати</button>
             </React.Fragment>
@@ -54,7 +56,7 @@ function Members({ u }: { u: Universe }) {
             {free.map((a) => <option key={a.id} value={a.id}>{a.nickname}</option>)}
           </Select>
           <Select aria-label="Права нового учасника" value={role} onChange={(e) => setRole(e.target.value as Role)}>
-            {(Object.keys(ROLE_LABEL) as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+            {OFFERED.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
           </Select>
           <button className="btn small" disabled={!who} onClick={() => void run(async () => { await backend.library.setMember(u.id, who, role); setWho(''); })}>Додати</button>
         </div>

@@ -14,7 +14,7 @@ export function parentRole(rec: Entity): ParentRole {
   return roleByGender(get(rec.a)?.gender);
 }
 
-export interface Rel { rec: Entity | null; other: Entity | null; note?: string }
+export interface Rel { rec: Entity | null; other: Entity | null }
 
 export function familyOf(id: string) {
   const all = kinList();
@@ -22,19 +22,15 @@ export function familyOf(id: string) {
   const children: Rel[] = all.filter((k) => k.type === 'parent' && k.a === id).map((k) => ({ rec: k, other: get(k.b) }));
   const partners: Rel[] = all.filter((k) => k.type === 'partner' && (k.a === id || k.b === id)).map((k) => ({ rec: k, other: get(k.a === id ? k.b : k.a) }));
   const parentIds = new Set(parents.map((p) => p.other?.id).filter(Boolean));
+  // Вид спорідненості, підставу й суперечності рахує siblings.ts: лише там, де їх показують.
   const sib = new Map<string, Rel>();
   for (const k of all) {
-    if (k.type === 'parent' && k.a && parentIds.has(k.a) && k.b !== id && !sib.has(k.b)) {
-      const theirs = all.filter((x) => x.type === 'parent' && x.b === k.b && x.a).map((x) => x.a);
-      const shared = theirs.filter((a) => parentIds.has(a)).length;
-      const half = shared < Math.max(parentIds.size, theirs.length);
-      sib.set(k.b, { rec: null, other: get(k.b), note: half ? 'неповнорідні або різні відомі батьки' : 'спільні батьки' });
-    }
+    if (k.type === 'parent' && k.a && parentIds.has(k.a) && k.b !== id && !sib.has(k.b)) sib.set(k.b, { rec: null, other: get(k.b) });
   }
   for (const k of all) {
     if (k.type === 'sibling' && (k.a === id || k.b === id)) {
       const o = k.a === id ? k.b : k.a;
-      if (o) sib.set(o, { rec: k, other: get(o), note: 'вказано вручну' });
+      if (o && !sib.get(o)?.rec) sib.set(o, { rec: k, other: get(o) });
     }
   }
   return { parents, children, partners, siblings: [...sib.values()] };
@@ -70,8 +66,5 @@ export function addPartner(a: string, b: string, data: Record<string, string> = 
   // Повторний шлюб тієї ж пари — окремий запис.
   create('kin', { type: 'partner', a, b, nature: 'Шлюб', ...data });
   return null;
-}
-export function addSibling(a: string, b: string) {
-  if (a !== b && !familyOf(a).siblings.some((s) => s.other?.id === b)) create('kin', { type: 'sibling', a, b });
 }
 export const removeKin = (id: string) => trash(id);

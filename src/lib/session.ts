@@ -9,7 +9,10 @@ import { areaOf } from './sections';
 import { syncState, findShared, type Shared } from './sync';
 import { migrate110 } from './migrate';
 import { adoptLegacy } from './geo';
-import { upgrade111, upgrade130 } from './upgrade';
+import { upgrade111, upgrade130, upgrade140 } from './upgrade';
+import { loadRegistry, prepareModules, register } from './modules/registry';
+import { BUILTIN } from '../modules';
+import { CHANGELOG } from '../changelog';
 
 export type Phase = 'loading' | 'auth' | 'menu' | 'ready' | 'error';
 export const session = {
@@ -45,6 +48,8 @@ export async function start() {
     const has = (k: string) => all.find(([key]) => key === k)?.[1];
     if (has('legacyOwner') && !has('prefsMigrated')) { await migrateOldPrefs(); all = await backend.settings.all(); }
     await refreshUniverses();
+    BUILTIN.forEach((p) => register(p));
+    await loadRegistry(CHANGELOG[0].version);
     session.notes = readNotes(all);
     // Відкритий всесвіт лишається відкритим після перезавантаження вікна; новий запуск — за вибором акаунта.
     const last = !menuAsked() && has('pref:start') === '"last"' ? has('lastUniverse') : '';
@@ -64,6 +69,8 @@ export async function start() {
     adoptLegacy();
     await upgrade111();
     await upgrade130();
+    await upgrade140();
+    await prepareModules();
     // Записи зі старих копій чи пристроїв з’являються й пізніше (синхронізація, імпорт).
     let timer: ReturnType<typeof setTimeout> | undefined;
     onChange(() => { clearTimeout(timer); timer = setTimeout(() => adoptLegacy(), 500); });
@@ -153,11 +160,11 @@ export async function toMenu() {
   await reload('home');
 }
 
-export async function switchUniverse(id: string) {
-  if (id === session.universe?.id) { location.hash = 'home'; return; }
+export async function switchUniverse(id: string, route = 'home') {
+  if (id === session.universe?.id) { location.hash = route; return; }
   await settle();
   await backend.library.open(id);
-  await reload();
+  await reload(route);
 }
 export async function signOut() {
   await settle();

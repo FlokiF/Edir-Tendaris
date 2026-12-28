@@ -2,6 +2,7 @@
 import { toObsidian, type NoteImage } from './noteImages';
 import { get, list, alive, nameOf, project } from './store';
 import { familyOf, parentRole } from './kin';
+import { siblingInfo } from './siblings';
 import { ownerIds, placeIdsOf, holdingsOfPlace, capitalOf } from './geo';
 import { parseYear } from './dates';
 import { CARD_KINDS, type Entity, type Kind } from './model';
@@ -49,6 +50,12 @@ function writer(names: Record<string, string>) {
 }
 type W = ReturnType<typeof writer>;
 
+const siblingsText = (id: string, w: W) => familyOf(id).siblings.filter((s) => s.other).map((s) => {
+  const info = siblingInfo(id, s.other!.id);
+  const about = [info.nature.toLocaleLowerCase('uk'), info.twin ? 'близнюки' : ''].filter(Boolean).join(', ');
+  return w.link(s.other!) + (about ? ` (${about})` : '');
+}).join(', ');
+
 function characterBody(c: Entity, w: W) {
   const f = familyOf(c.id);
   const who = (e: Entity | null) => (e ? w.link(e) : 'невідомий');
@@ -66,7 +73,7 @@ function characterBody(c: Entity, w: W) {
     w.item('Батько', parents('Батько')), w.item('Мати', parents('Мати')), w.item('З батьків', parents('')),
     w.item('Партнери', f.partners.map((p) => who(p.other) + tail(p.rec!.nature, p.rec!.start && `з ${p.rec!.start}`, p.rec!.end && `до ${p.rec!.end}`, p.rec!.ended)).join('; ')),
     w.item('Діти', f.children.map((p) => who(p.other) + tail(p.rec!.nature, p.rec!.legit)).join(', ')),
-    w.item('Брати та сестри', f.siblings.map((s) => who(s.other)).join(', ')),
+    w.item('Брати та сестри', siblingsText(c.id, w)),
     w.item('Інші зв’язки', other),
     w.item('Події', events.map((e) => [dateOf(e), w.link(e)].filter(Boolean).join(' — ')).join('; ')),
   ], [w.block('Походження', c.origin), w.block('Біографія', c.bio), w.block('Нотатки', c.notes)]);
@@ -190,7 +197,7 @@ export function entityNote(e: Entity, names = noteNames(), details = true): { te
       [w.block('Опис', e.desc), w.block('Нотатки', e.notes)]); break;
     case 'god': { const f = familyOf(e.id); const kinNames = (xs: { other: Entity | null }[]) => xs.map((x) => (x.other ? w.link(x.other) : 'невідомий')).join(', ');
       body = w.body([w.item('Інші імена', e.altNames), w.item('Титули', e.titles), w.item('Стать', e.gender), w.item('Форма існування', e.form), w.item('Сфера впливу', e.domain),
-        w.item('Символи', e.symbols), w.item('Батьки', kinNames(f.parents)), w.item('Партнери', kinNames(f.partners)), w.item('Діти', kinNames(f.children))],
+        w.item('Символи', e.symbols), w.item('Батьки', kinNames(f.parents)), w.item('Партнери', kinNames(f.partners)), w.item('Діти', kinNames(f.children)), w.item('Брати та сестри', siblingsText(e.id, w))],
       [w.block('Походження', e.origin), w.block('Біографія', e.bio), w.block('Нотатки', e.notes)]); break; }
     case 'creature': body = w.body([w.item('Інші назви', e.altNames), w.item('Тип', e.type), w.item('Класифікація', e.classification), w.item('Розумність', e.mind), w.item('Тривалість життя', e.lifespan)],
       [w.block('Походження', e.origin), w.block('Зовнішність', e.look), w.block('Здібності', e.abilities), w.block('Слабкості', e.weaknesses), w.block('Середовище проживання', e.habitat),

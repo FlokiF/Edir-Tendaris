@@ -5,6 +5,7 @@ import { useStore, list, get, nameOf, status, canEdit, LINK_TYPES } from './lib/
 import { sectionOf, areaOf } from './lib/sections';
 import { setArea } from './lib/sounds';
 import Sidebar from './views/Sidebar';
+import { ModulePage } from './views/Modules';
 import { Indicators, SettingsButton } from './views/Indicators';
 import { AnnalsPage, ChroniclesPage, LexiconPage, OwnPage } from './views/Library';
 import { session, onSession, sessionVersion, signOut } from './lib/session';
@@ -137,6 +138,7 @@ function Shell() {
   else if (p0 === 'chronicles') page = <ChroniclesPage />;
   else if (p0 === 'lexicon') page = <LexiconPage />;
   else if (p0 === 'own') page = <OwnPage />;
+  else if (p0 === 'mod') page = <ModulePage id={p1 || ''} view={p2 || ''} arg={p3 || ''} />;
   else if (p0 === 'universes') page = <UniversesPage />;
   else page = <Overview />;
 

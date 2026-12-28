@@ -1,5 +1,5 @@
 // Коли який звук: одне місце слухає дії в усьому вікні, тож кнопкам не треба знати про звуки.
-import { play, quill } from './sounds';
+import { play, hand, wakeForTyping } from './sounds';
 import { onAct, onSaved } from './store';
 import type { SoundName } from './synth';
 
@@ -21,12 +21,28 @@ export function soundFor(target: Element): SoundName | null {
 
 const editable = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || t.matches('textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])'));
 
-/** Літера, набрана рукою в довгому тексті. Вставлення, автозаміна й зміни самою програмою мовчать. */
-export function typedByHand(e: Pick<InputEvent, 'isTrusted' | 'inputType' | 'data' | 'target'>): boolean {
-  const t = e.target;
-  if (!e.isTrusted || !(t instanceof HTMLElement) || !(t.isContentEditable || t instanceof HTMLTextAreaElement)) return false;
-  if (e.inputType === 'insertText' || e.inputType === 'insertCompositionText') return (e.data ?? '').length <= 2;
-  return e.inputType === 'insertParagraph' || e.inputType === 'insertLineBreak';
+/** Поле, де пишуть слова: редактори, багаторядкові й однорядкові поля. Паролі, пошук і числа мовчать. */
+export function writable(t: EventTarget | null): t is HTMLElement {
+  if (!(t instanceof HTMLElement) || t.closest('[data-silent]')) return false;
+  if (t.isContentEditable || t instanceof HTMLTextAreaElement) return true;
+  return t instanceof HTMLInputElement && (t.type === 'text' || t.type === '') && !/numeric|decimal/.test(t.inputMode) && !t.closest('.pick, .combo, .gate');
+}
+type Typed = Pick<InputEvent, 'isTrusted' | 'inputType' | 'data' | 'target'>;
+/** Що зробила рука: пише, стирає чи нічого (автозаміна, зміни самою програмою, скасування). */
+export function handOf(e: Typed): 'write' | 'erase' | null {
+  if (!e.isTrusted || !writable(e.target)) return null;
+  const how = e.inputType || '';
+  if (how.startsWith('delete')) return 'erase';
+  // Вставлення блоку будь-якого розміру — одна подія, тож і один штрих.
+  if (how === 'insertFromPaste' || how === 'insertFromDrop' || how === 'insertParagraph' || how === 'insertLineBreak') return 'write';
+  if (how === 'insertText' || how === 'insertCompositionText') return (e.data ?? '').length <= 2 ? 'write' : null;
+  return null;
+}
+/** Редактор сам обробляє частину клавіш і не повідомляє про них подією input: виділення, злиття абзаців, новий рядок. */
+export function handOfKey(e: Pick<KeyboardEvent, 'isTrusted' | 'key' | 'target' | 'ctrlKey' | 'altKey' | 'metaKey'>): 'write' | 'erase' | null {
+  if (!e.isTrusted || !(e.target instanceof HTMLElement) || !e.target.isContentEditable || !writable(e.target)) return null;
+  if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) return 'write';
+  return (e.key === 'Backspace' || e.key === 'Delete') && (e.target.textContent || '').length > 0 ? 'erase' : null;
 }
 
 /**
@@ -69,12 +85,18 @@ export function installFeedback() {
   }, true);
 
   const cue = new SaveCue(() => play('save'));
-  window.addEventListener('focusin', (e) => { if (editable(e.target)) cue.enter(); }, true);
+  window.addEventListener('focusin', (e) => { if (editable(e.target)) cue.enter(); if (writable(e.target)) wakeForTyping(); }, true);
   window.addEventListener('input', (e) => {
     if (!editable(e.target)) return;
     cue.edit();
-    if (typedByHand(e as InputEvent)) quill();
+    const what = handOf(e as InputEvent);
+    if (what) hand(what);
   }, true);
+  window.addEventListener('keydown', (e) => { const what = handOfKey(e); if (what) hand(what); }, true);
+  // Редактор обробляє вставлення й вирізання сам, без події input.
+  for (const [name, what] of [['paste', 'write'], ['cut', 'erase']] as const) {
+    window.addEventListener(name, (e) => { if (e.isTrusted && writable(e.target) && (e.target as HTMLElement).isContentEditable) hand(what); }, true);
+  }
   window.addEventListener('focusout', (e) => { if (editable(e.target)) cue.leave(); }, true);
   onSaved(() => cue.save());
 

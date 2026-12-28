@@ -19,3 +19,9 @@ export async function upgrade130() {
   if (everything().length) await backend.snapshotCreate('before-1-3-0');
   await setSetting('upgrade130', Date.now());
 }
+/** Перше відкриття у 1.4.0: наявні зв'язки братів і сестер читаються як «вид не уточнено», нічого не переписуємо. */
+export async function upgrade140() {
+  if (!canEdit() || settings.upgrade140) return;
+  if (everything().length) await backend.snapshotCreate('before-1-4-0');
+  await setSetting('upgrade140', Date.now());
+}

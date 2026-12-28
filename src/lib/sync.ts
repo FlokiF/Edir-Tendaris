@@ -14,6 +14,7 @@ export const SYNC_GROUPS: { id: string; label: string; kinds: Kind[] }[] = [
   { id: 'myth', label: 'Пантеон, сутності та артефакти', kinds: ['god', 'creature', 'artifact', 'possession'] },
   { id: 'terms', label: 'Термінологія', kinds: ['term'] },
   { id: 'rels', label: 'Зв’язки між записами', kinds: ['rel'] },
+  { id: 'modules', label: 'Дані доповнень', kinds: ['mod'] },
   { id: 'custom', label: 'Власні категорії', kinds: ['category', 'record'] },
 ];
 const BASE = 'EdirTendaris';

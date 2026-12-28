@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 env:
-  PREVIOUS: v1.1.0
+  PREVIOUS: v1.3.0
 
 jobs:
   windows:
@@ -54,18 +54,27 @@ jobs:
           $app = "$env:LOCALAPPDATA\Programs\Edir-Tendaris\edir-tendaris.exe"
           if (-not (Test-Path $app)) { throw "Попередню версію не встановлено" }
           "EDIR_APP=$app" >> $env:GITHUB_ENV
-          "EDIR_OLD_APP=$app" >> $env:GITHUB_ENV
+          # Копія попередньої програми: вона потрібна й після встановлення нової.
+          New-Item -ItemType Directory -Force old | Out-Null
+          Copy-Item $app old\edir-tendaris.exe
+          "EDIR_OLD_APP=$pwd\old\edir-tendaris.exe" >> $env:GITHUB_ENV
           "EDGE_DRIVER=$env:EdgeWebDriver\msedgedriver.exe" >> $env:GITHUB_ENV
           "EDIR_SHOTS=$pwd\shots" >> $env:GITHUB_ENV
           New-Item -ItemType Directory -Force shots | Out-Null
-      - name: Оновлення з попередньої версії
-        run: node tests/upgrade111.e2e.mjs
+      - name: Встановити нову версію поверх
+        shell: pwsh
+        run: |
+          Start-Process $env:EDIR_INSTALLER -ArgumentList '/S' -Wait
+          $shown = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\EdirTendaris').DisplayVersion
+          $expected = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).version
+          if ($shown -ne $expected) { throw "Встановлено $shown замість $expected" }
+      - name: Перехід із попередньої версії та нове
+        timeout-minutes: 8
+        run: node tests/features140.e2e.mjs
       - name: Основні сценарії
         if: success() || failure()
+        timeout-minutes: 8
         run: node tests/desktop.e2e.mjs
-      - name: Нові можливості
-        if: success() || failure()
-        run: node tests/features111.e2e.mjs
       - uses: actions/upload-artifact@v4
         if: success() || failure()
         with:

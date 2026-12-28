@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SOUNDS, render, loopNoise, type SoundName } from '../src/lib/synth';
+import { Scribe } from '../src/lib/sounds';
 import { SaveCue } from '../src/lib/feedback';
 import { layoutTree } from '../src/lib/tree';
 
@@ -63,5 +64,40 @@ describe('аркушики в дереві', () => {
     for (const a of l.nodes) for (const b of l.nodes) if (a.id < b.id) { const p = rect(a), q = rect(b); if (p[0] < q[1] && q[0] < p[1] && p[2] < q[3] && q[2] < p[3]) hits++; }
     expect(hits).toBe(0);
     expect(l.nodes.every((n) => rect(n)[0] >= 0 && rect(n)[1] <= l.width)).toBe(true);
+  });
+});
+
+describe('перо й стирання', () => {
+  const rig = () => { const log: { name: string; at: number; stopped?: number }[] = []; let t = 0, seed = 7; const s = new Scribe((name) => { const v = { name, at: t } as (typeof log)[number]; log.push(v); return { stop: () => { v.stopped = t; } }; }, () => (seed = (seed * 16807) % 2147483647) / 2147483647); return { log, press: (hand: 'write' | 'erase', at: number) => { t = at; return s.move(hand, at); } }; };
+  const sounding = (log: { name: string; at: number }[], t: number) => log.filter((v) => v.at <= t && t < v.at + SOUNDS[v.name as SoundName].length * 1000 * 1.07).length;
+  it('швидкий набір: не звук на літеру, а щонайбільше два штрихи водночас, без повторів поспіль', () => {
+    const r = rig();
+    for (let i = 0; i < 300; i++) r.press('write', i * 45);
+    expect(r.log.length).toBeGreaterThan(25);
+    expect(r.log.length).toBeLessThan(70);
+    for (let t = 0; t < 13500; t += 10) expect(sounding(r.log, t)).toBeLessThanOrEqual(2);
+    expect(r.log.every((v, i) => !i || v.name !== r.log[i - 1].name)).toBe(true);
+    expect(r.log.every((v) => v.stopped === undefined)).toBe(true);
+  });
+  it('утримання Backspace: рівне стирання; перехід на іншу дію м’яко приглушує попередню', () => {
+    const r = rig();
+    r.press('write', 0); r.press('erase', 60);
+    expect(r.log.map((v) => v.name.slice(0, 5))).toEqual(['quill', 'erase']);
+    expect(r.log[0].stopped).toBe(60);
+    for (let i = 0; i < 100; i++) r.press('erase', 60 + i * 30);
+    expect(r.log.length).toBeLessThan(16);
+  });
+  it('штрихи не обрізані: плавний початок, тиша в кінці, перо яскравіше за стирання', () => {
+    const energy = (d: Float32Array, a: number, b: number) => { let s = 0; for (let i = a; i < b; i++) s += d[i] ** 2; return Math.sqrt(s / (b - a)); };
+    /** Частота перетинів нуля — проста міра яскравості. */
+    const bright = (d: Float32Array) => { let n = 0; for (let i = 1; i < d.length; i++) if (d[i - 1] < 0 !== d[i] < 0) n++; return n; };
+    const tone = (names: SoundName[]) => names.reduce((s, n) => { const d = render(n, 48000).slice(4800, 14400); return s + bright(d); }, 0) / names.length;
+    for (const n of (Object.keys(SOUNDS) as SoundName[]).filter((k) => /^(quill|erase)/.test(k))) {
+      const d = render(n, 48000), all = energy(d, 0, d.length);
+      expect(energy(d, 0, 480), n).toBeLessThan(all * 0.25);
+      expect(energy(d, d.length - 960, d.length), n).toBeLessThan(all * 0.1);
+      expect(d.length / 48000).toBeGreaterThan(0.3);
+    }
+    expect(tone(['quill1', 'quill2', 'quill3', 'quill4', 'quill5'])).toBeGreaterThan(1.6 * tone(['erase1', 'erase2', 'erase3']));
   });
 });

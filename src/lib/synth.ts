@@ -1,6 +1,6 @@
 // Звуки програми. Синтезуються з формул просто тут: жодних чужих записів, файлів і ліцензій.
 // Характер: дерево, папір, перо, сургуч. Коротко, м’яко, без різких верхів.
-export type Group = 'buttons' | 'interface' | 'saves' | 'typing';
+export type Group = 'buttons' | 'interface' | 'saves' | 'typing' | 'erasing';
 export interface Sound { group: Group; label: string; /** Що важливіше, коли кілька звуків збіглися. */ rank: number; level: number; make: (s: Sheet) => void; length: number }
 
 /** Чернетка звуку: масив відліків і прості інструменти. */
@@ -43,6 +43,35 @@ export class Sheet {
     }
   }
 
+  /**
+   * Безперервний штрих по пергаменту: шум тертя, чия яскравість і сила йдуть за швидкістю руки.
+   * humps — рухи руки [коли, як довго, як швидко] у частках штриха. Початок і кінець завжди плавні.
+   */
+  stroke(o: { seconds: number; low: number; high: number; body: number; grain: number; attack: number; release: number; floor: number; humps: [number, number, number][] }) {
+    const { rate, data } = this;
+    const n = Math.min(data.length, Math.round(o.seconds * rate));
+    const smooth = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c); };
+    let a = 0, b = 0, c = 0, d = 0, soft = 0, soft2 = 0, grain = 0, slow = 0;
+    const kGrain = 1 - Math.exp((-2 * Math.PI * 70) / rate), kSlow = 1 - Math.exp((-2 * Math.PI * 11) / rate), kSoft = 1 - Math.exp((-2 * Math.PI * o.high) / rate);
+    const bodyF = 2 * Math.sin((Math.PI * o.body) / rate);
+    for (let i = 0; i < n; i++) {
+      const x = i / n, t = i / rate;
+      let speed = o.floor;
+      for (const [at, width, fast] of o.humps) { const u = Math.abs(x - at) / width; if (u < 1) speed += (fast * (1 + Math.cos(Math.PI * u))) / 2; }
+      const white = this.random();
+      // Нерівність пергаменту: дрібне зерно й повільніші хвилі натиску.
+      grain += (Math.abs(this.random()) * 2 - 1 - grain) * kGrain;
+      slow += (this.random() - slow) * kSlow;
+      const f = 2 * Math.sin((Math.PI * Math.min(o.low + (o.high - o.low) * Math.min(1, speed), rate / 7)) / rate);
+      a += f * b; b += f * (white - a - 1.1 * b);
+      c += bodyF * d; d += bodyF * (white - c - 1.2 * d);
+      soft += (b + d * 0.6 - soft) * kSoft;
+      soft2 += (soft - soft2) * kSoft;
+      const env = smooth(t / o.attack) * smooth((o.seconds - t) / o.release);
+      data[i] += soft2 * env * Math.pow(Math.min(1.2, speed), 1.2) * Math.max(0.15, 1 + grain * o.grain * 3 + slow * o.grain * 3);
+    }
+  }
+
   /** Тепло невеликої кімнати, рівень піку та м’який кінець без клацання. */
   finish(level: number) {
     const { data, rate } = this;
@@ -70,6 +99,9 @@ const bell = (s: Sheet, at: number, freq: number, amp: number, decay = 0.17) => 
   s.tone(at, freq * 2.01, decay * 0.5, amp * 0.22);
   s.tone(at, freq * 3.02, decay * 0.25, amp * 0.07);
 };
+type Humps = [number, number, number][];
+const pen = (seconds: number, humps: Humps, low = 1600) => (s: Sheet) => s.stroke({ seconds, humps, low, high: low * 2.1, body: 620, grain: 0.3, attack: 0.05, release: 0.13, floor: 0.2 });
+const scrape = (seconds: number, humps: Humps) => (s: Sheet) => s.stroke({ seconds, humps, low: 520, high: 1250, body: 330, grain: 0.42, attack: 0.07, release: 0.17, floor: 0.12 });
 /** Новий запис: шелест сторінки й тиха квінта. */
 const born = (root: number) => (s: Sheet) => {
   s.rustle(0, 0.17, 0.5, 900, 2600, 0.6);
@@ -96,12 +128,16 @@ export const SOUNDS = {
   createPlace: { group: 'saves', label: 'Нове місце', rank: 9, level: 0.17, length: 1.1, make: born(349.2) },
   remove: { group: 'saves', label: 'Видалення чи архів', rank: 9, level: 0.18, length: 0.45, make: (s) => { s.rustle(0, 0.24, 0.9, 1500, 330, 0.85); s.tone(0.17, 110, 0.045, 0.9, 0.7); } },
   error: { group: 'saves', label: 'Помилка', rank: 10, level: 0.2, length: 0.42, make: (s) => { s.tone(0, 196, 0.045, 1, 0.92); s.tone(0.12, 155.6, 0.06, 1, 0.9); wood(s, 0, 0.6, 0.35); wood(s, 0.12, 0.5, 0.35); } },
-  // Перо по паперу: короткі різні дотики, щоб набір не звучав механічно.
-  quill1: { group: 'typing', label: 'Перо, легкий дотик', rank: 0, level: 0.075, length: 0.09, make: (s) => s.rustle(0, 0.05, 1, 2300, 3000, 0.7) },
-  quill2: { group: 'typing', label: 'Перо, коротка риска', rank: 0, level: 0.07, length: 0.1, make: (s) => { s.rustle(0, 0.062, 1, 2900, 2000, 0.8); s.tone(0, 240, 0.006, 0.12); } },
-  quill3: { group: 'typing', label: 'Перо, м’який штрих', rank: 0, level: 0.06, length: 0.11, make: (s) => s.rustle(0, 0.075, 1, 1700, 2500, 0.85) },
-  quill4: { group: 'typing', label: 'Перо, крапка', rank: 0, level: 0.07, length: 0.08, make: (s) => { s.rustle(0, 0.03, 1, 2100, 1500, 0.4); s.tone(0.002, 310, 0.007, 0.2); } },
-  quill5: { group: 'typing', label: 'Перо, петля', rank: 0, level: 0.06, length: 0.12, make: (s) => { s.rustle(0, 0.04, 0.8, 2000, 3100, 0.7); s.rustle(0.035, 0.05, 1, 3000, 2200, 0.7); } },
+  // Перо по пергаменту: цілі штрихи, а не клацання на літеру. Кожен починається й стихає плавно.
+  quill1: { group: 'typing', label: 'Перо, рядок', rank: 0, level: 0.115, length: 0.46, make: pen(0.38, [[0.26, 0.26, 0.7], [0.68, 0.3, 0.55]]) },
+  quill2: { group: 'typing', label: 'Перо, коротке слово', rank: 0, level: 0.11, length: 0.36, make: pen(0.28, [[0.42, 0.42, 0.75]]) },
+  quill3: { group: 'typing', label: 'Перо, м’який вигин', rank: 0, level: 0.105, length: 0.5, make: pen(0.42, [[0.2, 0.2, 0.5], [0.5, 0.24, 0.72], [0.82, 0.18, 0.4]], 1500) },
+  quill4: { group: 'typing', label: 'Перо, низхідний штрих', rank: 0, level: 0.11, length: 0.4, make: pen(0.32, [[0.34, 0.32, 0.8], [0.76, 0.22, 0.35]], 1350) },
+  quill5: { group: 'typing', label: 'Перо, петля', rank: 0, level: 0.105, length: 0.44, make: pen(0.36, [[0.24, 0.22, 0.6], [0.6, 0.32, 0.7]], 1700) },
+  // Стирання: ширший, глухіший рух туди й назад, як ножем чи пемзою по чорнилу.
+  erase1: { group: 'erasing', label: 'Стирання, рух туди й назад', rank: 0, level: 0.115, length: 0.52, make: scrape(0.44, [[0.27, 0.27, 0.75], [0.72, 0.27, 0.6]]) },
+  erase2: { group: 'erasing', label: 'Стирання, один рух', rank: 0, level: 0.11, length: 0.42, make: scrape(0.34, [[0.45, 0.45, 0.8]]) },
+  erase3: { group: 'erasing', label: 'Стирання, легкий дотик', rank: 0, level: 0.1, length: 0.48, make: scrape(0.4, [[0.22, 0.2, 0.5], [0.52, 0.22, 0.65], [0.82, 0.18, 0.4]]) },
 } satisfies Record<string, Sound>;
 export type SoundName = keyof typeof SOUNDS;
 

@@ -403,8 +403,8 @@ kbd { font: 11px var(--sans); border: 1px solid var(--line); border-radius: 3px;
 .tree-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .tree-main > .toolbar { padding: 10px 16px; border-bottom: 1px solid var(--line); }
 .tree-main > .empty { margin: 16px; }
-.canvas { flex: 1; min-height: 0; display: flex; flex-direction: column; --paper: #141416; --ink: #ddd5c3; --ink-soft: #9d978a; --bond: #a89568; --tipbg: #222226; }
-.canvas.parchment { --paper: #e9dcc0; --ink: #2a2118; --ink-soft: #6b5a43; --bond: #4a3b29; --tipbg: #f5ecd7; }
+.canvas { flex: 1; min-height: 0; display: flex; flex-direction: column; --paper: #141416; --ink: #ddd5c3; --ink-soft: #9d978a; --bond: #a89568; --sib: #8fae9f; --tipbg: #222226; }
+.canvas.parchment { --paper: #e9dcc0; --ink: #2a2118; --ink-soft: #6b5a43; --bond: #4a3b29; --sib: #3f5f50; --tipbg: #f5ecd7; }
 .canvas-tools { display: flex; gap: 8px; align-items: center; padding: 6px 16px; border-bottom: 1px solid var(--line); }
 .canvas-body { flex: 1; min-height: 0; display: flex; background: radial-gradient(ellipse at 40% 30%, color-mix(in srgb, var(--paper) 94%, white), var(--paper) 55%, color-mix(in srgb, var(--paper) 90%, black)); }
 .canvas-scroll { flex: 1; min-width: 0; overflow: auto; cursor: grab; }
@@ -421,6 +421,30 @@ kbd { font: 11px var(--sans); border: 1px solid var(--line); border-radius: 3px;
 .tree .bond.informal { stroke-dasharray: 5 5; }
 .tree .bond.usurp { stroke: #9c3f32; stroke-width: 1.8; stroke-dasharray: 7 4; }
 /* виділена лінія роду: подвійна (порожниста) */
+/* Брати й сестри: дужка над іменами, тонша за родовід і зі своїм знаком, щоб не нагадувала шлюб. */
+.tree .sib { fill: none; stroke: var(--sib); stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
+.tree .sib.father, .tree .sib.mother, .tree .sib.half { stroke-dasharray: 13 4 3 4; }
+.tree .sib.step { stroke-dasharray: 1.5 5; stroke-width: 1.8; }
+.tree .sib.adopt { stroke-dasharray: 8 5; }
+.tree .sib.open { opacity: .62; }
+.tree .sib-hit { fill: none; stroke: transparent; stroke-width: 12; pointer-events: stroke; }
+.tree .sib-glyph, .tree .sib-glyph circle { fill: var(--paper); stroke: var(--sib); stroke-width: 1.35; }
+.tree .sib-glyph .full { fill: var(--sib); stroke: none; }
+.tree .sib-glyph.line { stroke-width: 1.6; opacity: .62; }
+.tree .twin-outer, .tree .twin-inner { fill: none; stroke-linecap: butt; }
+.tree .twin-outer { stroke: var(--sib); stroke-width: 4.4; }
+.tree .twin-inner { stroke: var(--paper); stroke-width: 1.9; }
+.tree .sib-group.on .sib, .tree .sib-group:hover .sib { stroke-width: 2.3; opacity: 1; }
+.tree:not(.calm) .sib-group { animation: fade var(--t3) ease-out; }
+.tree-legend { padding: 10px 16px 14px; border-bottom: 1px solid var(--line); background: var(--panel); display: flex; flex-wrap: wrap; gap: 6px 28px; animation: fade var(--t2) ease-out; }
+.tree-legend h4 { flex-basis: 100%; }
+.tree-legend ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.tree-legend li { display: flex; align-items: center; gap: 10px; font-size: .92rem; }
+.tree-legend svg { background: var(--paper); border: 1px solid var(--line); border-radius: 4px; flex: none; }
+.kin-row.sibling { padding-bottom: 4px; }
+.kin-row .basis { flex-basis: 100%; color: var(--muted); font-size: .88rem; }
+.kin-row .clash { flex-basis: 100%; display: flex; gap: 6px; align-items: flex-start; color: var(--danger); font-size: .9rem; }
+.kin-row .clash .icon { flex: none; margin-top: 3px; }
 .tree .lit-outer, .tree .lit-inner { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .tree .lit-outer { stroke: var(--ink); stroke-width: 5; }
 .tree .lit-inner { stroke: var(--paper); stroke-width: 2.2; }
@@ -833,7 +857,7 @@ input.switch:disabled { cursor: default; }
 /* ---------- Сімейне дерево в пергаментній темі: старий генеалогічний аркуш ---------- */
 .tree .plate { display: none; }
 [data-theme="parchment"] .canvas.parchment {
-  --paper: #c9ae79; --ink: #2b1a0b; --ink-soft: #5f4625; --bond: #6b4a22; --tipbg: #efdfb6;
+  --paper: #c9ae79; --ink: #2b1a0b; --ink-soft: #5f4625; --bond: #6b4a22; --sib: #2f4d3a; --tipbg: #efdfb6;
   --sheet: #e9d7ab; --sheet-on: #f5e7c3; --edge: #977341; --gilt: #a87c26;
   --sb-track: #bb9f6b; --sb-thumb: #7f5f33; --sb-hover: #694b21; --sb-active: #523816; --sb-edge: #9f8250;
 }
@@ -984,3 +1008,7 @@ h2.with-icon { display: flex; } h2.with-icon .icon { color: var(--gold); }
 }
 
 .era .check input { flex: none !important; } .era .check { flex: none; white-space: nowrap; }
+
+/* Доповнення */
+.card.module { display: flex; flex-direction: column; gap: 6px; cursor: default; }
+.menu-panel .card .name { display: inline-flex; align-items: center; gap: 8px; }

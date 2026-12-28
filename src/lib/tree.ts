@@ -6,7 +6,10 @@ export interface Couple { a: string; b: string; ended: boolean; informal: boolea
 export interface Node extends Person { x: number; y: number; gen: number; side: 'left' | 'right'; hiddenBelow: number }
 export interface Path { key: string; d: string; style: ParentEdge['style'] | 'couple' | 'informal'; people: string[]; parents: string[]; child: string }
 export interface Mark { x: number; y: number; key: string }
-export interface Layout { nodes: Node[]; paths: Path[]; breaks: Mark[]; width: number; height: number; yearToY: ((y: number) => number) | null; years: [number, number] | null }
+/** Брати й сестри: зв'язок, який малюється дужкою НАД іменами, тоді як шлюб завжди сходиться під ними. */
+export interface SibEdge { a: string; b: string; style: string; twin: boolean; joined: boolean }
+export interface SibMark { key: string; style: string; d: string; x: number; y: number; people: string[] }
+export interface Layout { nodes: Node[]; paths: Path[]; breaks: Mark[]; sibs: SibMark[]; twins: SibMark[]; width: number; height: number; yearToY: ((y: number) => number) | null; years: [number, number] | null }
 
 /** Нащадки згорнутих вузлів ховаються, якщо не мають іншого видимого походження. */
 export function visible(ids: string[], edges: ParentEdge[], couples: Couple[], collapsed: Set<string>) {
@@ -29,13 +32,13 @@ export function visible(ids: string[], edges: ParentEdge[], couples: Couple[], c
   return hidden;
 }
 
-function generations(ids: string[], edges: ParentEdge[], couples: Couple[]) {
+function generations(ids: string[], edges: ParentEdge[], couples: Couple[], sibs: SibEdge[]) {
   const group: Record<string, string> = Object.fromEntries(ids.map((i) => [i, i]));
   const find = (x: string): string => (group[x] === x ? x : (group[x] = find(group[x])));
   const reaches = (from: string, to: string, seen = new Set<string>()): boolean =>
     edges.some((e) => e.parent === from && !seen.has(e.child) && (e.child === to || (seen.add(e.child), reaches(e.child, to, seen))));
   // Партнери стоять в одному поколінні, крім випадків, коли один є нащадком іншого.
-  for (const c of couples) if (!reaches(c.a, c.b) && !reaches(c.b, c.a)) group[find(c.a)] = find(c.b);
+  for (const c of [...couples, ...sibs]) if (!reaches(c.a, c.b) && !reaches(c.b, c.a)) group[find(c.a)] = find(c.b);
   const gEdges = edges.filter((e) => e.parent).map((e) => [find(e.parent), find(e.child)]).filter(([a, b]) => a !== b);
   const level: Record<string, number> = {};
   for (const i of ids) level[find(i)] = 0;
@@ -88,19 +91,21 @@ function toChild(jx: number, jy: number, x: number, y: number, seed: number) {
 /** Скільки місця займає аркушик персонажа від вузла: у бік вузла, у бік імені, вгору, вниз. */
 export interface Box { near: number; far: number; top: number; bottom: number }
 
-export function layoutTree(people: Person[], allEdges: ParentEdge[], allCouples: Couple[], opts: { byYear?: boolean; collapsed?: Set<string>; boxes?: Record<string, Box> } = {}): Layout {
+export function layoutTree(people: Person[], allEdges: ParentEdge[], allCouples: Couple[], opts: { byYear?: boolean; collapsed?: Set<string>; boxes?: Record<string, Box>; sibs?: SibEdge[]; /** Радіус точки чи портрета: звідки починаються дужки братів і сестер. */ radius?: Record<string, number> } = {}): Layout {
   const collapsed = opts.collapsed || new Set<string>();
   const hidden = visible(people.map((p) => p.id), allEdges, allCouples, collapsed);
   const shown = people.filter((p) => !hidden.has(p.id));
   const has = new Set(shown.map((p) => p.id));
   const edges = allEdges.filter((e) => has.has(e.child) && (has.has(e.parent) || !e.parent));
   const couples = allCouples.filter((c) => has.has(c.a) && has.has(c.b));
+  const sibs = (opts.sibs || []).filter((s) => has.has(s.a) && has.has(s.b));
   const ids = shown.map((p) => p.id);
-  if (!ids.length) return { nodes: [], paths: [], breaks: [], width: 0, height: 0, yearToY: null, years: null };
-  const { gen } = generations(ids, edges, couples);
+  if (!ids.length) return { nodes: [], paths: [], breaks: [], sibs: [], twins: [], width: 0, height: 0, yearToY: null, years: null };
+  const { gen } = generations(ids, edges, couples, sibs);
   const person = Object.fromEntries(shown.map((p) => [p.id, p]));
   const parentsOf = (c: string) => edges.filter((e) => e.child === c && e.parent).map((e) => e.parent);
   const childrenOf = (p: string) => edges.filter((e) => e.parent === p).map((e) => e.child);
+  const sibsOf = (p: string) => sibs.filter((s) => s.a === p || s.b === p).map((s) => (s.a === p ? s.b : s.a));
   const matesOf = (p: string) => couples.filter((c) => c.a === p || c.b === p).map((c) => (c.a === p ? c.b : c.a));
 
   // Блоки: партнери одного покоління стоять поруч.
@@ -113,6 +118,7 @@ export function layoutTree(people: Person[], allEdges: ParentEdge[], allCouples:
     if (seen.has(id)) return;
     seen.add(id);
     order.push(id);
+    sibsOf(id).forEach(walk);
     matesOf(id).forEach(walk);
     childrenOf(id).forEach(walk);
   };
@@ -153,14 +159,16 @@ export function layoutTree(people: Person[], allEdges: ParentEdge[], allCouples:
     want.forEach((w, i) => { w.b.x = xs[i] + shift; place(w.b); });
     layer.splice(0, layer.length, ...want.map((w) => w.b));
   };
+  // Діти без показаних батьків тримаються біля своїх братів і сестер.
+  const above = sibs.length ? (id: string) => { const ps = parentsOf(id); return ps.length ? ps : [id, ...sibsOf(id)]; } : parentsOf;
   for (let pass = 0; pass < 8; pass++) {
-    for (let g = 1; g < depth; g++) relax(layers[g], parentsOf);
+    for (let g = sibs.length ? 0 : 1; g < depth; g++) relax(layers[g], above);
     for (let g = depth - 2; g >= 0; g--) relax(layers[g], childrenOf);
   }
-  for (let g = 1; g < depth; g++) relax(layers[g], parentsOf);
+  for (let g = 1; g < depth; g++) relax(layers[g], above);
 
   // Вертикаль: за поколіннями або за роками народження.
-  const ROW = 150, TOP = 46;
+  const ROW = 150, TOP = sibs.length ? 92 : 46;
   const known = shown.filter((p) => p.year !== null).map((p) => p.year!);
   let yearToY: ((y: number) => number) | null = null;
   let years: [number, number] | null = null;
@@ -298,6 +306,46 @@ export function layoutTree(people: Person[], allEdges: ParentEdge[], allCouples:
     }
   }
 
+  /* Дужки братів і сестер. Кожен вид спорідненості має свою групу: a–b рідні, b–c зведені → дві дужки.
+     Пари, які вже сходяться до спільного батька на дереві, другої лінії не потребують. */
+  const headOf = (i: string) => y[i] - (boxes?.[i].top ?? (opts.radius?.[i] ?? 17) + 2) - 3;
+  const drops: Record<string, number> = {};
+  const clusters = (links: SibEdge[]) => {
+    const g: Record<string, string> = {};
+    const find = (x: string): string => ((g[x] ??= x) === x ? x : (g[x] = find(g[x])));
+    links.forEach((s) => { g[find(s.a)] = find(s.b); });
+    const out = new Map<string, string[]>();
+    for (const x of Object.keys(g)) (out.get(find(x)) || out.set(find(x), []).get(find(x))!).push(x);
+    return [...out.values()].map((m) => m.sort((p, q) => pos[p] - pos[q]));
+  };
+  const sibMarks: SibMark[] = [];
+  for (const style of [...new Set(sibs.filter((s) => !s.joined).map((s) => s.style))]) {
+    for (const members of clusters(sibs.filter((s) => !s.joined && s.style === style))) {
+      const lane = Math.max(...members.map((m) => drops[m] ?? 0));
+      members.forEach((m) => { drops[m] = lane + 1; });
+      // Лінія від батьків входить у вузол згори посередині, тому дужка сходить трохи збоку.
+      const at = (m: string) => pos[m] + (lane || parentsOf(m).length ? (lane % 2 ? -1 : 1) * (7 + 5 * Math.floor(lane / 2)) : 0);
+      const bar = Math.min(...members.map((m) => Math.min(headOf(m), y[m] - 22))) - 17 - lane * 12;
+      const first = members[0], last = members[members.length - 1], x1 = at(first), x2 = at(last);
+      const r = Math.min(13, (x2 - x1) / 2);
+      let d = `M${x1} ${headOf(first)}L${x1} ${bar + r}Q${x1} ${bar} ${x1 + r} ${bar}L${x2 - r} ${bar}Q${x2} ${bar} ${x2} ${bar + r}L${x2} ${headOf(last)}`;
+      for (const m of members.slice(1, -1)) d += `M${at(m)} ${bar}L${at(m)} ${headOf(m)}`;
+      sibMarks.push({ key: `${style}:${members.join('+')}`, style, d, x: (x1 + x2) / 2, y: bar, people: members });
+    }
+  }
+  // Близнюки: подвійна полога дуга просто над головами, незалежно від того, звідки йде основна лінія.
+  const twinMarks: SibMark[] = clusters(sibs.filter((s) => s.twin)).map((members) => {
+    let d = '';
+    members.slice(1).forEach((m, i) => {
+      const p = members[i], side = (n: string, dir: number) => pos[n] + dir * 5;
+      const [ax, ay, bx, by] = [side(p, 1), headOf(p) + 1, side(m, -1), headOf(m) + 1];
+      const lift = Math.min(ay, by) - 9;
+      d += `M${ax} ${ay}C${ax + 10} ${lift} ${bx - 10} ${lift} ${bx} ${by}`;
+    });
+    const [p, q] = [members[0], members[1]];
+    return { key: `twin:${members.join('+')}`, style: 'twin', d, x: (pos[p] + pos[q]) / 2, y: Math.min(headOf(p), headOf(q)) - 6, people: members };
+  });
+
   const reach = (i: string) => Math.max(slot(i), boxes?.[i].far || 0);
   const left = Math.min(...ids.map((i) => pos[i] - reach(i))), right = Math.max(...ids.map((i) => pos[i] + reach(i)));
   const dx = -left + 20;
@@ -312,6 +360,8 @@ export function layoutTree(people: Person[], allEdges: ParentEdge[], allCouples:
     nodes,
     paths: paths.map((p) => ({ ...p, d: move(p.d) })),
     breaks: breaks.map((b) => ({ ...b, x: b.x + dx })),
+    sibs: sibMarks.map((s) => ({ ...s, d: move(s.d), x: s.x + dx })),
+    twins: twinMarks.map((s) => ({ ...s, d: move(s.d), x: s.x + dx })),
     width: right - left + 40,
     height: Math.max(...ids.map((i) => y[i])) + 140,
     yearToY,

@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { backend } from '../lib/backend';
 import { session, signOut, applyScale, refreshUniverses } from '../lib/session';
 import { loadPrefs, touchPrefs } from '../lib/prefs';
-import { writeSettingsFile, readSettingsFile, compareSettings } from '../lib/settingsFile';
+import { writeSettingsFile, readSettingsFile, compareSettings, forDevice } from '../lib/settingsFile';
 import { saveFile } from '../files';
 import { toast, oops, confirmBox } from '../ui';
 import { play } from '../lib/sounds';
@@ -69,14 +69,14 @@ export function Account() {
 export function SettingsTransfer() {
   const me = session.account!;
   const exportSettings = async () => {
-    await saveFile(`Налаштування ${me.nickname}.json`, writeSettingsFile(me, await backend.settings.all()));
+    await saveFile(`Налаштування ${me.nickname}.json`, writeSettingsFile(me, await backend.settings.all(), (await backend.shared.get('device')) || ''));
   };
   const importSettings = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
     file.text().then(async (text) => {
-      const data = readSettingsFile(text);
+      const { file: data, left } = forDevice(readSettingsFile(text), (await backend.shared.get('device')) || '');
       const { changed, replaced } = compareSettings(data, await backend.settings.all());
       if (!changed.length) return toast('Ці налаштування вже застосовані.');
       const foreign = data.account && data.account.id !== me.id;
@@ -90,13 +90,13 @@ export function SettingsTransfer() {
       loadPrefs(await backend.settings.all(), session.universe?.uid || '');
       touchPrefs(changed.map(([k]) => k).filter((k) => k.startsWith('pref:')));
       applyScale();
-      toast('Налаштування імпортовано. Папки обміну почнуть діяти після перезапуску програми.');
+      toast(left ? `Налаштування імпортовано. Файл з іншого комп’ютера, тому папки й масштаб лишилися тутешні (параметрів: ${left}).` : 'Налаштування імпортовано. Папки обміну почнуть діяти після перезапуску програми.');
     }).catch((x) => fail(x.message || x));
   };
 
   return (
     <React.Fragment>
-      <p className="hint">Вигляд, звуки, анімації, стан категорій і шляхи папок цього акаунта. Пароль і записи всесвітів у файл не потрапляють.</p>
+      <p className="hint">Вигляд, звуки, анімації, стан категорій і шляхи папок цього акаунта. На іншому комп’ютері шляхи й масштаб не застосовуються. Пароль і записи всесвітів у файл не потрапляють.</p>
       <div className="row">
         <button className="btn" onClick={() => void exportSettings().catch(fail)}>Експортувати налаштування…</button>
         <label className="btn filebtn">Імпортувати налаштування…<input type="file" accept=".json,application/json" onChange={importSettings} /></label>

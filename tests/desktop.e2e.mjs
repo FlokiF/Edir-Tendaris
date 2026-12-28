@@ -80,7 +80,7 @@ await run(async (start) => {
   check('атлас закривається', !(await a.has('//*[contains(@class,"atlas-view")]', 300)));
 
   await a.go('updates');
-  check('сторінка оновлень показує версію', (await a.text()).includes('1.3.0'));
+  check('сторінка оновлень показує версію', (await a.text()).includes('1.4.0'));
   await a.shot('updates');
   check('без налаштованої адреси сторінка чесно повідомляє про це', (await a.text()).includes('сервер оновлень не налаштовано') && await a.has('//button[normalize-space(.)="Перевірити оновлення" and @disabled]'));
 

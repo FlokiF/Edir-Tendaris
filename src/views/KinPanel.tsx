@@ -2,12 +2,24 @@
 import Icon from './Icon';
 import React, { useState } from 'react';
 import { list, get, patch, nameOf } from '../lib/store';
-import { familyOf, addParent, addPartner, addSibling, removeKin, parentRole, roleByGender, type Rel } from '../lib/kin';
+import { familyOf, addParent, addPartner, removeKin, parentRole, roleByGender, type Rel } from '../lib/kin';
+import { siblingInfo, siblingRecord, siblingRecords, setSibling, conflictsOf, SIBLING_NATURE, SIBLING_MEANING } from '../lib/siblings';
 import { PARENT_NATURE, PARTNER_NATURE, PARTNER_ENDED, KIN_KINDS, KIND_LABEL, type Entity } from '../lib/model';
-import { go, hrefFor, toast, createNamed } from '../ui';
+import { go, hrefFor, toast, createNamed, confirmBox } from '../ui';
 import Select from './Select';
 
 type Mode = 'parent' | 'partner' | 'child' | 'sibling';
+
+const upper = (s: string) => s.slice(0, 1).toLocaleUpperCase('uk') + s.slice(1);
+/** Суперечність не виправляється сама: людина або зберігає попри неї, або повертається. */
+const agree = async (problems: string[]) => !problems.length || !!(await confirmBox({
+  title: 'Дані суперечать одне одному', text: `${problems.map(upper).join('. ')}. Наявні записи не зміняться. Зберегти зв’язок попри це?`, ok: 'Зберегти попри це', tone: 'primary',
+}));
+/** Після зміни батьків: чи не розійшлися вони з уже записаними братами й сестрами. */
+function warnAbout(id: string) {
+  const clash = familyOf(id).siblings.filter((s) => s.other && siblingInfo(id, s.other.id).conflicts.length);
+  if (clash.length) toast(`Нові дані суперечать зв’язку «брати та сестри»: ${clash.map((s) => nameOf(s.other)).join(', ')}. Перегляньте його нижче.`);
+}
 
 function AddForm({ c, mode, close }: { c: Entity; mode: Mode; close: () => void }) {
   const [who, setWho] = useState('');
@@ -15,6 +27,7 @@ function AddForm({ c, mode, close }: { c: Entity; mode: Mode; close: () => void 
   const [nature, setNature] = useState(mode === 'partner' ? 'Шлюб' : '');
   const [role, setRole] = useState('');
   const [other, setOther] = useState('');
+  const [twin, setTwin] = useState(false);
   const partners = familyOf(c.id).partners.map((p) => p.other).filter(Boolean) as Entity[];
   const people = [...list(c.kind), ...KIN_KINDS.filter((k) => k !== c.kind).flatMap((k) => list(k))].filter((x) => x.id !== c.id);
   const shown = (p: Entity) => (p.kind === c.kind ? nameOf(p) : `${nameOf(p)} (${KIND_LABEL[p.kind].toLocaleLowerCase('uk')})`);
@@ -31,7 +44,10 @@ function AddForm({ c, mode, close }: { c: Entity; mode: Mode; close: () => void 
     let error: string | null = null;
     if (mode === 'parent') error = addParent(c.id, target, unknown ? role : '', nature);
     if (mode === 'partner') error = addPartner(c.id, target, { nature });
-    if (mode === 'sibling') addSibling(c.id, target);
+    if (mode === 'sibling') {
+      if (!(await agree(conflictsOf(c.id, target, nature, twin)))) return;
+      setSibling(c.id, target, { nature, twin });
+    }
     if (mode === 'child') {
       error = addParent(target, c.id, '', nature);
       if (!error && other) {
@@ -40,6 +56,7 @@ function AddForm({ c, mode, close }: { c: Entity; mode: Mode; close: () => void 
       }
     }
     if (error) toast(error);
+    else if (mode === 'parent' || mode === 'child') warnAbout(mode === 'child' ? target : c.id);
     close();
   };
   const ready = who !== '' || name.trim() !== '';
@@ -82,6 +99,19 @@ function AddForm({ c, mode, close }: { c: Entity; mode: Mode; close: () => void 
               {people.filter((p) => !partners.some((x) => x.id === p.id)).map((p) => <option key={p.id} value={p.id}>{shown(p)}</option>)}
             </Select>
           </div>
+        )}
+        {mode === 'sibling' && (
+          <React.Fragment>
+            <div className="field">
+              <label htmlFor="kin-sib">Вид спорідненості</label>
+              <Select id="kin-sib" value={nature} onChange={(e) => setNature(e.target.value)}>
+                <option value="">не уточнено</option>
+                {SIBLING_NATURE.map((n) => <option key={n}>{n}</option>)}
+              </Select>
+              {nature && <span className="hint">{SIBLING_MEANING[nature]}</span>}
+            </div>
+            <div className="field"><label className="check"><input type="checkbox" checked={twin} onChange={(e) => setTwin(e.target.checked)} /> близнюки</label></div>
+          </React.Fragment>
         )}
         {mode !== 'sibling' && (
           <div className="field">
@@ -128,6 +158,38 @@ function Role({ r }: { r: Rel }) {
   );
 }
 
+/** Рядок брата чи сестри: вид, близнюцтво, підстава та суперечності. */
+function Sibling({ c, r }: { c: Entity; r: Rel }) {
+  const o = r.other!;
+  const info = siblingInfo(c.id, o.id);
+  const change = async (data: { nature?: string; twin?: boolean }) => {
+    const nature = data.nature ?? info.rec?.nature ?? '', twin = data.twin ?? info.twin;
+    const known = new Set(info.conflicts);
+    if (!(await agree(conflictsOf(c.id, o.id, nature, twin).filter((x) => !known.has(x))))) return;
+    // Без виду й близнюцтва запис поверх спільних батьків нічого не додає: прибираємо його.
+    if (!nature && !twin && info.derived !== null && info.rec) siblingRecords(c.id, o.id).forEach((k) => removeKin(k.id));
+    else setSibling(c.id, o.id, data);
+  };
+  const remove = () => {
+    siblingRecords(c.id, o.id).forEach((k) => removeKin(k.id));
+    toast(info.derived !== null ? 'Ручний запис прибрано. Спорідненість лишається: її задають спільні батьки.' : 'Зв’язок прибрано. Він лежить у кошику.');
+  };
+  const own = info.rec?.nature || '';
+  return (
+    <div className="kin-row sibling" data-sibling={o.id}>
+      <Who r={r} />
+      <Select aria-label={`Вид спорідненості: ${nameOf(o)}`} value={own} onChange={(e) => void change({ nature: e.target.value })}>
+        <option value="">{info.derived ? `за батьками: ${info.derived.toLocaleLowerCase('uk')}` : 'не уточнено'}</option>
+        {[...SIBLING_NATURE, ...(own && !(SIBLING_NATURE as readonly string[]).includes(own) ? [own] : [])].map((n) => <option key={n}>{n}</option>)}
+      </Select>
+      <label className="check"><input type="checkbox" checked={info.twin} aria-label={`Близнюки: ${nameOf(o)}`} onChange={(e) => void change({ twin: e.target.checked })} /> близнюки</label>
+      {siblingRecord(c.id, o.id) && <button className="chip-x" aria-label={`Прибрати зв’язок: ${nameOf(o)}`} title="Прибрати ручний запис" onClick={remove}><Icon name="close" size={13} /></button>}
+      <span className="basis">{[info.nature && upper(SIBLING_MEANING[info.nature] || ''), info.basis.length ? `Підстава: ${info.basis.join('; ')}` : ''].filter(Boolean).join('. ')}</span>
+      {info.conflicts.map((x) => <span className="clash" role="note" key={x}><Icon name="warn" size={14} /> Суперечність: {x}</span>)}
+    </div>
+  );
+}
+
 export default function KinPanel({ c }: { c: Entity }) {
   const f = familyOf(c.id);
   const [mode, setMode] = useState<Mode | null>(null);
@@ -168,12 +230,7 @@ export default function KinPanel({ c }: { c: Entity }) {
           <button className="chip-x" aria-label="Прибрати зв’язок" onClick={() => remove(r)}><Icon name="close" size={13} /></button>
         </div>
       ))} />
-      <Group title="Брати та сестри" m="sibling" add="Додати вручну" rows={f.siblings.map((r) => (
-        <div className="kin-row" key={r.other!.id}>
-          <Who r={r} /><span className="muted">{r.note}</span>
-          {r.rec && <button className="chip-x" aria-label="Прибрати зв’язок" onClick={() => remove(r)}><Icon name="close" size={13} /></button>}
-        </div>
-      ))} />
+      <Group title="Брати та сестри" m="sibling" add="Додати брата чи сестру" rows={f.siblings.filter((r) => r.other).map((r) => <Sibling key={r.other!.id} c={c} r={r} />)} />
     </div>
   );
 }

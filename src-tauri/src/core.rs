@@ -30,6 +30,8 @@ const ACCOUNT_KEYS: [&str; 5] = ["syncFolder", "syncAuto", "syncSkip", "vault", 
 #[serde(rename_all = "lowercase")]
 pub enum Role {
     Owner,
+    /// Керує учасниками, але не може видалити всесвіт чи змінити власника.
+    Admin,
     Editor,
     Viewer,
 }
@@ -37,6 +39,7 @@ impl Role {
     fn as_str(self) -> &'static str {
         match self {
             Role::Owner => "owner",
+            Role::Admin => "admin",
             Role::Editor => "editor",
             Role::Viewer => "viewer",
         }
@@ -44,6 +47,7 @@ impl Role {
     fn parse(s: &str) -> Role {
         match s {
             "owner" => Role::Owner,
+            "admin" => Role::Admin,
             "editor" => Role::Editor,
             _ => Role::Viewer,
         }
@@ -187,6 +191,10 @@ impl Core {
         }
         let mut core = Core { root: root.to_path_buf(), app, account: None, open: None };
         core.register_legacy()?;
+        // Сталий ідентифікатор комп'ютера: відрізняє «мої» налаштування пристрою від принесених. Не є відбитком обладнання.
+        if core.app_get("device")?.is_none() {
+            core.app_set("device", &format!("d{}", random_hex(8)))?;
+        }
         if let Some(id) = core.app_get("remember")? {
             core.account = core.find_account_by_id(&id)?;
         }
@@ -444,6 +452,18 @@ impl Core {
         }
         Ok(u)
     }
+    /// Чи може поточний акаунт змінити роль target на next (None — додати або прибрати).
+    fn may_assign(&self, id: &str, target: Option<Role>, next: Option<Role>) -> Result<()> {
+        let below = |r: Option<Role>| !matches!(r, Some(Role::Owner | Role::Admin));
+        match self.universe(id)?.role {
+            Role::Owner => Ok(()),
+            Role::Admin if below(target) && below(next) => Ok(()),
+            _ => Err("Це може зробити лише власник всесвіту.".into()),
+        }
+    }
+    fn role_of(&self, id: &str, account: &str) -> Result<Option<Role>> {
+        Ok(self.members(id)?.into_iter().find(|m| m.id == account).map(|m| m.role))
+    }
     fn dir(&self, id: &str) -> Result<String> {
         self.app.query_row("SELECT dir FROM universes WHERE id = ?1", [id], |r| r.get(0)).map_err(err)
     }
@@ -647,7 +667,7 @@ impl Core {
         Ok(())
     }
     pub fn set_member(&mut self, id: &str, account: &str, role: Role) -> Result<()> {
-        self.owned(id)?;
+        self.may_assign(id, self.role_of(id, account)?, Some(role))?;
         if self.find_account_by_id(account)?.is_none() {
             return Err("Такого акаунта немає.".into());
         }
@@ -663,7 +683,7 @@ impl Core {
         self.refresh_role()
     }
     pub fn remove_member(&mut self, id: &str, account: &str) -> Result<()> {
-        self.owned(id)?;
+        self.may_assign(id, self.role_of(id, account)?, None)?;
         self.keeps_owner(id, account)?;
         self.app.execute("DELETE FROM members WHERE universe_id = ?1 AND account_id = ?2", [id, account]).map_err(err)?;
         self.refresh_role()
@@ -801,6 +821,36 @@ mod tests {
         c.setting_set("u:x:vault", "\"C:/guest\"").unwrap();
         c.login("Власник", "1234", false).unwrap();
         assert!(c.settings().unwrap().iter().all(|(k, _)| k != "u:x:vault"), "налаштування не змішуються");
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn admin_manages_only_those_below() {
+        let dir = temp("admin");
+        let mut c = Core::open_at(&dir).unwrap();
+        let device = c.app_get("device").unwrap().unwrap();
+        let (owner, _) = c.register("Власник", "1234", false).unwrap();
+        let u = c.create_universe("Спільний", None).unwrap();
+        let (admin, _) = c.register("Адмін", "1234", false).unwrap();
+        let (guest, _) = c.register("Гість", "1234", false).unwrap();
+        c.login("Власник", "1234", false).unwrap();
+        c.set_member(&u.id, &admin.id, Role::Admin).unwrap();
+        c.login("Адмін", "1234", false).unwrap();
+        c.open_universe(&u.id).unwrap();
+        c.db(&u.id, true).unwrap().save(&[item("s1", r#"{"id":"s1"}"#)]).unwrap();
+        c.set_member(&u.id, &guest.id, Role::Editor).unwrap();
+        c.set_member(&u.id, &guest.id, Role::Viewer).unwrap();
+        assert!(c.set_member(&u.id, &guest.id, Role::Admin).is_err(), "не вище й не рівного собі");
+        assert!(c.set_member(&u.id, &admin.id, Role::Owner).is_err());
+        assert!(c.set_member(&u.id, &owner.id, Role::Viewer).is_err());
+        assert!(c.remove_member(&u.id, &owner.id).is_err());
+        assert!(c.delete_universe(&u.id, "Спільний").is_err());
+        assert!(c.rename_universe(&u.id, "Інший").is_err());
+        c.remove_member(&u.id, &guest.id).unwrap();
+        c.login("Гість", "1234", false).unwrap();
+        assert!(c.set_member(&u.id, &guest.id, Role::Owner).is_err(), "чужий не додає себе сам");
+        drop(c);
+        assert_eq!(Core::open_at(&dir).unwrap().app_get("device").unwrap().unwrap(), device, "ідентифікатор комп'ютера сталий");
         std::fs::remove_dir_all(dir).ok();
     }
 

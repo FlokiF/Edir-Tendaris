@@ -19,6 +19,7 @@ import { Account, SettingsTransfer } from './AccountPage';
 import { Updates } from './UpdatesPage';
 import BackupsPage from './BackupsPage';
 import SyncPage from './SyncPage';
+import { ModulesSettings, hasModules, useModules } from './Modules';
 import ObsidianPage from './ObsidianPage';
 import { Categories } from './Library';
 import { useNav } from './Sidebar';
@@ -78,11 +79,13 @@ const GROUPS: [Group, string, string][] = [
   ['buttons', 'Звуки кнопок', 'Кнопки, вибір зі списку, перемикачі.'],
   ['interface', 'Звуки інтерфейсу', 'Меню, вікна, перехід між розділами, переміщення вкладок.'],
   ['saves', 'Звуки збереження та підтвердження', 'Новий запис, збережений текст, видалення, помилка.'],
-  ['typing', 'Звук набору тексту', 'Тихе перо в довгих текстах: описах, біографіях, історіях. Під час вставлення мовчить.'],
+  ['typing', 'Звук написання', 'Перо по пергаменту, поки ви пишете. Вставлений блок тексту — один штрих.'],
+  ['erasing', 'Звук стирання', 'М’яке зішкрібання чорнила, коли ви видаляєте текст.'],
 ];
 const AREAS: [Area, string][] = [['menu', 'Головне меню'], ['realm', 'Державотворення й персонажі'], ['trees', 'Дерева родоводів'], ['myth', 'Міфологія та сутності'], ['history', 'Літопис та історія'], ['library', 'Бібліотека знань']];
 function Sounds() {
   const [on] = usePref('snd', true);
+  const [typing] = usePref('snd-typing', true);
   const [amb] = usePref('amb', false);
   const [context] = usePref('amb-context', true);
   const [scenes, setScenes] = usePref<Partial<Record<Area, Scene | 'off'>>>('amb-scenes', {});
@@ -94,8 +97,8 @@ function Sounds() {
       <Volume label="Загальна гучність" pref="snd-volume" initial={DEFAULT_VOLUME} disabled={!on} after={() => preview('pick')} />
       {GROUPS.map(([g, label, hint]) => (
         <div className="set-group" key={g}>
-          <Switch label={label} hint={hint} pref={GROUP_PREF[g]} initial={true} disabled={!on} />
-          <Volume label={`Гучність: ${label.toLocaleLowerCase('uk')}`} pref={VOLUME_PREF[g]} initial={DEFAULT_GROUP_VOLUME[g]} disabled={!on} after={() => preview(g === 'typing' ? 'quill1' : g === 'saves' ? 'confirm' : g === 'interface' ? 'tab' : 'tap')} />
+          <Switch label={label} hint={hint} pref={GROUP_PREF[g]} initial={g === 'erasing' ? typing : true} disabled={!on} />
+          <Volume label={`Гучність: ${label.toLocaleLowerCase('uk')}`} pref={VOLUME_PREF[g]} initial={DEFAULT_GROUP_VOLUME[g]} disabled={!on} after={() => preview(g === 'typing' ? 'quill1' : g === 'erasing' ? 'erase1' : g === 'saves' ? 'confirm' : g === 'interface' ? 'tab' : 'tap')} />
           <div className="samples" data-silent aria-label={`Прослухати: ${label}`}>
             {(Object.keys(SOUNDS) as SoundName[]).filter((n) => SOUNDS[n].group === g).map((n) => <button key={n} className="chip toggle" onClick={() => preview(n)}><Icon name="sound" size={13} /> {SOUNDS[n].label}</button>)}
           </div>
@@ -242,14 +245,15 @@ function World() {
   );
 }
 
-const CATEGORIES: { id: string; icon: IconName; title: string; about: string; open?: boolean; needsWorld?: boolean; body: (p: { world: boolean }) => React.ReactElement }[] = [
+const CATEGORIES: { id: string; icon: IconName; title: string; about: string; open?: boolean; needsWorld?: boolean; when?: () => boolean; body: (p: { world: boolean }) => React.ReactElement }[] = [
   { id: 'look', icon: 'look', title: 'Зовнішній вигляд', about: 'Тема, кольори, масштаб, анімації.', open: true, body: Look },
-  { id: 'sounds', icon: 'sound', title: 'Звуки та атмосфера', about: 'Гучність, групи звуків, звук набору, фон для розділів.', body: Sounds },
+  { id: 'sounds', icon: 'sound', title: 'Звуки та атмосфера', about: 'Гучність, групи звуків, перо й стирання, фон для розділів.', body: Sounds },
   { id: 'nav', icon: 'nav', title: 'Навігація', about: 'Порядок вкладок і груп, бічна панель, що відкривати після входу.', body: Navigation },
   { id: 'world', icon: 'world', title: 'Цей всесвіт', about: 'Назва, опис, літочислення, розділи, власні категорії.', needsWorld: true, body: World },
   { id: 'data', icon: 'data', title: 'Дані та збереження', about: 'Стан збереження, резервні копії, відновлення, кошик, журнал змін.', body: Data },
   { id: 'sync', icon: 'sync', title: 'Синхронізація', about: 'Папка обміну, стан, конфлікти.', body: ({ world }) => (world ? <SyncPage /> : <Closed />) },
   { id: 'obsidian', icon: 'obsidian', title: 'Obsidian', about: 'Підключення Vault, експорт, імпорт.', body: ({ world }) => (world ? <ObsidianPage /> : <Closed />) },
+  { id: 'modules', icon: 'module', title: 'Доповнення', about: 'Встановлені доповнення, їхні дозволи та дані.', when: hasModules, body: () => <ModulesSettings /> },
   { id: 'account', icon: 'account', title: 'Акаунт', about: 'Нікнейм, пароль, хмарні папки, вихід.', body: () => <Account /> },
   { id: 'updates', icon: 'update', title: 'Оновлення програми', about: 'Версія, перевірка оновлень, історія версій.', body: () => <Updates /> },
   { id: 'system', icon: 'system', title: 'Система', about: 'Мова, пристрій, відомості про програму.', body: System },
@@ -268,6 +272,7 @@ function Category({ id, icon, title, about, open = false, world, body: Body }: (
 /** focus — категорія, яку треба розгорнути й показати (старі адреси: sync, backups, obsidian, account, updates). */
 export default function SettingsPage({ focus = '' }: { focus?: string }) {
   const world = session.phase === 'ready';
+  useModules();
   useEffect(() => {
     if (!focus) return;
     setPref(`fold:settings.${focus}`, true);
@@ -279,7 +284,7 @@ export default function SettingsPage({ focus = '' }: { focus?: string }) {
     events.forEach((n) => window.addEventListener(n, stop, true));
     return () => { stop(); events.forEach((n) => window.removeEventListener(n, stop, true)); };
   }, [focus]);
-  const shown = CATEGORIES.filter((c) => world || !c.needsWorld);
+  const shown = CATEGORIES.filter((c) => (world || !c.needsWorld) && (!c.when || c.when()));
   const jump = (id: string) => {
     const el = document.getElementById(`set-${id}`) as HTMLDetailsElement | null;
     if (!el) return;

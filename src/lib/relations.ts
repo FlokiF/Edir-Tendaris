@@ -45,6 +45,8 @@ export function artifactsOf(id: string): { artifact: Entity; step: Entity }[] {
 export function dependents(e: Entity): number {
   const ids = new Set([...mentions(e).map((x) => x.id), ...relatedTo(e.id).map((x) => x.other.id), ...artifactsOf(e.id).map((x) => x.artifact.id)]);
   for (const k of list('kin')) if (k.a === e.id || k.b === e.id) ids.add(k.a === e.id ? k.b : k.a);
+  const mark = `/${e.id}`;
+  for (const d of list('mod')) if (String(d.origin?.ref || '').endsWith(mark)) ids.add(d.id);
   ids.delete('');
   return ids.size;
 }
