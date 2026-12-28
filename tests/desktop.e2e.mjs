@@ -76,11 +76,11 @@ await run(async (start) => {
   await a.button('Вертикально');
   check('вертикальний режим атласу', await a.has('//*[local-name()="svg" and @data-dir="v"]'));
   await a.shot('atlas-v');
-  await a.button('✕ Закрити');
+  await a.button('Закрити');
   check('атлас закривається', !(await a.has('//*[contains(@class,"atlas-view")]', 300)));
 
   await a.go('updates');
-  check('сторінка оновлень показує версію', (await a.text()).includes('1.2.0'));
+  check('сторінка оновлень показує версію', (await a.text()).includes('1.3.0'));
   await a.shot('updates');
   check('без налаштованої адреси сторінка чесно повідомляє про це', (await a.text()).includes('сервер оновлень не налаштовано') && await a.has('//button[normalize-space(.)="Перевірити оновлення" and @disabled]'));
 
@@ -168,6 +168,8 @@ await run(async (start) => {
 
   // Закриття вікна одразу після набору тексту: правка має дописатися, а вікно закритися.
   await a.go('options');
+  await a.click('//*[@data-fold="settings.world"]/summary');
+  await sleep(400);
   await a.field('Назва вашого всесвіту', 'Закрито одразу');
   await a.js('window.__TAURI_INTERNALS__.invoke("plugin:window|close", { label: "main" })').catch(() => {});
   await sleep(1500);

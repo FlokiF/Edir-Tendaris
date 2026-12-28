@@ -3,7 +3,7 @@
 // Порівнюються версії окремих записів, а не файл бази.
 import { attachmentsOf } from './richtext';
 import { backend, type Attachment } from './backend';
-import { settings, setSetting, allRaw, applyRemote, flush, onChange, status, loadAttachment, universe, canEdit, keepNewFields, projectName, FILE_SCHEMA } from './store';
+import { settings, setSetting, allRaw, applyRemote, flush, onChange, status, loadAttachment, universe, canEdit, keepNewFields, projectName, poke, FILE_SCHEMA } from './store';
 import { normalize, type Entity, type Kind } from './model';
 
 export const SYNC_GROUPS: { id: string; label: string; kinds: Kind[] }[] = [
@@ -11,6 +11,9 @@ export const SYNC_GROUPS: { id: string; label: string; kinds: Kind[] }[] = [
   { id: 'people', label: 'Персонажі, родини та династії', kinds: ['character', 'kin', 'dynasty', 'reign'] },
   { id: 'culture', label: 'Релігії та народи', kinds: ['religion', 'people'] },
   { id: 'world', label: 'Географія та організації', kinds: ['place', 'org', 'holding'] },
+  { id: 'myth', label: 'Пантеон, сутності та артефакти', kinds: ['god', 'creature', 'artifact', 'possession'] },
+  { id: 'terms', label: 'Термінологія', kinds: ['term'] },
+  { id: 'rels', label: 'Зв’язки між записами', kinds: ['rel'] },
   { id: 'custom', label: 'Власні категорії', kinds: ['category', 'record'] },
 ];
 const BASE = 'EdirTendaris';
@@ -49,6 +52,7 @@ export async function syncNow(): Promise<{ taken: number; conflicts: number } | 
   syncState.running = true;
   syncState.error = '';
   syncState.message = 'Синхронізую…';
+  poke();
   try {
     await flush();
     const include = allowed();

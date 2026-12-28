@@ -4,7 +4,10 @@ import { list, get, create, nameOf, attachmentUrl, loadAttachment, project } fro
 import { kinList, familyOf } from '../lib/kin';
 import { layoutTree, lineage, type ParentEdge, type Couple } from '../lib/tree';
 import { parseYear, ticks, eraAt, type Era } from '../lib/dates';
-import { Empty, go, usePref } from '../ui';
+import { Empty, go, hrefFor, usePref } from '../ui';
+import { KIN_KINDS, type Kind } from '../lib/model';
+import { GodForm } from './WorldForms';
+import Icon from './Icon';
 import Canvas from './Canvas';
 import { CharacterForm } from '../entities';
 import Select from './Select';
@@ -12,9 +15,11 @@ import Plate, { plateBox, useFontsReady, useSheets } from './Plate';
 
 const lifeDates = (c: any) => [c.born?.trim(), c.died?.trim()].filter(Boolean).join(' — ');
 
-function treeData(rootId: string, dynastyId: string) {
+function treeData(kind: Kind, rootId: string, dynastyId: string) {
   const kin = kinList();
-  let chars = list('character');
+  // Родичі іншого виду (бог — батько героя) стоять у тому самому дереві.
+  const near = new Set(kin.flatMap((k) => (k.a && get(k.a)!.kind !== get(k.b)!.kind ? [k.a, k.b] : [])));
+  let chars = [...list(kind), ...KIN_KINDS.filter((k) => k !== kind).flatMap((k) => list(k)).filter((e) => near.has(e.id))];
   if (dynastyId) {
     const d = get(dynastyId);
     const core = new Set<string>([...(d?.memberIds || []), d?.founderId].filter(Boolean));
@@ -45,7 +50,10 @@ function treeData(rootId: string, dynastyId: string) {
   return { chars, edges, couples };
 }
 
-export default function FamilyTree({ rootId }: { rootId?: string }) {
+export default function FamilyTree({ rootId, kind = 'character' }: { rootId?: string; kind?: Kind }) {
+  const gods = kind === 'god';
+  const route = gods ? 'gtree' : 'tree';
+  const newLabel = gods ? 'Нове божество' : 'Новий персонаж';
   useFontsReady();
   const [dynasty, setDynasty] = useState('');
   const [selected, setSelected] = useState('');
@@ -57,13 +65,13 @@ export default function FamilyTree({ rootId }: { rootId?: string }) {
   const [collapsedList, setCollapsed] = usePref<string[]>('tree-collapsed', []);
   const collapsed = new Set(collapsedList);
   const eras: Era[] = project()?.eras || [];
-  const { chars, edges, couples } = treeData(rootId || '', dynasty);
+  const { chars, edges, couples } = treeData(kind, rootId || '', dynasty);
   const sheets = useSheets() && light;
   const sheetOf = (c: any) => { const r = portraits && c.portraitId ? 17 : 4.5; return { name: nameOf(c), lines: [String(c.titles || '').split('\n')[0]], r, textAt: r + 9 }; };
   const boxes = sheets ? Object.fromEntries(chars.map((c) => [c.id, plateBox(sheetOf(c))])) : undefined;
   const layout = useMemo(() => layoutTree(
-    chars.map((c) => ({ id: c.id, name: nameOf(c), sub: String(c.titles || '').split('\n')[0], year: parseYear(c.born, eras) })),
-    edges, couples, { byYear, collapsed, boxes },
+    chars.map((c) => ({ id: c.id, name: nameOf(c), sub: String(c.titles || '').split('\n')[0], year: parseYear(c.born || '', eras) })),
+    edges, couples, { byYear: byYear && !gods, collapsed, boxes },
   ), [JSON.stringify([chars.map((c) => [c.id, c.name, c.titles, c.born]), edges, couples, byYear, collapsedList, eras, boxes])]);
 
   useEffect(() => { chars.forEach((c) => void loadAttachment(c.portraitId)); }, [chars.map((c) => c.portraitId).join()]);
@@ -88,18 +96,18 @@ export default function FamilyTree({ rootId }: { rootId?: string }) {
     <div className={`tree-page ${selectedChar ? 'with-drawer' : ''}`}>
       <div className="tree-main">
         <div className="toolbar">
-          <button className="btn primary" onClick={() => setSelected(create('character'))}>Новий персонаж</button>
-          <Select aria-label="Показати родину персонажа" value={rootId || ''} onChange={(e) => { setDynasty(''); go(e.target.value ? `tree-${e.target.value}` : 'tree'); }}>
-            <option value="">Усі персонажі</option>
-            {list('character').map((c) => <option key={c.id} value={c.id}>Родина: {nameOf(c)}</option>)}
+          <button className="btn primary" onClick={() => setSelected(create(kind))}><Icon name="add" size={16} /> {newLabel}</button>
+          <Select aria-label="Показати родину персонажа" value={rootId || ''} onChange={(e) => { setDynasty(''); go(e.target.value ? `${route}-${e.target.value}` : route); }}>
+            <option value="">{gods ? 'Увесь пантеон' : 'Усі персонажі'}</option>
+            {list(kind).map((c) => <option key={c.id} value={c.id}>Родина: {nameOf(c)}</option>)}
           </Select>
-          {list('dynasty').length > 0 && (
+          {!gods && list('dynasty').length > 0 && (
             <Select aria-label="Фільтр за династією" value={dynasty} onChange={(e) => setDynasty(e.target.value)}>
               <option value="">Усі династії</option>
               {list('dynasty').map((d) => <option key={d.id} value={d.id}>{nameOf(d)}</option>)}
             </Select>
           )}
-          <label className="check"><input type="checkbox" checked={byYear} onChange={(e) => setByYear(e.target.checked)} /> за роками народження</label>
+          {!gods && <label className="check"><input type="checkbox" checked={byYear} onChange={(e) => setByYear(e.target.checked)} /> за роками народження</label>}
           <label className="check"><input type="checkbox" checked={portraits} onChange={(e) => setPortraits(e.target.checked)} /> портрети</label>
           <div className="seg" role="group" aria-label="Тло дерева">
             <button aria-pressed={light} onClick={() => setLight(true)}>Пергамент</button>
@@ -108,8 +116,8 @@ export default function FamilyTree({ rootId }: { rootId?: string }) {
           {collapsedList.length > 0 && <button className="btn ghost" onClick={() => setCollapsed([])}>Розгорнути все</button>}
         </div>
         {!chars.length ? (
-          <Empty title="Дерево ще порожнє"><p>Створіть першого персонажа, а батьків, партнерів і дітей додавайте з його картки просто тут.</p>
-            <button className="btn primary" onClick={() => setSelected(create('character'))}>Створити персонажа</button></Empty>
+          <Empty title="Дерево ще порожнє"><p>{gods ? 'Створіть перше божество' : 'Створіть першого персонажа'}, а батьків, партнерів і дітей додавайте з його картки просто тут.</p>
+            <button className="btn primary" onClick={() => setSelected(create(kind))}>{gods ? 'Створити божество' : 'Створити персонажа'}</button></Empty>
         ) : (
           <Canvas width={layout.width} height={layout.height} zoom={zoom} setZoom={setZoom} ruler={ruler} className={`tree ${light ? 'parchment' : ''} ${chars.length > 250 ? 'calm' : ''}`}
             focus={layout.nodes.find((n) => n.id === selected) || null}>
@@ -167,10 +175,10 @@ export default function FamilyTree({ rootId }: { rootId?: string }) {
           <div className="drawer-body" key={selectedChar.id}>
             <div className="row">
               {familyOf(selectedChar.id).children.length > 0 && <button className="btn small" onClick={() => toggle(selectedChar.id)}>{collapsed.has(selectedChar.id) ? 'Розгорнути нащадків' : 'Згорнути нащадків'}</button>}
-              <button className="btn small ghost" onClick={() => go(`chars-${selectedChar.id}`)}>Відкрити сторінку персонажа</button>
-              <button className="btn small ghost" onClick={() => go(`tree-${selectedChar.id}`)}>Лише ця родина</button>
+              <button className="btn small ghost" onClick={() => go(hrefFor(selectedChar))}>{selectedChar.kind === 'god' ? 'Відкрити сторінку божества' : 'Відкрити сторінку персонажа'}</button>
+              <button className="btn small ghost" onClick={() => go(`${route}-${selectedChar.id}`)}>Лише ця родина</button>
             </div>
-            <CharacterForm c={selectedChar} kinFirst />
+            {selectedChar.kind === 'god' ? <GodForm e={selectedChar} kinFirst /> : <CharacterForm c={selectedChar} kinFirst />}
           </div>
         </aside>
       )}

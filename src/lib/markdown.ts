@@ -4,12 +4,14 @@ import { get, list, alive, nameOf, project } from './store';
 import { familyOf, parentRole } from './kin';
 import { ownerIds, placeIdsOf, holdingsOfPlace, capitalOf } from './geo';
 import { parseYear } from './dates';
-import type { Entity, Kind } from './model';
+import { CARD_KINDS, type Entity, type Kind } from './model';
+import { relatedTo, journeyOf, ownerName } from './relations';
 
-export const EXPORT_KINDS: Kind[] = ['state', 'character', 'dynasty', 'religion', 'people', 'event', 'period', 'place', 'conflict', 'org', 'record'];
+export const EXPORT_KINDS = CARD_KINDS;
 export const FOLDERS: Partial<Record<Kind, string>> = {
   state: 'Держави', character: 'Персонажі', dynasty: 'Династії', religion: 'Релігії', people: 'Народи', event: 'Події',
   period: 'Періоди', place: 'Географія', conflict: 'Війни', org: 'Організації', record: 'Інше',
+  god: 'Пантеон', creature: 'Сутності', artifact: 'Артефакти', term: 'Термінологія',
 };
 
 export const safeName = (s: string) => (s || '').replace(/[\[\]#^|\\/:*?"<>\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+|\.+$/g, '').slice(0, 90).trim();
@@ -186,6 +188,23 @@ export function entityNote(e: Entity, names = noteNames(), details = true): { te
     case 'org': body = w.body([w.item('Інші назви', e.altNames), w.item('Тип', e.type), w.item('Засновано', e.founded), w.item('Припинила існування', e.dissolved),
       w.item('Очільники', w.links(e.leaderIds)), w.item('Члени', w.links(e.memberIds)), w.item('Держави', w.links(e.stateIds)), w.item('Місця', w.links(e.placeIds))],
       [w.block('Опис', e.desc), w.block('Нотатки', e.notes)]); break;
+    case 'god': { const f = familyOf(e.id); const kinNames = (xs: { other: Entity | null }[]) => xs.map((x) => (x.other ? w.link(x.other) : 'невідомий')).join(', ');
+      body = w.body([w.item('Інші імена', e.altNames), w.item('Титули', e.titles), w.item('Стать', e.gender), w.item('Форма існування', e.form), w.item('Сфера впливу', e.domain),
+        w.item('Символи', e.symbols), w.item('Батьки', kinNames(f.parents)), w.item('Партнери', kinNames(f.partners)), w.item('Діти', kinNames(f.children))],
+      [w.block('Походження', e.origin), w.block('Біографія', e.bio), w.block('Нотатки', e.notes)]); break; }
+    case 'creature': body = w.body([w.item('Інші назви', e.altNames), w.item('Тип', e.type), w.item('Класифікація', e.classification), w.item('Розумність', e.mind), w.item('Тривалість життя', e.lifespan)],
+      [w.block('Походження', e.origin), w.block('Зовнішність', e.look), w.block('Здібності', e.abilities), w.block('Слабкості', e.weaknesses), w.block('Середовище проживання', e.habitat),
+        w.block('Географічне поширення', e.spread), w.block('Історія', e.history), w.block('Нотатки', e.notes)]); break;
+    case 'artifact': {
+      const path = journeyOf(e.id).map((p, i) => `${i + 1}. ${[get(p.ownerId) ? w.link(get(p.ownerId)!) : ownerName(p) || 'невідомий власник', get(p.placeId) && w.link(get(p.placeId)!), [p.start, p.end].filter(Boolean).join(' — '), p.how].filter(Boolean).join(', ')}`).join('\n');
+      body = w.body([w.item('Інші назви', e.altNames), w.item('Тип', e.type), w.item('Матеріал', e.material), w.item('Час створення', e.start), w.item('Творець', w.links(e.creatorIds)),
+        w.item('Місце створення', w.links([e.originPlaceId])), w.item('Де зараз', [w.links([e.placeId]), e.whereabouts.trim()].filter(Boolean).join(', '))],
+      [path ? `**Історія володіння:**\n\n${path}` : '', w.block('Походження', e.origin), w.block('Магічні властивості', e.magic), w.block('Здібності', e.abilities),
+        w.block('Обмеження та небезпеки', e.dangers), w.block('Історія', e.history), w.block('Нотатки', e.notes)]);
+      break;
+    }
+    case 'term': body = w.body([w.item('Інші написання', e.altNames), w.item('Категорія', e.type), w.item('Вимова', e.pronunciation), w.item('Мова', e.lang), w.item('Частина мови', e.pos)],
+      [w.block('Визначення', e.definition), w.block('Походження слова', e.etymology), w.block('Нотатки', e.notes)]); break;
     case 'record': {
       const cat = get(e.categoryId);
       const defs = (cat?.fields || []) as { id: string; label: string; long: boolean }[];
@@ -194,6 +213,9 @@ export function entityNote(e: Entity, names = noteNames(), details = true): { te
       break;
     }
   }
+  // Розділ з'являється лише там, де є зв'язки, тож нотатки, записані раніше, не змінюються.
+  const related = relatedTo(e.id);
+  if (related.length) body += `\n\n**Пов’язані записи:**\n\n${related.map(({ rel, other }) => `- ${w.link(other)}${rel.label ? ` — ${rel.label}` : ''}`).join('\n')}`;
   return toObsidian(`# ${nameOf(e).replace(/\n/g, ' ')}\n\n${body}`.trimEnd() + '\n', names);
 }
 

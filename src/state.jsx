@@ -10,6 +10,8 @@ import Atlas from './views/Atlas';
 import { moving } from './lib/motion';
 import Extras from './views/Extras';
 import Fold from './views/Fold';
+import Related from './views/Related';
+import { dependents } from './lib/relations';
 import { StateGeography, CapitalField } from './views/Geo';
 import { placeIdsOf, capitalName, capitalOf } from './lib/geo';
 const { useState } = React;
@@ -25,7 +27,7 @@ export function createState() {
 
 async function deleteState(s) {
   const n = list('event').filter((e) => e.stateId === s.id).length;
-  if (!(await confirmBox({ title: `Видалити державу «${nameOf(s)}»?`, text: `Вона потрапить у кошик разом зі своєю хронологією (подій: ${n}) і зв’язками. З кошика все можна повернути.` }))) return;
+  if (!(await confirmBox({ title: `Видалити державу «${nameOf(s)}»?`, text: `Вона потрапить у кошик разом зі своєю хронологією (подій: ${n}) і зв’язками. З кошика все можна повернути.${dependents(s) ? ` Інших записів, що згадують її: ${dependents(s)}; вони залишаться.` : ''}` }))) return;
   trash(s.id);
   go('states');
   toast('Державу перенесено в кошик', { label: 'Повернути', run: () => restore(s.id) });
@@ -122,6 +124,7 @@ function Info({ s }) {
         {f('history', 'Культура, особливості, історія', { long: true, rows: 12 })}
         {f('notes', 'Додаткові нотатки', { long: true })}
       </Section>
+      <Related e={s} />
       <Extras entity={s} />
       <div className="row end"><button className="btn danger ghost" onClick={() => deleteState(s)}>Видалити державу</button></div>
     </div>

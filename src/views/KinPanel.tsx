@@ -1,9 +1,10 @@
 // Родинні зв'язки персонажа: перегляд, редагування та створення родичів на місці.
+import Icon from './Icon';
 import React, { useState } from 'react';
 import { list, get, patch, nameOf } from '../lib/store';
 import { familyOf, addParent, addPartner, addSibling, removeKin, parentRole, roleByGender, type Rel } from '../lib/kin';
-import { PARENT_NATURE, PARTNER_NATURE, PARTNER_ENDED, type Entity } from '../lib/model';
-import { go, toast, createNamed } from '../ui';
+import { PARENT_NATURE, PARTNER_NATURE, PARTNER_ENDED, KIN_KINDS, KIND_LABEL, type Entity } from '../lib/model';
+import { go, hrefFor, toast, createNamed } from '../ui';
 import Select from './Select';
 
 type Mode = 'parent' | 'partner' | 'child' | 'sibling';
@@ -15,15 +16,16 @@ function AddForm({ c, mode, close }: { c: Entity; mode: Mode; close: () => void 
   const [role, setRole] = useState('');
   const [other, setOther] = useState('');
   const partners = familyOf(c.id).partners.map((p) => p.other).filter(Boolean) as Entity[];
-  const people = list('character').filter((x) => x.id !== c.id);
+  const people = [...list(c.kind), ...KIN_KINDS.filter((k) => k !== c.kind).flatMap((k) => list(k))].filter((x) => x.id !== c.id);
+  const shown = (p: Entity) => (p.kind === c.kind ? nameOf(p) : `${nameOf(p)} (${KIND_LABEL[p.kind].toLocaleLowerCase('uk')})`);
   const unknown = who === '?';
   const chosen = who && !unknown ? get(who) : null;
   const save = async () => {
     // Вибір «батько» чи «мати» задає стать самої людини, а не окрему властивість зв'язку.
     const gender = role === 'Батько' ? 'Чоловік' : role === 'Мати' ? 'Жінка' : '';
-    const target: string = unknown ? '' : who || await createNamed('character', name, { gender: mode === 'parent' ? gender : '' });
+    const target: string = unknown ? '' : who || await createNamed(c.kind, name, { gender: mode === 'parent' ? gender : '' });
     if (!unknown && !target) return; // створення скасовано
-    if (target === c.id) return toast('Це той самий персонаж.');
+    if (target === c.id) return toast('Це той самий запис.');
     const relative = target ? get(target) : null;
     if (mode === 'parent' && relative && !relative.gender && gender) patch(relative.id, { gender });
     let error: string | null = null;
@@ -47,21 +49,21 @@ function AddForm({ c, mode, close }: { c: Entity; mode: Mode; close: () => void 
         <div className="field">
           <label htmlFor="kin-who">Хто</label>
           <Select id="kin-who" value={who} onChange={(e) => setWho(e.target.value)}>
-            <option value="">Новий персонаж</option>
+            <option value="">{c.kind === 'god' ? 'Нове божество' : 'Новий персонаж'}</option>
             {mode === 'parent' && <option value="?">Невідомий</option>}
-            {people.map((p) => <option key={p.id} value={p.id}>{nameOf(p)}</option>)}
+            {people.map((p) => <option key={p.id} value={p.id}>{shown(p)}</option>)}
           </Select>
         </div>
         {who === '' && (
           <div className="field">
-            <label htmlFor="kin-name">Ім’я нового персонажа</label>
+            <label htmlFor="kin-name">{c.kind === 'god' ? 'Ім’я нового божества' : 'Ім’я нового персонажа'}</label>
             <input id="kin-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && name.trim()) void save(); }} />
           </div>
         )}
         {mode === 'parent' && (chosen?.gender ? (
           <div className="field">
             <span className="lbl">Ким є</span>
-            <span className="muted">{roleByGender(chosen.gender) || 'Батько/мати'} — за статтю персонажа</span>
+            <span className="muted">{roleByGender(chosen.gender) || 'Батько/мати'}</span>
           </div>
         ) : (
           <div className="field">
@@ -77,7 +79,7 @@ function AddForm({ c, mode, close }: { c: Entity; mode: Mode; close: () => void 
               <option value="">не вказувати</option>
               <option value="?">Невідомий</option>
               {partners.map((p) => <option key={p.id} value={p.id}>{nameOf(p)}</option>)}
-              {people.filter((p) => !partners.some((x) => x.id === p.id)).map((p) => <option key={p.id} value={p.id}>{nameOf(p)}</option>)}
+              {people.filter((p) => !partners.some((x) => x.id === p.id)).map((p) => <option key={p.id} value={p.id}>{shown(p)}</option>)}
             </Select>
           </div>
         )}
@@ -100,7 +102,7 @@ function AddForm({ c, mode, close }: { c: Entity; mode: Mode; close: () => void 
 }
 
 const Who = ({ r }: { r: Rel }) => r.other
-  ? <button className="linklike name" onClick={() => go(`chars-${r.other!.id}`)}>{nameOf(r.other)}</button>
+  ? <button className="linklike name" onClick={() => go(hrefFor(r.other!))}>{nameOf(r.other)}</button>
   : <span className="muted name">Невідомий</span>;
 
 function Pick({ rec, field, options, label, empty }: { rec: Entity; field: string; options: string[]; label: string; empty: string }) {
@@ -145,7 +147,7 @@ export default function KinPanel({ c }: { c: Entity }) {
           <Role r={r} />
           <Pick rec={r.rec!} field="nature" options={PARENT_NATURE} label="Вид спорідненості" empty="вид?" />
           <label className="check"><input type="checkbox" checked={!!r.rec!.legit} onChange={(e) => patch(r.rec!.id, { legit: e.target.checked ? 'Позашлюбна' : '' })} /> позашлюбна дитина</label>
-          <button className="chip-x" aria-label="Прибрати зв’язок" onClick={() => remove(r)}>×</button>
+          <button className="chip-x" aria-label="Прибрати зв’язок" onClick={() => remove(r)}><Icon name="close" size={13} /></button>
         </div>
       ))} />
       <Group title="Партнери та шлюби" m="partner" add="Додати партнера" rows={f.partners.map((r) => (
@@ -155,7 +157,7 @@ export default function KinPanel({ c }: { c: Entity }) {
           <input aria-label="Початок союзу" placeholder="з (дата)" value={r.rec!.start} onChange={(e) => patch(r.rec!.id, { start: e.target.value })} />
           <input aria-label="Кінець союзу" placeholder="до (дата)" value={r.rec!.end} onChange={(e) => patch(r.rec!.id, { end: e.target.value })} />
           <Pick rec={r.rec!} field="ended" options={PARTNER_ENDED} label="Чим завершився" empty="триває або невідомо" />
-          <button className="chip-x" aria-label="Прибрати зв’язок" onClick={() => remove(r)}>×</button>
+          <button className="chip-x" aria-label="Прибрати зв’язок" onClick={() => remove(r)}><Icon name="close" size={13} /></button>
         </div>
       ))} />
       <Group title="Діти" m="child" add="Додати дитину" rows={f.children.map((r) => (
@@ -163,13 +165,13 @@ export default function KinPanel({ c }: { c: Entity }) {
           <Who r={r} />
           <Pick rec={r.rec!} field="nature" options={PARENT_NATURE} label="Вид спорідненості" empty="вид?" />
           <span className="muted">{familyOf(r.other!.id).parents.filter((p) => p.other?.id !== c.id).map((p) => (p.other ? nameOf(p.other) : 'невідомий')).join(', ')}</span>
-          <button className="chip-x" aria-label="Прибрати зв’язок" onClick={() => remove(r)}>×</button>
+          <button className="chip-x" aria-label="Прибрати зв’язок" onClick={() => remove(r)}><Icon name="close" size={13} /></button>
         </div>
       ))} />
       <Group title="Брати та сестри" m="sibling" add="Додати вручну" rows={f.siblings.map((r) => (
         <div className="kin-row" key={r.other!.id}>
           <Who r={r} /><span className="muted">{r.note}</span>
-          {r.rec && <button className="chip-x" aria-label="Прибрати зв’язок" onClick={() => remove(r)}>×</button>}
+          {r.rec && <button className="chip-x" aria-label="Прибрати зв’язок" onClick={() => remove(r)}><Icon name="close" size={13} /></button>}
         </div>
       ))} />
     </div>

@@ -4,11 +4,12 @@ import { backend, type Account, type Universe } from './backend';
 import { boot, flush, status, canEdit, onChange, projectName, project, setProject, backupText, keepNewFields, parseBackup, accountKey } from './store';
 import { loadPrefs, migrateOldPrefs, getPref } from './prefs';
 import { applyLook } from './look';
-import { hush, startAmbient } from './sounds';
+import { hush, startAmbient, openArea } from './sounds';
+import { areaOf } from './sections';
 import { syncState, findShared, type Shared } from './sync';
 import { migrate110 } from './migrate';
 import { adoptLegacy } from './geo';
-import { upgrade111 } from './upgrade';
+import { upgrade111, upgrade130 } from './upgrade';
 
 export type Phase = 'loading' | 'auth' | 'menu' | 'ready' | 'error';
 export const session = {
@@ -49,11 +50,12 @@ export async function start() {
     const last = !menuAsked() && has('pref:start') === '"last"' ? has('lastUniverse') : '';
     const wanted = auth.opened || last;
     const target = session.universes.find((u) => u.id === wanted && !u.archived);
-    if (!target) { loadPrefs(all, ''); applyScale(); startAmbient(auth.current.id); session.phase = 'menu'; emit(); return; }
+    if (!target) { loadPrefs(all, ''); applyScale(); openArea('menu'); startAmbient(auth.current.id); session.phase = 'menu'; emit(); return; }
     const open = await backend.library.open(target.id);
     session.universe = open;
     loadPrefs(all, open.uid);
     applyScale();
+    openArea(areaOf(location.hash.slice(1) || 'home') || 'realm');
     startAmbient(auth.current.id);
     note(open.id, 'opened', Date.now());
     await boot(open);
@@ -61,6 +63,7 @@ export async function start() {
     await migrate110();
     adoptLegacy();
     await upgrade111();
+    await upgrade130();
     // Записи зі старих копій чи пристроїв з’являються й пізніше (синхронізація, імпорт).
     let timer: ReturnType<typeof setTimeout> | undefined;
     onChange(() => { clearTimeout(timer); timer = setTimeout(() => adoptLegacy(), 500); });

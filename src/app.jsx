@@ -1,17 +1,19 @@
 // Оболонка: бічне меню, маршрути, вкладки розділів, стан збереження.
 import { plainText } from './lib/richtext';
 import React, { useState, useEffect, useRef, useSyncExternalStore } from 'react';
-import { useStore, list, get, nameOf, status, project, projectName, settings, canEdit, LINK_TYPES } from './lib/store';
-import { session, onSession, sessionVersion, signOut, toMenu } from './lib/session';
-import { updateState, onUpdate, updateVersion } from './lib/updater';
+import { useStore, list, get, nameOf, status, canEdit, LINK_TYPES } from './lib/store';
+import { sectionOf, areaOf } from './lib/sections';
+import { setArea } from './lib/sounds';
+import Sidebar from './views/Sidebar';
+import { Indicators, SettingsButton } from './views/Indicators';
+import { AnnalsPage, ChroniclesPage, LexiconPage, OwnPage } from './views/Library';
+import { session, onSession, sessionVersion, signOut } from './lib/session';
 import AuthScreen from './views/Auth';
-import UniversesPage, { ROLE_LABEL } from './views/UniversesPage';
-import AccountPage from './views/AccountPage';
-import UpdatesPage from './views/UpdatesPage';
+import UniversesPage from './views/UniversesPage';
 import MainMenu from './views/MainMenu';
 import AmbientButton from './views/AmbientButton';
 import Icon from './views/Icon';
-import { useRoute, go, oops, Overlays, Empty } from './ui';
+import { useRoute, go, Overlays, Empty } from './ui';
 import { StatePage, createState } from './state';
 import { EventSearch, eventsOf } from './timeline';
 import { Graph, LinkEditor, NewLink, liveLinks } from './genealogy';
@@ -21,9 +23,6 @@ import SearchPage from './views/SearchPage';
 import FamilyTree from './views/FamilyTree';
 import DynastyTree from './views/DynastyTree';
 import Atlas from './views/Atlas';
-import ObsidianPage from './views/ObsidianPage';
-import SyncPage from './views/SyncPage';
-import BackupsPage from './views/BackupsPage';
 import SettingsPage from './views/SettingsPage';
 import Select from './views/Select';
 
@@ -98,29 +97,12 @@ function BranchesPage() {
   );
 }
 
-// [ключ меню, назва, маршрути, вкладки]
-const MENU = [
-  ['home', 'Огляд всесвіту', ['home']],
-  ['states', 'Держави', ['states', 'branches', 's'], [['states', 'Картки'], ['branches', 'Гілки держав']]],
-  ['chars', 'Персонажі', ['chars', 'tree'], [['chars', 'Картки'], ['tree', 'Сімейні дерева']]],
-  ['dyns', 'Династії', ['dyns', 'dtree'], [['dyns', 'Картки'], ['dtree', 'Династичні дерева']]],
-  ['rels', 'Релігії', ['rels']],
-  ['peoples', 'Народи', ['peoples']],
-  ['history', 'Історія', ['history', 'events', 'periods', 'wars'], [['history', 'Атлас часу'], ['events', 'Події'], ['periods', 'Періоди'], ['wars', 'Війни та конфлікти']]],
-  ['places', 'Географія', ['places']],
-  ['orgs', 'Організації', ['orgs']],
-];
-const TOOLS = [['obsidian', 'Obsidian'], ['sync', 'Синхронізація'], ['backups', 'Резервні копії'], ['options', 'Налаштування']];
-const COUNT = { states: 'state', chars: 'character', dyns: 'dynasty', rels: 'religion', peoples: 'people', places: 'place', orgs: 'org' };
-
-function SaveStatus() {
-  if (status.error) return <button className="status bad" onClick={() => go('backups')} title={status.error}>Не зберігається! Зробіть копію</button>;
-  return <span className={`status ${status.saving ? '' : 'ok'}`} role="status">{status.saving ? 'Зберігаю…' : 'Збережено на комп’ютері'}</span>;
-}
+/** Сторінки, які тепер є категоріями налаштувань. Старі адреси відкривають потрібну категорію. */
+const SETTINGS = { options: '', sync: 'sync', backups: 'data', obsidian: 'obsidian', account: 'account', updates: 'updates' };
+const STATE_TABS = [['states', 'Картки'], ['branches', 'Гілки держав']];
 
 function Shell() {
   useStore();
-  useSyncExternalStore(onUpdate, updateVersion);
   const route = useRoute();
   const [menu, setMenu] = useState(false);
   const [p0, p1, p2, p3] = route.split('-');
@@ -138,9 +120,7 @@ function Shell() {
     return () => window.removeEventListener('keydown', key);
   }, []);
 
-  const hidden = project()?.hidden || [];
-  const group = MENU.find((m) => m[2].includes(p0));
-  const conflicts = Object.keys(settings.conflicts).length;
+  const tabs = sectionOf(route)?.id === 'states' && p0 !== 's' ? STATE_TABS : null;
   let page;
   if (p0 === 's') page = <StatePage id={p1} tab={p2 || 'road'} eventId={p3} />;
   else if (p0 === 'states') page = <StatesPage />;
@@ -151,61 +131,33 @@ function Shell() {
   else if (p0 === 'dtree') page = <DynastyTree dynastyId={p1} />;
   else if (p0 === 'history') page = <Atlas onClose={() => go(back.current)} />;
   else if (p0 === 'search') page = <SearchPage />;
-  else if (p0 === 'obsidian') page = <ObsidianPage />;
-  else if (p0 === 'sync') page = <SyncPage />;
-  else if (p0 === 'backups') page = <BackupsPage />;
-  else if (p0 === 'options') page = <SettingsPage />;
+  else if (p0 in SETTINGS) page = <SettingsPage focus={SETTINGS[p0]} />;
+  else if (p0 === 'gtree') page = <FamilyTree key={`g${p1 || ''}`} rootId={p1} kind="god" />;
+  else if (p0 === 'annals') page = <AnnalsPage />;
+  else if (p0 === 'chronicles') page = <ChroniclesPage />;
+  else if (p0 === 'lexicon') page = <LexiconPage />;
+  else if (p0 === 'own') page = <OwnPage />;
   else if (p0 === 'universes') page = <UniversesPage />;
-  else if (p0 === 'account') page = <AccountPage />;
-  else if (p0 === 'updates') page = <UpdatesPage />;
   else page = <Overview />;
 
-  const states = list('state');
-  const nav = (key, label, current, extra) => (
-    <button key={key} className="nav" aria-current={current ? 'page' : undefined} onClick={() => { setMenu(false); go(key); }}>{label}{extra}</button>
-  );
+  useEffect(() => setArea(areaOf(route)), [route]);
   return (
     <div className={`shell ${canEdit() ? '' : 'readonly'}`}>
-      <nav className={`sidebar ${menu ? 'open' : ''}`} aria-label="Розділи">
-        <div className="brand"><span className="seal" aria-hidden="true" /><span>Едір - Тендаріс</span></div>
-        <button className="nav home-menu" onClick={() => void toMenu().catch(oops)}><span className="with-icon"><Icon name="menu" size={16} /> Головне меню</span></button>
-        <button className="world" aria-current={p0 === 'universes' ? 'page' : undefined} onClick={() => { setMenu(false); go('universes'); }} title="Усі всесвіти">
-          <span className="world-name">{projectName() || session.universe?.name}</span>
-          <span className="world-sub">{canEdit() ? 'усі всесвіти' : ROLE_LABEL.viewer}</span>
-        </button>
-        {MENU.filter(([k]) => !hidden.includes(k)).map(([k, label, routes]) => {
-          const n = COUNT[k] ? list(COUNT[k]).length : 0;
-          return (
-            <React.Fragment key={k}>
-              {nav(k, label, routes.includes(p0), n > 0 && <span className="count">{n}</span>)}
-              {k === 'states' && states.length > 0 && routes.includes(p0) && (
-                <div className="subnav">{states.map((s) => <button key={s.id} aria-current={p0 === 's' && p1 === s.id ? 'page' : undefined} onClick={() => { setMenu(false); go(`s-${s.id}-road`); }}>{nameOf(s)}</button>)}</div>
-              )}
-            </React.Fragment>
-          );
-        })}
-        {list('category').map((c) => (
-          <button key={c.id} className="nav" aria-current={p0 === 'cat' && p1 === c.id ? 'page' : undefined} onClick={() => { setMenu(false); go(`cat-${c.id}`); }}>{nameOf(c)}</button>
-        ))}
-        <div className="nav-sep" />
-        {TOOLS.filter(([k]) => !hidden.includes(k)).map(([k, label]) => nav(k, label, p0 === k, k === 'sync' && conflicts > 0 && <span className="count alert" title="Конфлікти синхронізації">{conflicts}</span>))}
-        <div className="nav-sep" />
-        {nav('account', session.account?.nickname || 'Акаунт', p0 === 'account')}
-        {nav('updates', 'Оновлення програми', p0 === 'updates', updateState.check?.available && <span className="count alert" title="Є нова версія">{updateState.check.version}</span>)}
-      </nav>
+      <Sidebar route={route} open={menu} close={() => setMenu(false)} />
       {menu && <div className="scrim menu-scrim" onClick={() => setMenu(false)} />}
       <div className="main">
         <header className="topbar">
-          <button className="menu-btn" onClick={() => setMenu(!menu)} aria-expanded={menu}>☰ Розділи</button>
-          {group?.[3] && (
+          <button className="menu-btn" onClick={() => setMenu(!menu)} aria-expanded={menu}><Icon name="more" size={16} /> Розділи</button>
+          {tabs && (
             <nav className="tabs top" aria-label="Вкладки розділу">
-              {group[3].map(([k, t]) => <button key={k} aria-current={p0 === k ? 'page' : undefined} onClick={() => go(k)}>{t}</button>)}
+              {tabs.map(([k, t]) => <button key={k} aria-current={p0 === k ? 'page' : undefined} onClick={() => go(k)}>{t}</button>)}
             </nav>
           )}
           <span className="spacer" />
           <AmbientButton />
-          <button className="search-open" onClick={() => go('search')}>Пошук <kbd>Ctrl K</kbd></button>
-          <SaveStatus />
+          <button className="search-open" onClick={() => go('search')}><Icon name="search" size={15} /> Пошук <kbd>Ctrl K</kbd></button>
+          <Indicators />
+          <SettingsButton current={p0 in SETTINGS} />
         </header>
         {!canEdit() && <div className="readonly-note" role="note">У цьому всесвіті у вас доступ лише для перегляду.</div>}
         <main className="content" ref={content}>{page}</main>

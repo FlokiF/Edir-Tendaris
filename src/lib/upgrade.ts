@@ -12,3 +12,10 @@ export async function upgrade111() {
   await flush();
   await setSetting('upgrade111', { at: Date.now(), capitals: matches.length });
 }
+
+/** Перше відкриття у 1.3.0. Дані не перетворюються, додаються лише нові види записів, але знімок «до» лишаємо. */
+export async function upgrade130() {
+  if (!canEdit() || settings.upgrade130) return;
+  if (everything().length) await backend.snapshotCreate('before-1-3-0');
+  await setSetting('upgrade130', Date.now());
+}

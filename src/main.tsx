@@ -16,6 +16,7 @@ import App from './app';
 import { flush, onChange, status, loadAttachment, list, canEdit, onDenied } from './lib/store';
 import { startAutoSync } from './lib/sync';
 import { backend } from './lib/backend';
+import { KIN_KINDS } from './lib/model';
 import { start, session } from './lib/session';
 import { autoCheck } from './lib/updater';
 import { confirmBox, toast, go } from './ui';
@@ -41,7 +42,7 @@ async function main() {
   if (session.phase === 'ready') {
     if (canEdit()) startAutoSync();
     // Портрети підвантажуються в міру появи персонажів.
-    const portraits = () => list('character').forEach((c) => void loadAttachment(c.portraitId));
+    const portraits = () => KIN_KINDS.forEach((k) => list(k).forEach((c) => void loadAttachment(c.portraitId)));
     portraits();
     onChange(portraits);
   }

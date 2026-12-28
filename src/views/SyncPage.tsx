@@ -82,6 +82,7 @@ function ConflictCard({ id, c }: { id: string; c: Conflict }) {
   );
 }
 
+/** Категорія налаштувань. */
 export default function SyncPage() {
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState(settings.deviceName);
@@ -91,8 +92,7 @@ export default function SyncPage() {
   const conflicts = Object.entries(settings.conflicts).filter(([id]) => raw(id));
   const run = async () => { setBusy(true); await flush(); await syncNow(); setBusy(false); };
   return (
-    <div className="page narrow">
-      <h1>Синхронізація</h1>
+    <React.Fragment>
       <p className="hint">Головна база завжди на цьому комп’ютері, і без інтернету все працює. Для обміну з іншими пристроями вкажіть папку, яку синхронізує OneDrive, Google Drive для комп’ютера, Dropbox або мережевий диск. Програма кладе туди файл зі своїми записами, а чужі читає й зливає по записах. Файл бази туди не копіюється.</p>
       <div className="form">
         <FolderField label="Папка синхронізації" value={settings.syncFolder} onChange={(v) => void setSetting('syncFolder', v)} placeholder="C:\Users\…\OneDrive\Документи" />
@@ -121,6 +121,6 @@ export default function SyncPage() {
       {!conflicts.length && <p className="muted">Конфліктів немає. Вони з’являються, коли один запис змінили на двох пристроях до обміну.</p>}
       {conflicts.map(([id, c]) => <ConflictCard key={id + c.remote.u} id={id} c={c} />)}
       {conflicts.length > 0 && <p className="hint">Поки конфлікт не розв’язано, на кожному пристрої залишається своя версія.</p>}
-    </div>
+    </React.Fragment>
   );
 }

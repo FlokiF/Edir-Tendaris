@@ -5,6 +5,7 @@ import { get, list, create, nameOf, KIND_LABEL } from './lib/store';
 import Select, { Combo } from './views/Select';
 import PickModal from './views/PickModal';
 import RichEditor from './views/RichEditor';
+import Icon from './views/Icon';
 import { play } from './lib/sounds';
 import { useLeave } from './lib/motion';
 
@@ -37,6 +38,12 @@ export function hrefFor(e) {
     case 'conflict': return `wars-${e.id}`;
     case 'org': return `orgs-${e.id}`;
     case 'record': return `cat-${e.categoryId}-${e.id}`;
+    case 'god': return `gods-${e.id}`;
+    case 'creature': return `creatures-${e.id}`;
+    case 'artifact': return `artifacts-${e.id}`;
+    case 'term': return `terms-${e.id}`;
+    case 'rel': return get(e.a) ? hrefFor(get(e.a)) : 'home';
+    case 'possession': return `artifacts-${e.artifactId}`;
     case 'link': return `s-${e.from}-links`;
     case 'reign': return `dtree-${e.dynastyId}`;
     case 'kin': return `tree-${e.b}`;
@@ -174,7 +181,7 @@ export function Picker({ label, kind, ids, onChange, onRemove = undefined, singl
         {chosen.map((e) => (
           <span className="chip" key={e.id}>
             <button type="button" className="chip-name" onClick={() => go(hrefFor(e))}>{nameOf(e)}</button>
-            <button type="button" className="chip-x" aria-label={`Прибрати зв’язок: ${nameOf(e)}`} onClick={() => remove(e.id)}>×</button>
+            <button type="button" className="chip-x" aria-label={`Прибрати зв’язок: ${nameOf(e)}`} onClick={() => remove(e.id)}><Icon name="close" size={13} /></button>
           </span>
         ))}
         {kind === 'character' ? (

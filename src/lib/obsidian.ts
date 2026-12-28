@@ -4,6 +4,7 @@ import { backend } from './backend';
 import { settings, setSetting, list, get, create, patch, nameOf, flush } from './store';
 import { addParent, addPartner, familyOf } from './kin';
 import { hold, ownerIds, matchCapital, setCapital } from './geo';
+import { relate, relatedTo } from './relations';
 import type { Note } from './markdown';
 import type { Entity, Kind } from './model';
 
@@ -61,8 +62,8 @@ export interface Parsed {
   path: string; title: string; id: string; kind: Kind | ''; fields: Record<string, string>; links: Record<string, string[]>; text: string; dates: string[]; wiki: string[];
 }
 
-const TEXT_FIELD: Partial<Record<Kind, string>> = { state: 'history', character: 'bio', dynasty: 'history', religion: 'beliefs', people: 'desc', event: 'desc', period: 'desc', place: 'desc', conflict: 'course', org: 'desc' };
-export const IMPORT_KINDS: Kind[] = ['character', 'state', 'dynasty', 'religion', 'people', 'event', 'period', 'place', 'conflict', 'org'];
+const TEXT_FIELD: Partial<Record<Kind, string>> = { state: 'history', character: 'bio', dynasty: 'history', religion: 'beliefs', people: 'desc', event: 'desc', period: 'desc', place: 'desc', conflict: 'course', org: 'desc', god: 'bio', creature: 'look', artifact: 'history', term: 'definition' };
+export const IMPORT_KINDS: Kind[] = ['character', 'state', 'dynasty', 'religion', 'people', 'event', 'period', 'place', 'conflict', 'org', 'god', 'creature', 'artifact', 'term'];
 
 // Підпис у нотатці → поле запису.
 const LABELS: Partial<Record<Kind, Record<string, string>>> = {
@@ -76,9 +77,13 @@ const LABELS: Partial<Record<Kind, Record<string, string>>> = {
   place: { 'інші назви': 'altNames', тип: 'type', опис: 'desc', нотатки: 'notes' },
   conflict: { 'інші назви': 'altNames', тип: 'type', початок: 'start', кінець: 'end', причини: 'causes', перебіг: 'course', підсумок: 'outcome', 'одна сторона': 'sideA', 'інша сторона': 'sideB', нотатки: 'notes' },
   org: { 'інші назви': 'altNames', тип: 'type', засновано: 'founded', опис: 'desc', нотатки: 'notes' },
+  god: { 'інші імена': 'altNames', титули: 'titles', стать: 'gender', 'форма існування': 'form', 'сфера впливу': 'domain', символи: 'symbols', походження: 'origin', біографія: 'bio', нотатки: 'notes' },
+  creature: { 'інші назви': 'altNames', тип: 'type', класифікація: 'classification', розумність: 'mind', 'тривалість життя': 'lifespan', походження: 'origin', зовнішність: 'look', здібності: 'abilities', слабкості: 'weaknesses', 'середовище проживання': 'habitat', 'географічне поширення': 'spread', історія: 'history', нотатки: 'notes' },
+  artifact: { 'інші назви': 'altNames', тип: 'type', матеріал: 'material', 'час створення': 'start', походження: 'origin', 'магічні властивості': 'magic', здібності: 'abilities', 'обмеження та небезпеки': 'dangers', історія: 'history', нотатки: 'notes' },
+  term: { 'інші написання': 'altNames', категорія: 'type', вимова: 'pronunciation', мова: 'lang', 'частина мови': 'pos', визначення: 'definition', 'походження слова': 'etymology', нотатки: 'notes' },
 };
 // Підписи, за якими посилання стають зв’язками.
-const LINK_LABELS = ['батько', 'мати', 'з батьків', 'партнери', 'партнер', 'чоловік', 'дружина', 'діти', 'династія', 'держави', 'держава', 'засновник', 'представники', 'раса або народ', 'народ / раса'];
+const LINK_LABELS = ['батько', 'мати', 'з батьків', 'партнери', 'партнер', 'чоловік', 'дружина', 'діти', 'династія', 'держави', 'держава', 'засновник', 'представники', 'раса або народ', 'народ / раса', 'пов’язані записи', 'творець'];
 
 const wikiNames = (s: string) => [...s.matchAll(/(?<!!)\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/g)].map((m) => m[1].trim().split('/').pop()!.replace(/\.md$/, ''));
 const plain = (s: string) => s.replace(/!\[\[[^\]]*\]\]/g, '').replace(/\[\[[^\]|]*\|([^\]]*)\]\]/g, '$1').replace(/\[\[([^\]]*)\]\]/g, '$1');
@@ -98,7 +103,8 @@ export function parseNote(path: string, source: string): Parsed {
   const folder = path.toLocaleLowerCase('uk');
   const kind: Kind | '' = IMPORT_KINDS.includes(kindFront) ? kindFront
     : /персонаж|character/.test(folder) ? 'character' : /держав|state|kingdom/.test(folder) ? 'state' : /династ|dynast/.test(folder) ? 'dynasty'
-      : /реліг|religion/.test(folder) ? 'religion' : /народ|race/.test(folder) ? 'people' : /поді|event/.test(folder) ? 'event' : '';
+      : /реліг|religion/.test(folder) ? 'religion' : /народ|race/.test(folder) ? 'people' : /поді|event/.test(folder) ? 'event' : /пантеон|божеств|pantheon/.test(folder) ? 'god'
+        : /сутност|істот|creature|bestiar/.test(folder) ? 'creature' : /артефакт|artifact/.test(folder) ? 'artifact' : /термін|словник|term|glossar/.test(folder) ? 'term' : '';
 
   const fields: Record<string, string> = {};
   const links: Record<string, string[]> = {};
@@ -127,7 +133,7 @@ export function parseNote(path: string, source: string): Parsed {
   const endsBlock = (line: string) => {
     if (!own) return /^(#{1,6}\s|\*\*[^*]+:\*\*)/.test(line);
     const label = line.match(/^\*\*([^*]{1,60}?):\*\*\s*$/)?.[1].trim().toLocaleLowerCase('uk').replace(/'/g, '’');
-    if (label && labels[label]) return true;
+    if (label && (labels[label] || label === 'пов’язані записи' || label === 'історія володіння')) return true;
     return /^(## \d+\. |### .*\[\[)/.test(line);
   };
   for (let i = 0; i < lines.length; i++) {
@@ -215,6 +221,16 @@ export async function importNotes(choices: Choice[]) {
     for (const [label, names] of Object.entries(c.note.links)) {
       for (const name of names) {
         const person = () => findByName(name, 'character');
+        if (label === 'пов’язані записи') {
+          const other = findByName(name);
+          if (other && other.id !== id && !relatedTo(id).some((r) => r.other.id === other.id) && relate(id, other.id)) linked++;
+          continue;
+        }
+        if (label === 'творець') {
+          const maker = me.kind === 'artifact' ? findByName(name) : null;
+          if (maker) add(me, 'creatorIds', maker.id);
+          continue;
+        }
         if (me.kind === 'character' && ['батько', 'мати', 'з батьків'].includes(label)) {
           const p = person();
           if (p && !familyOf(id).parents.some((x) => x.other?.id === p.id) && !addParent(id, p.id, label === 'батько' ? 'Батько' : label === 'мати' ? 'Мати' : '')) linked++;

@@ -8,6 +8,7 @@ import { Empty, go, usePref } from '../ui';
 import { EventDrawer } from '../timeline';
 import Select from './Select';
 import Fold from './Fold';
+import Icon from './Icon';
 import { animate } from '../lib/motion';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -325,7 +326,7 @@ export default function Atlas({ only, onClose }: { only?: string; onClose?: () =
   const body = (
     <div className={`atlas-view ${full ? 'full' : 'embedded'}`} role="region" aria-label="Атлас часу">
       <div className="atlas-bar">
-        {full && <button className="btn small" onClick={close} title="Esc">✕ Закрити</button>}
+        {full && <button className="btn small" onClick={close} title="Esc"><Icon name="close" size={15} /> Закрити</button>}
         <strong className="atlas-title">Атлас часу</strong>
         <div className="seg" role="group" aria-label="Напрямок">
           <button aria-pressed={!vertical} onClick={() => setDir('h')}>Горизонтально</button>

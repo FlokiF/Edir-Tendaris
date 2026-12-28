@@ -26,7 +26,7 @@ await run(async (start) => {
   if (!windows) {
     // Сама заставка могла вже догравати, тому стилі перевіряємо на такій самій розмітці.
     const seen = await a.js(`const probe = document.createElement('div');
-      probe.innerHTML = '<div class="intro-book"><div class="intro-cover"></div></div>';
+      probe.innerHTML = '<div class="intro"><div class="intro-book"><div class="intro-cover"></div></div></div>';
       document.body.append(probe);
       const s = getComputedStyle(probe.querySelector('.intro-cover'));
       const out = { reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, cover: s.display, animation: s.animationName };

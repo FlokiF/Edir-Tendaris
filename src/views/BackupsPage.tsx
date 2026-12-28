@@ -11,7 +11,7 @@ import { when, ACTION_LABEL, revert } from './Extras';
 const SNAP_LABEL: Record<string, string> = {
   daily: 'щоденний', manual: 'створений вами', 'before-import': 'перед імпортом', 'before-sync': 'перед синхронізацією',
   'before-obsidian-import': 'перед імпортом нотаток', 'before-restore': 'перед відновленням', 'before-migration': 'перед оновленням бази',
-  'before-migration-1-1-0': 'стан версії 1.0.0', 'before-migration-110': 'перед виправленням ролей батьків', 'before-update': 'перед оновленням програми', 'before-delete': 'перед видаленням',
+  'before-migration-1-1-0': 'стан версії 1.0.0', 'before-migration-110': 'перед виправленням ролей батьків', 'before-1-1-1': 'перед переходом на 1.1.1', 'before-1-3-0': 'перед переходом на 1.3.0', 'before-update': 'перед оновленням програми', 'before-delete': 'перед видаленням',
 };
 const snapLabel = (name: string) => SNAP_LABEL[name.replace(/^edir-\d+-/, '').replace(/\.db$/, '')] || name;
 
@@ -21,10 +21,13 @@ function title(e: Entity | undefined) {
   if (e.kind === 'link') return `${e.type}: ${n(e.from)} → ${n(e.to)}`;
   if (e.kind === 'kin') return `${n(e.a)} — ${n(e.b)}`;
   if (e.kind === 'holding') return `${n(e.stateId)}: ${n(e.placeId)}`;
+  if (e.kind === 'rel') return `${n(e.a)} — ${n(e.b)}${e.label ? `: ${e.label}` : ''}`;
+  if (e.kind === 'possession') return `${n(e.artifactId)}: ${e.ownerId ? n(e.ownerId) : e.ownerText || 'невідомий власник'}`;
   if (e.kind === 'reign') return `${n(e.characterId)} (${n(e.dynastyId)})`;
   return nameOf(e);
 }
 
+/** Категорія налаштувань. */
 export default function BackupsPage() {
   const [pending, setPending] = useState<ReturnType<typeof parseBackup> | null>(null);
   const [err, setErr] = useState('');
@@ -70,8 +73,7 @@ export default function BackupsPage() {
   const trash = trashed();
   const count = (k: string) => pending!.items.filter((e) => e.kind === k && !e.del).length;
   return (
-    <div className="page narrow">
-      <h1>Резервні копії</h1>
+    <React.Fragment>
       <p className="hint">Зміни зберігаються в базу самі. Окремий файл копії потрібен, щоб перенести проєкт на інший комп’ютер або пережити поломку диска: зберігайте його деінде.</p>
 
       <h3>Повна копія в один файл</h3>
@@ -137,6 +139,6 @@ export default function BackupsPage() {
       )}
       <h3>Де лежать дані</h3>
       <p className="path">{status.dataDir}</p>
-    </div>
+    </React.Fragment>
   );
 }

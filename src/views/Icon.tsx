@@ -1,21 +1,30 @@
-// Тонкі штрихові значки категорій; колір бере з тексту.
+// Єдиний набір іконок програми: бібліотека Lucide (ISC), одна сітка й товщина ліній.
+// Нова функція бере іконку звідси; сторонні символи, емодзі та власні SVG не додаємо.
 import React from 'react';
+import {
+  Archive, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookMarked, BookOpen, BookText, Building2, CalendarRange, Castle, ChevronsLeft, ChevronsRight, CircleUser, Clock,
+  Cloud, CloudAlert, CloudCheck, CloudOff, CloudUpload, Compass, Crown, Database, Download, FileText, Gem, GitBranch, Globe, GripVertical, HardDrive, House, Hourglass, Languages,
+  Flame, History, Landmark, Library, LogOut, Map, Menu, Monitor, Music, NotebookPen, Palette, PawPrint, Pencil, Plus, Redo2, RefreshCw, RotateCcw, Save, SaveOff, Scroll, ScrollText, Search, Settings, Shield, Sparkles, Star,
+  Swords, Trash2, TreePine, TriangleAlert, Undo2, Users, Volume2, Waypoints, Wind, X, Link, type LucideIcon,
+} from 'lucide-react';
 
-const PATHS = {
-  look: 'M12 3a9 9 0 1 0 0 18c1.6 0 2-1 1.6-2.1-.5-1.4.3-2.6 1.9-2.6H18a3 3 0 0 0 3-3C21 7.500 17 3 12 3zM7.500 12h.01M9.500 7.800h.01M14.500 7.800h.01',
-  sound: 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11',
-  motion: 'M3 8h9.500a2.700 2.700 0 1 0-2.600-3.500M3 12h15a2.700 2.700 0 1 1-2.600 3.500M3 16h7a2.200 2.200 0 1 1-2.100 2.900',
-  desk: 'M12 6.500C10 5 7 4.500 3.500 5v13c3.500-.5 6.500 0 8.500 1.500M12 6.500C14 5 17 4.500 20.500 5v13c-3.500-.5-6.500 0-8.500 1.500M12 6.500v13',
-  data: 'M4 5h16v4.500H4zM5.500 9.500V19h13V9.500M10 13h4',
-  account: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20.500c.8-4 3.800-6 7.500-6s6.700 2 7.500 6',
-  update: 'M20 12a8 8 0 1 1-2.600-5.900M20 4v4.500h-4.500M12 8v4.500l3 1.800',
-  world: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.500 9.500h17M3.500 14.500h17M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18',
-  menu: 'M4 20V9.500L12 4l8 5.500V20h-5.500v-5.500h-5V20z',
-  gear: 'M12 15.200a3.200 3.200 0 1 0 0-6.400 3.200 3.200 0 0 0 0 6.400zM12 3v2.500M12 18.500V21M3 12h2.500M18.500 12H21M5.600 5.600l1.800 1.800M16.600 16.600l1.800 1.800M18.400 5.600l-1.800 1.800M7.400 16.600l-1.800 1.800',
-  note: 'M9 18V6l10-2v11.500M9 18a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0zM19 15.500a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0z',
-} as const;
-export type IconName = keyof typeof PATHS;
+const ICONS = {
+  // розділи
+  state: Castle, dynasty: Crown, org: Building2, people: Shield, place: Map, character: CircleUser, tree: TreePine, dtree: GitBranch,
+  god: Sparkles, creature: PawPrint, artifact: Gem, religion: BookMarked, annals: ScrollText, atlas: Hourglass, event: Star, period: CalendarRange, conflict: Swords, chronicle: Scroll,
+  term: Languages, lexicon: Library, own: NotebookPen, record: FileText,
+  realm: Landmark, persons: Users, myth: Flame, history: History, library: BookOpen,
+  // програма
+  look: Palette, sound: Volume2, motion: Wind, nav: Compass, data: Database, sync: Cloud, obsidian: BookText, account: CircleUser, update: RefreshCw, system: Monitor, world: Globe,
+  menu: House, gear: Settings, note: Music, search: Search, more: Menu, narrow: ChevronsLeft, widen: ChevronsRight, grip: GripVertical, relation: Waypoints, link: Link,
+  // стани
+  saved: Save, unsaved: SaveOff, disk: HardDrive, cloudOk: CloudCheck, cloudWait: CloudUpload, cloudBad: CloudAlert, cloudOff: CloudOff, warn: TriangleAlert, clock: Clock,
+  // дії
+  add: Plus, remove: Trash2, close: X, edit: Pencil, undo: Undo2, redo: Redo2, reset: RotateCcw, archive: Archive, download: Download, exit: LogOut, up: ArrowUp, down: ArrowDown, left: ArrowLeft, right: ArrowRight,
+} satisfies Record<string, LucideIcon>;
+export type IconName = keyof typeof ICONS;
 
-export default function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
-  return <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PATHS[name]} /></svg>;
+export default function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
+  const I = ICONS[name];
+  return <I className="icon" size={size} strokeWidth={1.6} aria-hidden="true" />;
 }

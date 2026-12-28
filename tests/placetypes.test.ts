@@ -6,7 +6,8 @@ vi.mock('../src/lib/backend', () => ({
 }));
 vi.mock('../src/lib/geo', () => ({ PLACE_TYPES: ['Місто', 'Ліс'] }));
 
-const { addPlaceType, removePlaceType, placeTypeOptions, customPlaceTypes, parseTypes } = await import('../src/lib/placeTypes');
+const { TYPE_LISTS, parseTypes } = await import('../src/lib/typeLists');
+const { add: addPlaceType, remove: removePlaceType, options: placeTypeOptions, custom: customPlaceTypes } = TYPE_LISTS.place;
 
 describe('власні типи місць', () => {
   it('додає до вже збережених і не затирає їх', async () => {

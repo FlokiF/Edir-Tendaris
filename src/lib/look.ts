@@ -20,6 +20,7 @@ export function applyLook() {
   if (!prefsLoaded()) return;
   const theme: Theme = getPref<string>('theme', 'dark') === 'parchment' ? 'parchment' : 'dark';
   show(theme);
+  document.documentElement.dataset.accent = getPref<string>('accent', 'gold');
   write('edir-theme', theme);
   write('edir-intro', getPref('intro', true) ? 'on' : 'off');
 }

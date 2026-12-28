@@ -38,8 +38,6 @@ await run(async (start) => {
   // Особисті параметри першого акаунта.
   await a.go('options');
   await choose(a, 'Тема', 'пергаментна');
-  await a.click('//*[@data-fold="settings.motion"]/summary');
-  await sleep(400);
   await choose(a, 'Анімація запуску', 'вимкнена');
   check('тема змінюється одразу', (await theme(a)) === 'parchment');
   await a.shot('settings-parchment');

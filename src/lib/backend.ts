@@ -37,10 +37,11 @@ export interface AccountSettings {
   set(key: string, value: string): Promise<void>;
 }
 
+export type SharedKey = 'placeTypes' | 'creatureTypes' | 'artifactTypes' | 'termTypes';
 /** Спільне для всіх акаунтів цього комп’ютера. */
 export interface SharedSettings {
-  get(key: 'placeTypes'): Promise<string | null>;
-  set(key: 'placeTypes', value: string): Promise<void>;
+  get(key: SharedKey): Promise<string | null>;
+  set(key: SharedKey, value: string): Promise<void>;
 }
 
 export interface UpdateInfo { version: string; endpoint: string; built_in: string; updated_at: string; auto: boolean; checked_at: string }

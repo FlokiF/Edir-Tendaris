@@ -1,16 +1,19 @@
 // Глобальний пошук за назвами, альтернативними назвами, датами й текстом.
 import React, { useState } from 'react';
-import { list, get, nameOf, KIND_LABEL, type Kind } from '../lib/store';
+import { list, get, canEdit, nameOf, KIND_LABEL, CARD_KINDS, type Kind } from '../lib/store';
 import { search, yearsOf, type Filters } from '../lib/refs';
-import { go, hrefFor } from '../ui';
+import { iconOf } from '../lib/sections';
+import { go, hrefFor, createNamed } from '../ui';
+import Icon, { type IconName } from './Icon';
 import Select from './Select';
 
-const KINDS: Kind[] = ['state', 'character', 'dynasty', 'event', 'religion', 'people', 'period', 'place', 'conflict', 'org', 'record'];
+const KINDS = CARD_KINDS;
 const blank: Filters = { q: '', kinds: [], stateId: '', dynastyId: '', periodId: '', from: '', to: '' };
 let kept: Filters = blank;
 
 export default function SearchPage() {
   const [f, setF] = useState<Filters>(kept);
+  const [make, setMake] = useState<Kind>(f.kinds.length === 1 && f.kinds[0] !== 'record' ? f.kinds[0] : 'character');
   const set = (c: Partial<Filters>) => { kept = { ...f, ...c }; setF(kept); };
   const results = search(f);
   const active = results.length > 0 || f.q.trim() || f.kinds.length || f.stateId || f.dynastyId || f.periodId || f.from || f.to;
@@ -26,7 +29,7 @@ export default function SearchPage() {
       <input id="global-search" type="search" className="search-big" autoFocus value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="Назва, інше ім’я, дата або слово з тексту" aria-label="Пошук по всьому всесвіту" />
       <div className="chips">
         {KINDS.map((k) => (
-          <button key={k} className="chip toggle" aria-pressed={f.kinds.includes(k)} onClick={() => set({ kinds: f.kinds.includes(k) ? f.kinds.filter((x) => x !== k) : [...f.kinds, k] })}>{KIND_LABEL[k]}</button>
+          <button key={k} className="chip toggle" aria-pressed={f.kinds.includes(k)} onClick={() => set({ kinds: f.kinds.includes(k) ? f.kinds.filter((x) => x !== k) : [...f.kinds, k] })}><Icon name={iconOf(k) as IconName} size={14} /> {KIND_LABEL[k]}</button>
         ))}
       </div>
       <div className="row">
@@ -38,12 +41,19 @@ export default function SearchPage() {
         {active ? <button className="btn small ghost" onClick={() => set(blank)}>Скинути</button> : null}
       </div>
       {active ? <p className="muted">Знайдено: {results.length}</p> : <p className="hint">Почніть вводити або оберіть фільтр.</p>}
+      {canEdit() && f.q.trim() && (
+        <div className="row create-as">
+          <span className="muted">Створити «{f.q.trim()}» як</span>
+          <Select aria-label="Вид нового запису" value={make} onChange={(e) => setMake(e.target.value as Kind)}>{KINDS.filter((k) => k !== 'record').map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</Select>
+          <button className="btn small" onClick={async () => { const id = await createNamed(make, f.q); if (id) go(hrefFor(get(id)!)); }}><Icon name="add" size={14} /> Створити</button>
+        </div>
+      )}
       <div className="list">
         {results.slice(0, 200).map((e) => {
           const y = yearsOf(e);
           return (
             <button key={e.id} onClick={() => go(hrefFor(e))}>
-              <span className="date">{KIND_LABEL[e.kind]}</span><span>{nameOf(e)}</span>
+              <Icon name={iconOf(e.kind) as IconName} size={16} /><span className="date">{KIND_LABEL[e.kind]}</span><span>{nameOf(e)}</span>
               <span className="muted">{y ? (y[0] === y[1] ? y[0] : `${y[0]} … ${y[1]}`) : ''}{e.kind === 'event' && get(e.stateId) ? ` · ${nameOf(get(e.stateId))}` : ''}</span>
             </button>
           );

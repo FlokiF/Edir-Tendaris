@@ -2,6 +2,7 @@
 // Власне меню замість системного: стоїть впритул під полем або над ним і однаково виглядає в обох темах.
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import Icon from './Icon';
 import { play } from '../lib/sounds';
 import { useLeave } from '../lib/motion';
 
@@ -87,10 +88,10 @@ function Popup({ anchor, id, label, items, active, selected, hint, onActive, onP
       {items.map((o, i) => (
         <div key={`${o.value}\u0000${i}`} id={`${id}-${i}`} role="option" aria-selected={o.value === selected}
           className={`opt${i === active ? ' active' : ''}${o.add ? ' add' : ''}${o.removable ? ' removable' : ''}`} onPointerMove={() => i !== active && onActive(i)} onClick={() => onPick(o)}>
-          {o.label || '—'}
+          {o.add && <Icon name="add" size={14} />}{o.label || '—'}
           {o.removable && (
             <button type="button" className="opt-x" tabIndex={-1} aria-label={`Прибрати зі списку: ${o.label}`} title="Прибрати зі списку"
-              onClick={(e) => { e.stopPropagation(); onRemove?.(o.value); }}>×</button>
+              onClick={(e) => { e.stopPropagation(); onRemove?.(o.value); }}><Icon name="close" size={13} /></button>
           )}
         </div>
       ))}
@@ -164,10 +165,12 @@ export default function Select({ value, onChange, children, id, className, disab
 }
 
 /** Поле, куди можна вписати будь-що, з підказками у тому ж меню. */
-export function Combo({ value, onChange, options, id, placeholder, autoFocus, 'aria-label': ariaLabel, onAdd, removable, onRemove }: {
+export function Combo({ value, onChange, options, id, placeholder, autoFocus, 'aria-label': ariaLabel, onAdd, removable, onRemove, word = 'тип' }: {
   value: string; onChange: (v: string) => void; options: string[]; id?: string; placeholder?: string; autoFocus?: boolean; 'aria-label'?: string;
   /** Дозволяє зберегти вписане як новий пункт списку. */
   onAdd?: (v: string) => void;
+  /** Як називати новий пункт: «тип», «категорію». */
+  word?: string;
   /** Пункти, які можна прибрати зі списку. */
   removable?: string[]; onRemove?: (v: string) => void;
 }) {
@@ -181,7 +184,7 @@ export function Combo({ value, onChange, options, id, placeholder, autoFocus, 'a
   const q = lower(value.trim());
   const items: Option[] = options.filter((o) => !filtering || !q || lower(o).includes(q)).map((o) => ({ value: o, label: o, removable: removable?.includes(o) }));
   const fresh = !!onAdd && !!q && !options.some((o) => lower(o.trim()) === q);
-  if (fresh) items.push({ value: value.trim(), label: `＋ Додати тип «${value.trim()}»`, add: true });
+  if (fresh) items.push({ value: value.trim(), label: `Додати ${word} «${value.trim()}»`, add: true });
   const close = useCallback(() => setOpen(false), []);
   const show = (filter: boolean) => { setFiltering(filter); setActive(filter ? -1 : options.indexOf(value)); setOpen(true); };
   const pick = (o: Option) => { if (o.add) onAdd?.(o.value); onChange(o.value); setOpen(false); input.current?.focus(); };
@@ -208,7 +211,7 @@ export function Combo({ value, onChange, options, id, placeholder, autoFocus, 'a
         onChange={(e) => { onChange(e.target.value); setFiltering(true); setActive(-1); setOpen(true); }} onKeyDown={key} />
       <button type="button" className="combo-arrow" tabIndex={-1} aria-label="Показати варіанти" onClick={() => { if (open) setOpen(false); else { show(false); input.current?.focus(); } }} />
       {open && items.length > 0 && <Popup anchor={box} id={list} label={ariaLabel} items={items} active={active} selected={value} onActive={setActive} onPick={pick} onClose={close}
-        onRemove={onRemove} hint={onAdd && !fresh ? 'Свій тип: впишіть назву в поле й натисніть «Додати».' : undefined} />}
+        onRemove={onRemove} hint={onAdd && !fresh ? 'Свій варіант: впишіть назву в поле й натисніть «Додати».' : undefined} />}
     </span>
   );
 }

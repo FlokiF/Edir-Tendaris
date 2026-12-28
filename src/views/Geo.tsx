@@ -1,4 +1,5 @@
 // Поля та блоки, що зв'язують місця з державами й іншими записами.
+import Icon from './Icon';
 import React, { useState } from 'react';
 import { get, list, patch, raw, restore, nameOf, type Entity } from '../lib/store';
 import {
@@ -14,7 +15,7 @@ function Chips({ items, onRemove, note }: { items: Entity[]; onRemove?: (id: str
       {items.map((e) => (
         <span className="chip" key={e.id}>
           <button type="button" className="chip-name" onClick={() => go(hrefFor(e))}>{nameOf(e)}{note?.(e) && <span className="muted"> · {note(e)}</span>}</button>
-          {onRemove && <button type="button" className="chip-x" aria-label={`Прибрати зв’язок: ${nameOf(e)}`} onClick={() => onRemove(e.id)}>×</button>}
+          {onRemove && <button type="button" className="chip-x" aria-label={`Прибрати зв’язок: ${nameOf(e)}`} onClick={() => onRemove(e.id)}><Icon name="close" size={13} /></button>}
         </span>
       ))}
     </div>
@@ -45,7 +46,7 @@ export function CapitalField({ s }: { s: Entity }) {
           <div className="chips">
             <span className="chip">
               <button type="button" className="chip-name" onClick={() => go(hrefFor(city))}>{nameOf(city)}</button>
-              <button type="button" className="chip-x" aria-label="Очистити столицю" onClick={() => patch(s.id, { capitalId: '' })}>×</button>
+              <button type="button" className="chip-x" aria-label="Очистити столицю" onClick={() => patch(s.id, { capitalId: '' })}><Icon name="close" size={13} /></button>
             </span>
             <span className="muted">{[city.type, pathOf(city)].filter(Boolean).join(' · ')}</span>
           </div>
@@ -116,7 +117,7 @@ function Holding({ h, side }: { h: Entity; side: 'state' | 'place' }) {
       {h.ended
         ? <button className="btn small ghost" onClick={() => resumeHolding(h.id)}>Зробити поточним</button>
         : <button className="btn small ghost" onClick={() => endHolding(h.id)}>Стало колишнім</button>}
-      <button className="chip-x" aria-label={`Прибрати запис: ${nameOf(other)}`} onClick={() => removeHolding(h.id)}>×</button>
+      <button className="chip-x" aria-label={`Прибрати запис: ${nameOf(other)}`} onClick={() => removeHolding(h.id)}><Icon name="close" size={13} /></button>
     </div>
   );
 }
@@ -191,7 +192,7 @@ export function StateGeography({ s }: { s: Entity }) {
               <button className="linklike name" onClick={() => go(hrefFor(p))}>{nameOf(p)}</button>
               {s.capitalId === p.id && <span className="pill">столиця</span>}
               <span className="muted grow-x">{ancestors(p).map(nameOf).join(' › ')}</span>
-              <button className="chip-x" aria-label={`Прибрати зв’язок: ${nameOf(p)}`} onClick={() => void drop(p.id, s.id)}>×</button>
+              <button className="chip-x" aria-label={`Прибрати зв’язок: ${nameOf(p)}`} onClick={() => void drop(p.id, s.id)}><Icon name="close" size={13} /></button>
             </div>
           ))}
         </section>

@@ -1,6 +1,14 @@
 // Картки персонажів, династій, релігій, народів та інших сутностей.
-import React, { useId, useState } from 'react';
-import { get, list, create, patch, trash, restore, nameOf } from './lib/store';
+import React, { useState } from 'react';
+import { get, list, create, patch, trash, restore, nameOf, CARD_KINDS } from './lib/store';
+import { dependents } from './lib/relations';
+import { plainText } from './lib/richtext';
+import { byAlphabet, letterOf } from './lib/terms';
+import { iconOf } from './lib/sections';
+import { GodForm, CreatureForm, ArtifactForm, TermForm, TypeRow, GOD_LINKS, CREATURE_LINKS, ARTIFACT_LINKS } from './views/WorldForms';
+import Related from './views/Related';
+import { Letters } from './views/Library';
+import Icon from './views/Icon';
 import { Field, Picker, Empty, confirmBox, toast, go, hrefFor } from './ui';
 import { dateLabel, allEvents, EventDrawer, EventSearch, addEvent } from './timeline';
 import KinPanel from './views/KinPanel';
@@ -8,7 +16,6 @@ import Portrait from './views/Portrait';
 import { PlacesField, PlaceLinks } from './views/Geo';
 import { pathOf, placeRefs, byTypeThenName } from './lib/geo';
 import Extras from './views/Extras';
-import PlaceType from './views/PlaceType';
 import Select, { Combo } from './views/Select';
 
 const RELATIONS = ['Дід', 'Баба', 'Онук', 'Онука', 'Дядько', 'Тітка', 'Опікун', 'Наставник', 'Учень', 'Суперник'];
@@ -23,6 +30,10 @@ export const SECTIONS = {
   wars: { kind: 'conflict', title: 'Війни та конфлікти', add: 'Додати конфлікт', empty: 'Опишіть сторони, причини, перебіг і наслідки.' },
   places: { kind: 'place', title: 'Географія та території', add: 'Додати місце', empty: 'Континенти, краї, міста, річки. Одне місце може входити в інше.' },
   orgs: { kind: 'org', title: 'Організації та фракції', add: 'Додати організацію', empty: 'Ордени, гільдії, партії, таємні товариства.' },
+  gods: { kind: 'god', title: 'Пантеон богів', add: 'Додати божество', empty: 'Боги, духи-покровителі чи першосили вашого світу. Усі поля необов’язкові.', links: GOD_LINKS },
+  creatures: { kind: 'creature', title: 'Енциклопедія сутностей', add: 'Додати сутність', empty: 'Істоти, духи та незвичайні створіння. Тип можна вписати свій.', links: CREATURE_LINKS },
+  artifacts: { kind: 'artifact', title: 'Артефакти', add: 'Додати артефакт', empty: 'Унікальні предмети та їхній шлях від власника до власника.', links: ARTIFACT_LINKS },
+  terms: { kind: 'term', title: 'Термінологія', add: 'Додати термін', empty: 'Власний словник: слова, титули, посади, поняття та їхні визначення.' },
 };
 
 // Зв'язок, що зберігається на боці держави: редагується з обох боків.
@@ -104,7 +115,7 @@ export function CharacterForm({ c, kinFirst }) {
               <option value="">Оберіть персонажа</option>
               {others.map((o) => <option key={o.id} value={o.id}>{nameOf(o)}</option>)}
             </Select>
-            <button className="btn small ghost" aria-label="Прибрати зв’язок" onClick={() => patch(c.id, { relations: c.relations.filter((_, k) => k !== i) })}>×</button>
+            <button className="btn small ghost" aria-label="Прибрати зв’язок" onClick={() => patch(c.id, { relations: c.relations.filter((_, k) => k !== i) })}><Icon name="close" size={13} /></button>
           </div>
         ))}
         <div><button className="btn small" onClick={() => patch(c.id, { relations: [...c.relations, { type: '', target: '' }] })}>Додати інший зв’язок</button></div>
@@ -222,23 +233,13 @@ function Linked({ label, items }) {
   return <div className="field wide"><span className="lbl">{label}</span><div className="chips">{items.map((y) => <button className="chip solo" key={y.id} onClick={() => go(hrefFor(y))}>{nameOf(y)}</button>)}</div></div>;
 }
 
-function PlaceTypeField({ x }) {
-  const id = useId().replace(/:/g, '');
-  return (
-    <div className="field">
-      <label htmlFor={id}>Тип</label>
-      <PlaceType id={id} exceptId={x.id} value={x.type} onChange={(v) => patch(x.id, { type: v })} />
-    </div>
-  );
-}
-
 function PlaceForm({ x }) {
   const f = field(x);
   const refs = placeRefs(x.id);
   return (
     <div className="form">
       {f('name', 'Назва')}{f('altNames', 'Інші назви')}
-      <PlaceTypeField x={x} />
+      <TypeRow e={x} />
       <PlaceLinks x={x} />
       <EventList events={refs.events} />
       <Linked label="Війни та конфлікти" items={refs.conflicts} />
@@ -286,7 +287,7 @@ function OrgForm({ x }) {
 function RecordForm({ x }) {
   const f = field(x);
   const cat = get(x.categoryId);
-  const all = ['state', 'character', 'dynasty', 'religion', 'people', 'place', 'conflict', 'org', 'period', 'event', 'record'].flatMap((k) => list(k)).filter((e) => e.id !== x.id);
+  const all = CARD_KINDS.flatMap((k) => list(k)).filter((e) => e.id !== x.id);
   return (
     <div className="form">
       {f('name', 'Назва')}{f('altNames', 'Інші назви')}
@@ -295,7 +296,7 @@ function RecordForm({ x }) {
         <span className="lbl">Пов’язані записи</span>
         <div className="chips">
           {x.refIds.map((id) => get(id)).filter(Boolean).map((e) => (
-            <span className="chip" key={e.id}><button className="chip-name" onClick={() => go(hrefFor(e))}>{nameOf(e)}</button><button className="chip-x" aria-label="Прибрати" onClick={() => patch(x.id, { refIds: x.refIds.filter((i) => i !== e.id) })}>×</button></span>
+            <span className="chip" key={e.id}><button className="chip-name" onClick={() => go(hrefFor(e))}>{nameOf(e)}</button><button className="chip-x" aria-label="Прибрати" onClick={() => patch(x.id, { refIds: x.refIds.filter((i) => i !== e.id) })}><Icon name="close" size={13} /></button></span>
           ))}
           <Select value="" aria-label="Пов’язати запис" onChange={(ev) => ev.target.value && patch(x.id, { refIds: [...x.refIds, ev.target.value] })}>
             <option value="">Пов’язати…</option>
@@ -311,6 +312,7 @@ function RecordForm({ x }) {
 const FORMS = {
   character: (e) => <CharacterForm c={e} />, dynasty: (e) => <DynastyForm d={e} />, religion: (e) => <ReligionForm r={e} />, people: (e) => <PeopleForm x={e} />,
   period: (e) => <PeriodForm x={e} />, place: (e) => <PlaceForm x={e} />, conflict: (e) => <ConflictForm x={e} />, org: (e) => <OrgForm x={e} />, record: (e) => <RecordForm x={e} />,
+  god: (e) => <GodForm e={e} />, creature: (e) => <CreatureForm e={e} />, artifact: (e) => <ArtifactForm e={e} />, term: (e) => <TermForm e={e} />,
 };
 
 export function EntityPage({ section, id, category }) {
@@ -319,16 +321,21 @@ export function EntityPage({ section, id, category }) {
   const base = category ? `cat-${category}` : section;
   const [q, setQ] = useState('');
   const [type, setType] = useState('');
+  const [letter, setLetter] = useState('');
   if (category && !cat) return <div className="page"><Empty title="Такої категорії немає" /></div>;
   const items = list(cfg.kind).filter((e) => !category || e.categoryId === category);
-  const places = cfg.kind === 'place';
-  const types = places ? [...new Set(items.map((e) => e.type).filter(Boolean))] : [];
-  const matched = items.filter((e) => (!type || e.type === type) && `${nameOf(e)} ${e.altNames || ''} ${e.nicknames || ''}`.toLocaleLowerCase('uk').includes(q.trim().toLocaleLowerCase('uk')));
-  const shown = places ? [...matched].sort(byTypeThenName) : matched;
+  const places = cfg.kind === 'place', terms = cfg.kind === 'term';
+  const typed = ['place', 'creature', 'artifact', 'term'].includes(cfg.kind);
+  const types = typed ? [...new Set(items.map((e) => e.type).filter(Boolean))].sort(byAlphabet) : [];
+  // У словнику шукаємо й у визначеннях.
+  const words = (e) => `${nameOf(e)} ${e.altNames || ''} ${e.nicknames || ''} ${terms ? plainText(e.definition) : ''}`.toLocaleLowerCase('uk');
+  const matched = items.filter((e) => (!type || e.type === type) && (!letter || letterOf(nameOf(e)) === letter) && (!q.trim() || words(e).includes(q.trim().toLocaleLowerCase('uk'))));
+  const shown = places ? [...matched].sort(byTypeThenName) : typed ? [...matched].sort((a, b) => byAlphabet(nameOf(a), nameOf(b))) : matched;
   const cur = id ? get(id) : null;
   const add = () => { const created = create(cfg.kind, category ? { categoryId: category } : {}); if (created) go(`${base}-${created}`); };
   const remove = async () => {
-    if (!(await confirmBox({ title: `Видалити «${nameOf(cur)}»?`, text: 'Запис потрапить у кошик разом зі зв’язками, і його можна буде повернути.' }))) return;
+    const n = dependents(cur);
+    if (!(await confirmBox({ title: `Видалити «${nameOf(cur)}»?`, text: `Запис потрапить у кошик разом зі зв’язками, і його можна буде повернути.${n ? ` Пов’язаних записів: ${n}. Вони залишаться, лише без посилання на цей.` : ''}` }))) return;
     const rid = cur.id;
     trash(rid);
     go(base);
@@ -338,13 +345,16 @@ export function EntityPage({ section, id, category }) {
     <div className={`entity-page ${cur ? 'has-current' : ''}`}>
       <div className="entity-list">
         <h1>{cfg.title}</h1>
-        <button className="btn primary" onClick={section === 'events' ? () => addEvent('', null, null) : add}>{cfg.add}</button>
-        {section === 'events' ? <EventSearch /> : items.length > 3 && <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Пошук за назвою" aria-label="Пошук за назвою" />}
-        {types.length > 1 && <Select aria-label="Тип місця" value={type} onChange={(e) => setType(e.target.value)}><option value="">усі типи</option>{types.map((t) => <option key={t}>{t}</option>)}</Select>}
+        <button className="btn primary" onClick={section === 'events' ? () => addEvent('', null, null) : add}><Icon name="add" size={16} /> {cfg.add}</button>
+        {cfg.kind === 'god' && items.length > 0 && <button className="btn" onClick={() => go('gtree')}><Icon name="tree" size={16} /> Родовід богів</button>}
+        {section === 'events' ? <EventSearch /> : (terms || items.length > 3) && items.length > 0 && <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={terms ? 'Слово або визначення' : 'Пошук за назвою'} aria-label={terms ? 'Пошук за словом чи визначенням' : 'Пошук за назвою'} />}
+        {types.length > 1 && <Select aria-label={places ? 'Тип місця' : terms ? 'Категорія' : 'Тип'} value={type} onChange={(e) => setType(e.target.value)}><option value="">{terms ? 'усі категорії' : 'усі типи'}</option>{types.map((t) => <option key={t}>{t}</option>)}</Select>}
+        {terms && items.length > 5 && <Letters names={items.map(nameOf)} value={letter} onChange={setLetter} />}
         <div className="list">
           {(section === 'events' ? allEvents() : shown).map((e) => (
             <button key={e.id} aria-current={e.id === id ? 'page' : undefined} onClick={() => go(`${base}-${e.id}`)}>
               {section === 'events' && <span className="date">{dateLabel(e) || 'без дати'}</span>}<span>{nameOf(e)}</span>
+              {typed && !places && e.type && <span className="muted">{e.type}</span>}
               {places && (e.type || e.parentId) && <span className="muted">{[e.type, pathOf(e)].filter(Boolean).join(' · ')}</span>}
             </button>
           ))}
@@ -354,11 +364,13 @@ export function EntityPage({ section, id, category }) {
         {cur && section === 'events' ? <EventDrawer stateId="" event={cur} onClose={() => go('events')} /> : cur ? (
           <div className="page narrow" key={cur.id}>
             <button className="btn small ghost back" onClick={() => go(base)}>← До списку</button>
-            <h2>{nameOf(cur)}</h2>
+            <h2 className="with-icon"><Icon name={iconOf(cfg.kind)} size={24} /> {nameOf(cur)}</h2>
+            {cfg.kind === 'god' && <div className="row"><button className="btn small" onClick={() => go(`gtree-${cur.id}`)}><Icon name="tree" size={15} /> Показати в родоводі</button></div>}
             {cfg.kind === 'character' && <div className="row"><button className="btn small" onClick={() => go(`tree-${cur.id}`)}>Показати на сімейному дереві</button></div>}
             {FORMS[cfg.kind](cur)}
+            <Related e={cur} except={cfg.links || []} />
             <Extras entity={cur} />
-            <div className="row end"><button className="btn danger ghost" onClick={remove}>Видалити</button></div>
+            <div className="row end"><button className="btn danger ghost" onClick={remove}><Icon name="remove" size={16} /> Видалити</button></div>
           </div>
         ) : (
           <Empty title={items.length ? 'Оберіть запис зі списку' : 'Тут поки порожньо'}><p>{cfg.empty}</p></Empty>

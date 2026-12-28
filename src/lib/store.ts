@@ -5,13 +5,15 @@ import { Entity, Kind, SCHEMA, normalize, migrateLegacy, nameOf, okId, KIND_LABE
 import { mergeOne, maxVV, compareVV } from './merge';
 
 export { nameOf, KIND_LABEL };
-export { LINK_TYPES, SCHEMA } from './model';
+export { LINK_TYPES, SCHEMA, CARD_KINDS } from './model';
 export type { Entity, Kind };
 
 export interface Conflict { remote: Entity; from: string; at: number }
 export interface DeviceSettings {
   deviceId: string; deviceName: string; syncFolder: string; syncAuto: boolean; syncSkip: string[]; lastSync: number;
   vault: string; obsFiles: Record<string, { id: string; hash: string }>; conflicts: Record<string, Conflict>;
+  /** Коли зроблено знімок перед першим відкриттям у 1.3.0. */
+  upgrade130: number;
   /** Звіт про перенесення ролей батьків (один раз на всесвіт). */
   /** Коли всесвіт уперше відкрили у 1.1.1 і скільки столиць зіставлено. */
   upgrade111: { at: number; capitals: number } | null;
@@ -24,7 +26,7 @@ const subs = new Set<() => void>();
 const dirty = new Set<string>();
 
 export const settings: DeviceSettings = {
-  deviceId: '', deviceName: '', syncFolder: '', syncAuto: true, syncSkip: [], lastSync: 0, vault: '', obsFiles: {}, conflicts: {}, migration110: null, upgrade111: null,
+  deviceId: '', deviceName: '', syncFolder: '', syncAuto: true, syncSkip: [], lastSync: 0, vault: '', obsFiles: {}, conflicts: {}, migration110: null, upgrade111: null, upgrade130: 0,
 };
 export const status = { saving: false, error: '', dataDir: '', ready: false, loadError: '' };
 
@@ -43,6 +45,8 @@ function emit() { version++; subs.forEach((f) => f()); }
 const subscribe = (f: () => void) => { subs.add(f); return () => void subs.delete(f); };
 export function useStore() { return useSyncExternalStore(subscribe, () => version); }
 export const onChange = subscribe;
+/** Стан поза записами (обмін) змінився: перемалювати. */
+export const poke = () => emit();
 
 /** Для відгуку інтерфейсу: що людина створила чи прибрала і коли правки лягли в базу. */
 let act: (what: 'create' | 'remove', kind: Kind) => void = () => {};
@@ -171,8 +175,12 @@ export function purge(id: string) {
   // Зникле назавжди місто лишає в держави свою назву текстом.
   if (e.kind === 'place') live.filter((x) => x.kind === 'state' && x.capitalId === id)
     .forEach((s) => commit({ ...s, capitalId: '', capital: String(s.capital || '').trim() || nameOf(e), u: stamp(s) }));
+  // Історія артефакту не губить власника, якого стерто назавжди: лишається його ім'я.
+  live.filter((x) => x.kind === 'possession' && x.artifactId !== id && (x.ownerId === id || x.placeId === id))
+    .forEach((x) => commit({ ...x, ...(x.ownerId === id ? { ownerId: '', ownerText: String(x.ownerText || '').trim() || nameOf(e) } : {}), ...(x.placeId === id ? { placeId: '' } : {}), u: stamp(x) }));
   live.filter((x) => (x.kind === 'link' && (x.from === id || x.to === id)) || (x.kind === 'kin' && (x.a === id || x.b === id))
     || (x.kind === 'reign' && (x.characterId === id || x.dynastyId === id)) || (x.kind === 'record' && x.categoryId === id)
+    || (x.kind === 'rel' && (x.a === id || x.b === id)) || (x.kind === 'possession' && x.artifactId === id)
     || (x.kind === 'holding' && (x.placeId === id || x.stateId === id)))
     .forEach((x) => commit(tombstone(x)));
   commit(tombstone(e));

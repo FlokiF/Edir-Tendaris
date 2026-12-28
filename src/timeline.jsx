@@ -6,6 +6,8 @@ import { parseYear } from './lib/dates';
 import { Field, Picker, Empty, Zoom, usePan, usePref, confirmBox, toast, go } from './ui.jsx';
 import { PlacesField } from './views/Geo';
 import Extras from './views/Extras';
+import Related from './views/Related';
+import Icon from './views/Icon';
 import Select from './views/Select';
 
 export const EVENT_TYPES = ['Заснування', 'Війна', 'Революція', 'Династична зміна', 'Релігійна реформа', 'Катастрофа', 'Відкриття', 'Розпад', 'Об’єднання', 'Угода'];
@@ -203,8 +205,8 @@ export function Timeline({ state, eventId }) {
                         </span>
                       </button>
                       <span className="movers">
-                        <button disabled={i === 0} onClick={() => move(events, e.id, -1)} aria-label="Перемістити раніше" title="Раніше">{dir === 'v' ? '↑' : '←'}</button>
-                        <button disabled={i === events.length - 1} onClick={() => move(events, e.id, 1)} aria-label="Перемістити пізніше" title="Пізніше">{dir === 'v' ? '↓' : '→'}</button>
+                        <button disabled={i === 0} onClick={() => move(events, e.id, -1)} aria-label="Перемістити раніше" title="Раніше"><Icon name={dir === 'v' ? 'up' : 'left'} size={14} /></button>
+                        <button disabled={i === events.length - 1} onClick={() => move(events, e.id, 1)} aria-label="Перемістити пізніше" title="Пізніше"><Icon name={dir === 'v' ? 'down' : 'right'} size={14} /></button>
                       </span>
                     </div>
                     {forks.length > 0 && <Fork dir="out" links={forks} />}
@@ -277,6 +279,7 @@ export function EventDrawer({ stateId, event, onClose }) {
           <span className="spacer" />
           <button className="btn danger ghost" onClick={async () => { if (await deleteEvent(e)) close(); }}>Видалити подію</button>
         </div>
+        <Related e={e} />
         <Extras entity={e} />
       </div>
     </aside>

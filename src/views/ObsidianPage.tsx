@@ -213,6 +213,7 @@ function Importer() {
   }
 }
 
+/** Категорія налаштувань. */
 export default function ObsidianPage() {
   const [plan, setPlan] = useState<VaultPlan | null>(null);
   const [kind, setKind] = useState<Kind>('state');
@@ -220,8 +221,7 @@ export default function ObsidianPage() {
   const selected = get(one);
   const scope = (): Scope => (one ? { type: 'one', id: one } : { type: 'kind', kind });
   return (
-    <div className="page narrow">
-      <h1>Obsidian</h1>
+    <React.Fragment>
       <p className="hint">Програма працює й без Obsidian. Тут можна передати записи туди або забрати нотатки звідти.</p>
 
       <h3>Підключений Vault</h3>
@@ -252,6 +252,6 @@ export default function ObsidianPage() {
 
       <h3>Імпорт із Markdown</h3>
       <Importer />
-    </div>
+    </React.Fragment>
   );
 }

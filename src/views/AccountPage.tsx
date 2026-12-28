@@ -5,25 +5,13 @@ import { session, signOut, applyScale, refreshUniverses } from '../lib/session';
 import { loadPrefs, touchPrefs } from '../lib/prefs';
 import { writeSettingsFile, readSettingsFile, compareSettings } from '../lib/settingsFile';
 import { saveFile } from '../files';
-import { toast, oops, confirmBox, go } from '../ui';
+import { toast, oops, confirmBox } from '../ui';
 import { play } from '../lib/sounds';
 import { FolderField } from './ObsidianPage';
 
 const fail = (e: unknown) => oops(e);
 
-export default function AccountPage() {
-  return (
-    <div className="page narrow">
-      <h1>Акаунт</h1>
-      <Account />
-      <h3>Перенесення налаштувань</h3>
-      <SettingsTransfer />
-      <p className="hint">Вигляд, звуки, анімації та поведінка меню — у <button className="linklike" onClick={() => go('options')}>налаштуваннях</button>.</p>
-    </div>
-  );
-}
-
-/** Нікнейм, вихід, пароль, папка обміну: на сторінці «Акаунт» і в налаштуваннях. */
+/** Нікнейм, вихід, пароль, папка обміну: категорія налаштувань. */
 export function Account() {
   const me = session.account!;
   const [nick, setNick] = useState(me.nickname);
@@ -55,7 +43,7 @@ export function Account() {
         <label className="field grow-x"><span>Нікнейм</span><input value={nick} onChange={(e) => setNick(e.target.value)} /></label>
         <button className="btn" type="submit" disabled={!nick.trim() || nick === me.nickname}>Змінити нікнейм</button>
       </form>
-      <p className="hint">Локальний акаунт цього комп’ютера. Входу через сервер у програмі поки немає, тому на іншому комп’ютері створіть акаунт окремо й підключіть спільну папку на сторінці «Всесвіти».</p>
+      <p className="hint">Локальний акаунт цього комп’ютера. Входу через сервер у програмі поки немає, тому на іншому комп’ютері створіть акаунт окремо й підключіть спільну папку у головному меню.</p>
       <div className="row">
         <button className="btn" onClick={() => void signOut().catch(fail)}>Вийти / змінити акаунт</button>
         <span className="muted">Акаунтів на цьому комп’ютері: {session.accounts.length}</span>
@@ -70,7 +58,7 @@ export function Account() {
       </form>
 
       <h3>Хмарні папки</h3>
-      <p className="hint">Типова папка акаунта. Для кожного всесвіту її все одно треба підтвердити на сторінці «Синхронізація», щоб нічого не вивантажувалося без вашої згоди.</p>
+      <p className="hint">Типова папка акаунта. Для кожного всесвіту її все одно треба підтвердити у категорії «Синхронізація», щоб нічого не вивантажувалося без вашої згоди.</p>
       <div className="form"><FolderField label="Папка Google Drive / OneDrive" value={folder} onChange={(v) => { setFolder(v); void backend.settings.set('defaultSyncFolder', JSON.stringify(v)); }} /></div>
       {bound.map((b) => <p className="muted" key={b.name}>{b.name}: <span className="path">{b.folder}</span></p>)}
     </React.Fragment>

@@ -4,8 +4,6 @@ import { session, signOut } from '../lib/session';
 import { updateState, updateVersion, onUpdate, loadInfo } from '../lib/updater';
 import { useRoute, go, oops } from '../ui';
 import { Shelf } from './UniversesPage';
-import AccountPage from './AccountPage';
-import UpdatesPage from './UpdatesPage';
 import SettingsPage from './SettingsPage';
 import Icon from './Icon';
 import AmbientButton from './AmbientButton';
@@ -56,7 +54,7 @@ function Footer() {
 
 export default function MainMenu() {
   const route = useRoute().split('-')[0];
-  const sub = route === 'options' ? <SettingsPage /> : route === 'account' ? <AccountPage /> : route === 'updates' ? <UpdatesPage /> : null;
+  const sub = route === 'options' || route === 'account' || route === 'updates' ? <SettingsPage focus={route === 'options' ? '' : route} /> : null;
   return (
     <div className="menu-screen">
       {!sub && <React.Fragment><Shelves side="left" /><Shelves side="right" /></React.Fragment>}
@@ -66,7 +64,7 @@ export default function MainMenu() {
         <AmbientButton />
         <button className="menu-tool" aria-current={route === 'account' ? 'page' : undefined} onClick={() => go('account')}><Icon name="account" size={18} /> {session.account?.nickname}</button>
         <button className="menu-tool" aria-current={route === 'options' ? 'page' : undefined} onClick={() => go('options')}><Icon name="gear" size={18} /> Налаштування</button>
-        <button className="menu-tool" onClick={() => void signOut().catch(oops)}>Вийти / змінити акаунт</button>
+        <button className="menu-tool" onClick={() => void signOut().catch(oops)}><Icon name="exit" size={17} /> Вийти / змінити акаунт</button>
       </header>
       {sub ? <main className="menu-sub">{sub}</main> : (
         <main className="menu-body">

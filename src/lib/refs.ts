@@ -3,7 +3,7 @@ import { plainText } from './richtext';
 import { everything, get, list, nameOf, project } from './store';
 import { ownerIds, holdingsOfPlace } from './geo';
 import { parseYear } from './dates';
-import type { Entity, Kind } from './model';
+import { CARD_KINDS, type Entity, type Kind } from './model';
 
 const SKIP = new Set(['id', 'kind', 'vv', 'u', 'c', 'del', 'name', 'title', 'categoryId']);
 const alt = (e: Entity) => [nameOf(e), e.altNames, e.nicknames].filter(Boolean).join('\n');
@@ -19,8 +19,7 @@ function strings(v: unknown, out: string[]) {
 const fields = (e: Entity) => strings(Object.entries(e).filter(([k]) => !SKIP.has(k) && !(e.kind === 'place' && k === 'stateIds')).map(([, v]) => v),
   e.kind === 'place' ? holdingsOfPlace(e.id).map((h) => h.stateId as string) : []);
 
-const CARD: Kind[] = ['state', 'event', 'character', 'dynasty', 'religion', 'people', 'period', 'place', 'conflict', 'org', 'record'];
-export const cards = () => everything().filter((e) => !e.del && CARD.includes(e.kind));
+export const cards = () => everything().filter((e) => !e.del && CARD_KINDS.includes(e.kind));
 
 /** Хто посилається на запис: за зв’язком або через [[Назва]] у тексті. */
 export function mentions(target: Entity): Entity[] {
@@ -39,6 +38,7 @@ export interface Filters { q: string; kinds: Kind[]; stateId: string; dynastyId:
 
 const statesOf = (e: Entity): string[] => [
   ...(e.kind === 'state' ? [e.id] : []), ...(e.kind === 'place' ? ownerIds(e.id) : e.stateIds || []), e.stateId || '',
+  ...list('rel').flatMap((r) => { const o = r.a === e.id ? get(r.b) : r.b === e.id ? get(r.a) : null; return o?.kind === 'state' ? [o.id] : []; }),
   ...(e.kind === 'people' ? list('state').filter((s) => s.peopleIds.includes(e.id)).map((s) => s.id) : []),
   ...(e.kind === 'religion' ? list('state').filter((s) => s.religions.some((r: any) => r.id === e.id)).map((s) => s.id) : []),
   ...(e.kind === 'dynasty' ? list('state').filter((s) => s.dynastyIds.includes(e.id)).map((s) => s.id) : []),

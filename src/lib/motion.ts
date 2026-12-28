@@ -3,7 +3,8 @@
 import { useLayoutEffect, type RefObject } from 'react';
 import { getPref, onPrefs, prefsLoaded } from './prefs';
 
-export type Motion = 'system' | 'on' | 'off';
+/** less — лише м'яка поява без зсувів і масштабування. */
+export type Motion = 'system' | 'on' | 'less' | 'off';
 export const SPEED: Record<string, number> = { slow: 1.7, normal: 1, fast: 0.55 };
 
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -20,7 +21,7 @@ function apply() {
   const motion = known ? getPref<Motion>('motion', 'system') : (read('edir-motion') as Motion) || 'system';
   const lite = known ? getPref('lite', false) : read('edir-lite') === 'on';
   const root = document.documentElement;
-  root.dataset.motion = motion === 'off' || (motion !== 'on' && systemReduced()) ? 'off' : 'on';
+  root.dataset.motion = motion === 'off' || (motion !== 'on' && systemReduced()) ? 'off' : motion === 'less' ? 'less' : 'on';
   root.dataset.decor = !lite && (!known || getPref('decor', true)) && root.dataset.motion === 'on' ? 'on' : 'off';
   root.dataset.lite = lite ? 'on' : 'off';
   root.style.setProperty('--k', String(SPEED[known ? getPref('speed', 'normal') : 'normal'] || 1));
@@ -36,7 +37,7 @@ export const introAllowed = () => (prefsLoaded() ? getPref<Motion>('motion', 'sy
 
 /** Коротка анімація елемента; нічого не робить, якщо рух вимкнено. */
 export function animate(el: Element | null | undefined, frames: Keyframe[], ms: number, easing = 'cubic-bezier(.2, .7, .3, 1)') {
-  if (!el || !moving() || typeof el.animate !== 'function') return;
+  if (!el || !moving() || (document.documentElement.dataset.motion === 'less' && frames.some((f) => 'transform' in f)) || typeof el.animate !== 'function') return;
   el.animate(frames, { duration: ms * speed(), easing });
 }
 

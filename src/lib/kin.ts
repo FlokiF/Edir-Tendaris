@@ -58,7 +58,7 @@ export function isAncestor(anc: string, id: string): boolean {
 }
 
 export function addParent(childId: string, parentId: string, role = '', nature = '', legit = ''): string | null {
-  if (parentId && (parentId === childId || isAncestor(childId, parentId))) return 'Так вийшло б коло: ця людина вже є нащадком.';
+  if (parentId && (parentId === childId || isAncestor(childId, parentId))) return 'Так вийшло б коло: вибраний запис уже є нащадком.';
   if (parentId) role = roleByGender(get(parentId)?.gender) || role;
   const exists = kinList().find((k) => k.type === 'parent' && k.a === parentId && k.b === childId && (parentId || k.role === role));
   if (exists) patch(exists.id, { role: role || exists.role, nature: nature || exists.nature, legit: legit || exists.legit });
@@ -66,7 +66,7 @@ export function addParent(childId: string, parentId: string, role = '', nature =
   return null;
 }
 export function addPartner(a: string, b: string, data: Record<string, string> = {}): string | null {
-  if (a === b) return 'Персонаж не може бути власним партнером.';
+  if (a === b) return 'Не можна бути власним партнером.';
   // Повторний шлюб тієї ж пари — окремий запис.
   create('kin', { type: 'partner', a, b, nature: 'Шлюб', ...data });
   return null;

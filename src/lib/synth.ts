@@ -1,6 +1,6 @@
 // Звуки програми. Синтезуються з формул просто тут: жодних чужих записів, файлів і ліцензій.
 // Характер: дерево, папір, перо, сургуч. Коротко, м’яко, без різких верхів.
-export type Group = 'buttons' | 'interface' | 'saves';
+export type Group = 'buttons' | 'interface' | 'saves' | 'typing';
 export interface Sound { group: Group; label: string; /** Що важливіше, коли кілька звуків збіглися. */ rank: number; level: number; make: (s: Sheet) => void; length: number }
 
 /** Чернетка звуку: масив відліків і прості інструменти. */
@@ -85,6 +85,7 @@ export const SOUNDS = {
   menuOpen: { group: 'interface', label: 'Меню відкрито', rank: 4, level: 0.11, length: 0.16, make: (s) => s.rustle(0, 0.11, 1, 700, 2100, 0.4) },
   menuClose: { group: 'interface', label: 'Меню закрито', rank: 2, level: 0.09, length: 0.14, make: (s) => s.rustle(0, 0.09, 1, 1900, 650, 0.4) },
   tab: { group: 'interface', label: 'Перехід між розділами', rank: 3, level: 0.13, length: 0.22, make: (s) => { s.rustle(0, 0.15, 1, 1000, 3000, 0.7); s.tone(0.1, 210, 0.014, 0.25); } },
+  move: { group: 'interface', label: 'Переміщення', rank: 7, level: 0.13, length: 0.24, make: (s) => { s.rustle(0, 0.16, 1, 700, 1500, 0.5); wood(s, 0.13, 0.75, 0.5); } },
   windowOpen: { group: 'interface', label: 'Вікно відкрито', rank: 5, level: 0.15, length: 0.36, make: (s) => { s.rustle(0, 0.26, 1, 520, 2300, 0.75); s.tone(0.2, 165, 0.03, 0.35); } },
   windowClose: { group: 'interface', label: 'Вікно закрито', rank: 3, level: 0.12, length: 0.28, make: (s) => { s.rustle(0, 0.18, 1, 2000, 480, 0.7); s.tone(0.14, 140, 0.028, 0.45); } },
   confirm: { group: 'saves', label: 'Підтвердження', rank: 6, level: 0.2, length: 0.6, make: (s) => { s.tone(0, 118, 0.05, 1, 0.8); wood(s, 0.004, 0.7, 0.5); bell(s, 0.05, 587.3, 0.28, 0.13); } },
@@ -95,6 +96,12 @@ export const SOUNDS = {
   createPlace: { group: 'saves', label: 'Нове місце', rank: 9, level: 0.17, length: 1.1, make: born(349.2) },
   remove: { group: 'saves', label: 'Видалення чи архів', rank: 9, level: 0.18, length: 0.45, make: (s) => { s.rustle(0, 0.24, 0.9, 1500, 330, 0.85); s.tone(0.17, 110, 0.045, 0.9, 0.7); } },
   error: { group: 'saves', label: 'Помилка', rank: 10, level: 0.2, length: 0.42, make: (s) => { s.tone(0, 196, 0.045, 1, 0.92); s.tone(0.12, 155.6, 0.06, 1, 0.9); wood(s, 0, 0.6, 0.35); wood(s, 0.12, 0.5, 0.35); } },
+  // Перо по паперу: короткі різні дотики, щоб набір не звучав механічно.
+  quill1: { group: 'typing', label: 'Перо, легкий дотик', rank: 0, level: 0.075, length: 0.09, make: (s) => s.rustle(0, 0.05, 1, 2300, 3000, 0.7) },
+  quill2: { group: 'typing', label: 'Перо, коротка риска', rank: 0, level: 0.07, length: 0.1, make: (s) => { s.rustle(0, 0.062, 1, 2900, 2000, 0.8); s.tone(0, 240, 0.006, 0.12); } },
+  quill3: { group: 'typing', label: 'Перо, м’який штрих', rank: 0, level: 0.06, length: 0.11, make: (s) => s.rustle(0, 0.075, 1, 1700, 2500, 0.85) },
+  quill4: { group: 'typing', label: 'Перо, крапка', rank: 0, level: 0.07, length: 0.08, make: (s) => { s.rustle(0, 0.03, 1, 2100, 1500, 0.4); s.tone(0.002, 310, 0.007, 0.2); } },
+  quill5: { group: 'typing', label: 'Перо, петля', rank: 0, level: 0.06, length: 0.12, make: (s) => { s.rustle(0, 0.04, 0.8, 2000, 3100, 0.7); s.rustle(0.035, 0.05, 1, 3000, 2200, 0.7); } },
 } satisfies Record<string, Sound>;
 export type SoundName = keyof typeof SOUNDS;
 
@@ -103,6 +110,24 @@ export function render(name: SoundName, rate: number): Float32Array {
   const sheet = new Sheet(rate, def.length);
   def.make(sheet);
   return sheet.finish(def.level);
+}
+
+/** Сторінка, що перегортається далеко в залі: для фону. variant — інша тривалість і нерівність. */
+export function farPage(rate: number, variant: number): Float32Array {
+  const s = new Sheet(rate, 1.5);
+  for (let i = 0; i <= variant; i++) s.rustle(0, 0.01, 0, 900, 900);
+  const slow = [0.42, 0.6, 0.34, 0.5][variant % 4];
+  s.rustle(0.02, slow, 1, 380 + variant * 60, 1700 - variant * 90, 0.8);
+  s.rustle(slow * 0.7, slow * 0.6, 0.55, 1300, 520, 0.85);
+  return s.finish(0.5);
+}
+/** Поодиноке потріскування вогню. */
+export function ember(rate: number, variant: number): Float32Array {
+  const s = new Sheet(rate, 0.3);
+  s.rustle(0, 0.018 + variant * 0.006, 1, 1500 - variant * 200, 700, 0.3);
+  s.tone(0.002, 180 + variant * 40, 0.012, 0.5, 0.8);
+  if (variant % 2) s.rustle(0.07, 0.014, 0.5, 1100, 600, 0.3);
+  return s.finish(0.4);
 }
 
 /** Шум, що зациклюється без шва: кінець перетікає в початок. */

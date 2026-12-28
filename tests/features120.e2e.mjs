@@ -31,6 +31,7 @@ await run(async (start) => {
 
   // Робочий простір → меню → інший всесвіт.
   await a.go('options');
+  await toggle(a, 'settings.world');
   await a.field('Короткий опис (видно в головному меню)', 'Опис для меню');
   await sleep(1200);
   check('у вікні є звук: подія звуку приходить', (await a.go('states'), await a.click('//button[contains(@class,"nav")][contains(.,"Персонажі")]'), await sounds(a)).includes('tab'));
@@ -55,22 +56,22 @@ await run(async (start) => {
   check('повернення з архіву', await a.has('//div[@data-universe="Другий том"]', 4000));
   // Налаштування з меню, без відкритого всесвіту.
   await a.button('Налаштування');
-  check('у меню є 7 категорій без «Цей всесвіт»', (await a.js('return document.querySelectorAll(".category").length')) === 7 && !(await a.has(fold('settings.world'), 200)));
+  check('у меню є 9 категорій без «Цей всесвіт»', (await a.js('return document.querySelectorAll(".category").length')) === 9 && !(await a.has(fold('settings.world'), 200)));
   await a.go('home');
   await enter(a, 'Перший');
   await a.go('options');
-  check('у всесвіті 8 категорій', (await a.js('return document.querySelectorAll(".category").length')) === 8);
+  check('у всесвіті 10 категорій', (await a.js('return document.querySelectorAll(".category").length')) === 10);
   await a.shot('settings');
 
   // Особисті параметри Ади.
-  for (const id of ['settings.sounds', 'settings.motion', 'settings.workspace']) await toggle(a, id);
-  await toggle(a, 'settings.look');
+  for (const id of ['settings.sounds', 'settings.nav']) await toggle(a, id);
   await a.click(switchOf('Звуки кнопок'));
   await choose(a, 'Швидкість', 'повільна');
   await choose(a, 'Усі анімації', 'вимкнено');
   check('анімації вимикаються одразу', (await root(a, 'motion')) === 'off');
   await choose(a, 'Після запуску та входу', 'відкривати останній всесвіт');
-  await a.click(switchOf('Вітер і листя'));
+  await a.click(switchOf('Фонова атмосфера'));
+  await toggle(a, 'settings.look');
   await sleep(500);
   check('атмосфера звучить', (await root(a, 'ambient')) === 'on');
   await a.go('states');

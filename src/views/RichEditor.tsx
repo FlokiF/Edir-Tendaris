@@ -14,13 +14,14 @@ import 'prosemirror-gapcursor/style/gapcursor.css';
 import { schema, toDoc, fromDoc } from '../lib/richschema';
 import { parseRich, imageIds, type Run } from '../lib/richtext';
 import { prepareInline, INLINE_TYPES } from '../lib/image';
-import { addAttachment, attachmentUrl, loadAttachment, onChange as onStore, canEdit, get, list, nameOf, KIND_LABEL, type Kind } from '../lib/store';
+import { addAttachment, attachmentUrl, loadAttachment, onChange as onStore, canEdit, get, list, nameOf, KIND_LABEL, CARD_KINDS } from '../lib/store';
 import { toast, go, hrefFor } from '../ui';
 import Select from './Select';
+import Icon from './Icon';
 
 const { paragraph, heading, image } = schema.nodes;
 const { bold, italic, link } = schema.marks;
-const LINKABLE: Kind[] = ['character', 'state', 'place', 'dynasty', 'religion', 'people', 'event', 'org', 'conflict', 'period', 'record'];
+const LINKABLE = CARD_KINDS;
 
 export function openLink(href: string) {
   if (href.startsWith('#')) return go(href.slice(1));
@@ -419,8 +420,8 @@ export default function RichEditor({ id, value, onChange, rows = 3, placeholder 
             <input type="file" multiple accept={INLINE_TYPES.join(',')} aria-label="Вставити зображення" onChange={pickFiles} />
           </label>
           <span className="spacer" />
-          {tool('↶', 'Скасувати (Ctrl+Z)', null, undo)}
-          {tool('↷', 'Повторити (Ctrl+Y)', null, redo)}
+          {tool(<Icon name="undo" size={15} />, 'Скасувати (Ctrl+Z)', null, undo)}
+          {tool(<Icon name="redo" size={15} />, 'Повторити (Ctrl+Y)', null, redo)}
         </div>
       )}
       {linking && (

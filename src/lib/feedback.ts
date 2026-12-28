@@ -1,5 +1,5 @@
 // Коли який звук: одне місце слухає дії в усьому вікні, тож кнопкам не треба знати про звуки.
-import { play } from './sounds';
+import { play, quill } from './sounds';
 import { onAct, onSaved } from './store';
 import type { SoundName } from './synth';
 
@@ -14,12 +14,20 @@ export function soundFor(target: Element): SoundName | null {
   if (el.matches('input, .select, .combo-arrow, .opt.none')) return null;
   if (el.matches('[role="option"]')) return 'pick';
   if (el.matches('summary')) return (el.parentElement as HTMLDetailsElement).open ? 'menuClose' : 'menuOpen';
-  if (el.matches('.tabs button, .nav, .subnav button, .jumps button, .world, .settings-nav button')) return 'tab';
-  if (el.matches('[aria-pressed], .list > button, .card, [data-click], .chip-name, .chip.solo')) return 'pick';
+  if (el.matches('.tabs button, .nav, .subnav button, .jumps button, .world, .settings-nav button, .indicator, .letters button')) return 'tab';
+  if (el.matches('[aria-pressed], .list > button, .card, [data-click], .chip-name, .chip.solo, .rel-name, .lex, .annal')) return 'pick';
   return 'tap';
 }
 
 const editable = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || t.matches('textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])'));
+
+/** Літера, набрана рукою в довгому тексті. Вставлення, автозаміна й зміни самою програмою мовчать. */
+export function typedByHand(e: Pick<InputEvent, 'isTrusted' | 'inputType' | 'data' | 'target'>): boolean {
+  const t = e.target;
+  if (!e.isTrusted || !(t instanceof HTMLElement) || !(t.isContentEditable || t instanceof HTMLTextAreaElement)) return false;
+  if (e.inputType === 'insertText' || e.inputType === 'insertCompositionText') return (e.data ?? '').length <= 2;
+  return e.inputType === 'insertParagraph' || e.inputType === 'insertLineBreak';
+}
 
 /**
  * Звук «збережено» — на завершення думки, а не на кожен автозапис: коли вийшли з поля або зробили паузу,
@@ -62,7 +70,11 @@ export function installFeedback() {
 
   const cue = new SaveCue(() => play('save'));
   window.addEventListener('focusin', (e) => { if (editable(e.target)) cue.enter(); }, true);
-  window.addEventListener('input', (e) => { if (editable(e.target)) cue.edit(); }, true);
+  window.addEventListener('input', (e) => {
+    if (!editable(e.target)) return;
+    cue.edit();
+    if (typedByHand(e as InputEvent)) quill();
+  }, true);
   window.addEventListener('focusout', (e) => { if (editable(e.target)) cue.leave(); }, true);
   onSaved(() => cue.save());
 

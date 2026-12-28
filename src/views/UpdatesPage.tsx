@@ -9,11 +9,7 @@ import Fold from './Fold';
 const mb = (n: number) => `${(n / 1048576).toFixed(1)} МБ`;
 const STAGE = { check: 'Перевіряю…', backup: 'Перевіряю бази та роблю копії…', download: 'Завантажую пакет…', install: 'Підпис перевірено. Встановлюю, програма перезапуститься…', '': '' };
 
-export default function UpdatesPage() {
-  return <div className="page narrow"><h1>Оновлення програми</h1><Updates /></div>;
-}
-
-/** Те саме на сторінці «Оновлення програми» та в налаштуваннях. */
+/** Категорія налаштувань. */
 export function Updates() {
   useSyncExternalStore(onUpdate, updateVersion);
   const { info, check, busy, progress, error } = updateState;

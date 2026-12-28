@@ -1,7 +1,13 @@
 // Модель даних. Жодних наперед заповнених даних: лише порожні поля.
 export type Kind =
   | 'project' | 'state' | 'event' | 'link' | 'character' | 'dynasty' | 'religion' | 'people'
-  | 'period' | 'place' | 'conflict' | 'org' | 'category' | 'record' | 'kin' | 'reign' | 'holding';
+  | 'period' | 'place' | 'conflict' | 'org' | 'category' | 'record' | 'kin' | 'reign' | 'holding'
+  | 'god' | 'creature' | 'artifact' | 'term' | 'rel' | 'possession';
+
+/** Види, що мають власну сторінку: пошук, посилання, експорт і вибір записів беруть список звідси. */
+export const CARD_KINDS: Kind[] = ['state', 'character', 'dynasty', 'religion', 'people', 'event', 'period', 'place', 'conflict', 'org', 'god', 'creature', 'artifact', 'term', 'record'];
+/** Хто може мати родинні зв’язки (записи kin). */
+export const KIN_KINDS: Kind[] = ['character', 'god'];
 
 /** Версійний вектор: лічильник правок кожного пристрою (для виявлення конфліктів). */
 export type VV = Record<string, number>;
@@ -57,6 +63,24 @@ export const SCHEMA: Record<Kind, Record<string, unknown>> = {
   kin: { type: 'parent', a: '', b: '', role: '', nature: '', legit: '', start: '', end: '', ended: '', notes: '' },
   // Володіння: яка держава володіла місцем. ended = '1' — зв'язок уже в минулому (запис лишається в історії).
   holding: { placeId: '', stateId: '', start: '', end: '', ended: '', notes: '' },
+  god: {
+    name: '', altNames: '', titles: '', portraitId: '', portraitSourceId: '', portraitCrop: '', gender: '', form: '', domain: '', symbols: '',
+    origin: '', bio: '', notes: '',
+  },
+  creature: {
+    name: '', altNames: '', portraitId: '', portraitSourceId: '', portraitCrop: '', type: '', classification: '', origin: '', look: '', abilities: '',
+    weaknesses: '', habitat: '', spread: '', mind: '', lifespan: '', history: '', notes: '',
+  },
+  artifact: {
+    name: '', altNames: '', portraitId: '', portraitSourceId: '', portraitCrop: '', type: '', material: '', start: '', origin: '', creatorIds: [],
+    originPlaceId: '', placeId: '', whereabouts: '', magic: '', abilities: '', dangers: '', history: '', notes: '',
+  },
+  // Термін. lang і pos — для слів вигаданих мов: словник зможе вирости в конструктор мови без зміни моделі.
+  term: { name: '', altNames: '', type: '', definition: '', pronunciation: '', etymology: '', lang: '', pos: '', notes: '' },
+  // Універсальний зв'язок між двома будь-якими записами. Один на пару, видимий з обох боків.
+  rel: { a: '', b: '', label: '', notes: '' },
+  // Шлях артефакту: у кого (ownerId або ownerText) і де він був.
+  possession: { artifactId: '', ownerId: '', ownerText: '', placeId: '', start: '', end: '', how: '', order: 0, notes: '' },
   // Місце в династичній послідовності.
   reign: { dynastyId: '', characterId: '', stateId: '', role: '', title: '', start: '', end: '', order: 0, prevId: '', withId: '', notes: '' },
 };
@@ -71,11 +95,13 @@ export const KIND_LABEL: Record<Kind, string> = {
   project: 'Всесвіт', state: 'Держава', event: 'Подія', link: 'Зв’язок держав', character: 'Персонаж', dynasty: 'Династія',
   religion: 'Релігія', people: 'Народ', period: 'Період', place: 'Місце', conflict: 'Війна або конфлікт', org: 'Організація',
   category: 'Власна категорія', record: 'Запис', kin: 'Родинний зв’язок', reign: 'Правління', holding: 'Володіння місцем',
+  god: 'Божество', creature: 'Сутність', artifact: 'Артефакт', term: 'Термін', rel: 'Зв’язок', possession: 'Власник артефакту',
 };
 const UNNAMED: Partial<Record<Kind, string>> = {
   state: 'Держава без назви', event: 'Подія без назви', character: 'Персонаж без імені', dynasty: 'Династія без назви',
   religion: 'Релігія без назви', people: 'Народ без назви', period: 'Період без назви', place: 'Місце без назви',
   conflict: 'Конфлікт без назви', org: 'Організація без назви', category: 'Категорія без назви', record: 'Запис без назви',
+  god: 'Божество без імені', creature: 'Сутність без назви', artifact: 'Артефакт без назви', term: 'Термін без назви',
 };
 
 export const nameOf = (e: Entity | null | undefined): string =>
