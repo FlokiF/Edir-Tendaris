@@ -28,6 +28,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: cargo test --manifest-path src-tauri/Cargo.toml
+      - run: cargo test --manifest-path src-tauri/Cargo.toml -- --ignored
       - name: Зібрати програму
         run: cargo build --release --manifest-path src-tauri/Cargo.toml
         env:

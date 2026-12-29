@@ -1,6 +1,6 @@
 [package]
 name = "edir-tendaris"
-version = "1.5.0-rc.1"
+version = "1.5.0"
 edition = "2021"
 
 [lib]

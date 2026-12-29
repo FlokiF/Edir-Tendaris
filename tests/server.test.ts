@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { damaged } from '../server/src/db';
+import { inviteLink, readInvite } from '../src/lib/online/invites';
 import { TestServer, PASS, type Client } from './support/server';
 import { Service } from '../server/src/service';
 import { pendingOf, syncUniverse, type Replica } from '../src/lib/online/sync';
@@ -277,6 +278,38 @@ describe('надійність', () => {
     expect(damaged(Object.assign(new Error('database or disk is full'), { errcode: 13 }))).toBe(false);
     expect(damaged(Object.assign(new Error('database disk image is malformed'), { errcode: 11 }))).toBe(true);
     expect(damaged(Object.assign(new Error('file is not a database'), { errcode: 26 }))).toBe(true);
+  });
+  it('сервер, відкритий в інтернет: чужі спроби не замикають вхід справжній людині, дорогі запити обмежено', async () => {
+    const s = await new TestServer().start(), ada = await s.owner();
+    const from = (ip: string) => ({ 'x-forwarded-for': `1.1.1.1, ${ip}` }), body = (password: string) => ({ login: 'Ада', password, device: { id: 'd9', name: 'x', platform: 'windows', appVersion: '1' } });
+    const stranger = s.client('d8');
+    const codes: number[] = [];
+    for (let i = 0; i < 7; i++) codes.push((await stranger.raw('POST', '/v1/auth/login', body('хибний-пароль'), from('6.6.6.6'))).status);
+    expect(codes).toEqual([401, 401, 401, 401, 401, 429, 429]);
+    expect((await stranger.raw('POST', '/v1/auth/login', body(PASS), from('7.7.7.7'))).status).toBe(200);
+    // Різні логіни з однієї адреси: перевірка пароля дорога, тож і їхня кількість обмежена.
+    const many: number[] = [];
+    for (let i = 0; i < 24; i++) many.push((await stranger.raw('POST', '/v1/auth/login', { ...body('хибний-пароль'), login: `хтось${i}` }, from('8.8.8.8'))).status);
+    expect(many.filter((x) => x === 429).length).toBe(4);
+    // Великий запит без входу відкидається, з входом — ні.
+    const big = { code: 'x'.repeat(100_000) };
+    expect((await stranger.raw('POST', '/v1/invites/preview', big)).body.message).toBe('Запит завеликий.');
+    expect((await ada.raw('POST', '/v1/invites/preview', big)).status).toBe(404);
+    await s.end();
+  }, 30_000);
+  it('публічна адреса: лише https і лише від власника; потрапляє в запрошення одним рядком', async () => {
+    const s = await new TestServer().start(), ada = await s.owner(), bor = await s.guest(ada, 'Бор', 'd2');
+    for (const x of ['http://edir.ts.net:8443', 'https://a.b/x', 'ftp://a', 'https://u:p@a.b']) await expect(ada.api.admin.setPublic(x)).rejects.toMatchObject({ code: 'invalid' });
+    await expect(bor.api.admin.setPublic('https://evil.example')).rejects.toMatchObject({ code: 'forbidden' });
+    await ada.api.admin.setPublic('https://edir.tail1.ts.net:8443/');
+    expect((await bor.api.version()).publicAddress).toBe('https://edir.tail1.ts.net:8443');
+    const { code } = await ada.api.invites.create({ universe: null, role: 'viewer', hours: 1, maxUses: 1, forLogin: null });
+    const link = inviteLink('https://edir.tail1.ts.net:8443/', code);
+    expect(readInvite(`Привіт!\n\n${link}\n\nДіє до завтра.`)).toEqual({ address: 'https://edir.tail1.ts.net:8443', code });
+    expect(readInvite('https://edir.tail1.ts.net:8443')).toBeNull();
+    await ada.api.admin.setPublic(null);
+    expect((await ada.api.version()).publicAddress).toBeNull();
+    await s.end();
   });
   it('новий телефон: порожній сервер приймає копію за кодом налаштування', async () => {
     const a = await s.owner(); await a.api.universes.create('w001', 'Світ'); const b = await a.api.admin.backup();

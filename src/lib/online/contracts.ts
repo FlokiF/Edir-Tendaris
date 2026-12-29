@@ -14,7 +14,7 @@ export type DeviceInfo = Pick<Device, 'id' | 'name' | 'platform' | 'appVersion'>
 /** Короткий жетон доступу живе в пам’яті; довгий — лише в сховищі секретів системи. У вікно програми не потрапляє жоден. */
 export interface Tokens { access: string; accessExpiresAt: string; refresh: string }
 
-export interface ServerInfo { app: 'edir-server'; api: number; minApi: number; version: string; id: string; /** Змінюється, коли базу повернуто з копії. */ epoch: string; /** Власника ще немає. */ setup: boolean; time: string }
+export interface ServerInfo { app: 'edir-server'; api: number; minApi: number; version: string; id: string; /** Змінюється, коли базу повернуто з копії. */ epoch: string; /** Власника ще немає. */ setup: boolean; time: string; /** Адреса https для тих, у кого немає Tailscale. */ publicAddress?: string | null }
 export interface CloudUniverse { uid: string; name: string; ownerId: string; createdAt: string; head: number; deletedAt: string | null }
 export interface Membership { universe: string; userId: string; login: string; role: Role; joinedAt: string; invitedBy: string | null }
 export interface Invite {
@@ -67,6 +67,7 @@ export interface OnlineApi {
   attachments: { missing(uid: string, ids: string[]): Promise<string[]>; put(uid: string, id: string, f: { mime: string; name: string; data: string }): Promise<void>; get(uid: string, id: string): Promise<{ mime: string; name: string; data: string }> };
   admin: {
     status(): Promise<ServerStatus>;
+    setPublic(address: string | null): Promise<ServerInfo>;
     users(): Promise<(ServerUser & { lastSeenAt: string | null })[]>;
     setUser(id: string, p: { canInvite?: boolean; status?: 'active' | 'suspended' }): Promise<ServerUser>;
     /** Одноразовий код на добу: нового пароля власник не бачить. */

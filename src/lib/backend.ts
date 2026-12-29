@@ -64,6 +64,7 @@ export type EnterKind = 'setup' | 'register' | 'login';
 export interface ServerLink {
   probe(address: string): Promise<{ address: string; info: ServerInfo }>;
   enter(address: string, kind: EnterKind, body: { login: string; password: string; code?: string; invite?: string }, deviceName: string): Promise<{ address: string; user: ServerUser; recovery: string | null }>;
+  preview(address: string, code: string): Promise<{ universe: string | null; name: string | null; role: Role; from: string }>;
   recover(address: string, login: string, code: string, password: string): Promise<{ recovery: string }>;
   call: Call;
   leave(): Promise<void>;
@@ -187,6 +188,7 @@ function tauriBackend(): Backend {
     server: {
       probe: (address) => online('server_probe', { address }),
       enter: (address, kind, body, deviceName) => online('server_enter', { address, kind, body, deviceName }),
+      preview: (address, code) => online('server_preview', { address, code }),
       recover: (address, login, code, password) => online('server_recover', { address, login, code, password }),
       call: (method, path, body) => online('server_call', { method, path, body: body ?? null }),
       leave: () => online('server_leave'),
@@ -282,7 +284,7 @@ function memory(): Backend {
       async info() { return { version: 'dev', endpoint: '', built_in: '', updated_at: '', auto: false, checked_at: '' }; },
       check: unavailable, install: unavailable, async set() {},
     },
-    server: { probe: unavailable, enter: unavailable, recover: unavailable, call: unavailable, async leave() {}, async saved() { return false; }, async copies() { return []; }, copyPull: unavailable, copyRestore: unavailable },
+    server: { probe: unavailable, enter: unavailable, recover: unavailable, preview: unavailable, call: unavailable, async leave() {}, async saved() { return false; }, async copies() { return []; }, copyPull: unavailable, copyRestore: unavailable },
     discord: { async set() {}, async status() { return { state: 'off', message: '' }; } },
     async setZoom() {},
     async fsList(root, ext) { return Object.keys(read<Record<string, string>>('fs', {})).filter((p) => p.startsWith(`${root}/`) && p.endsWith(ext)).map((p) => p.slice(root.length + 1)).sort(); },

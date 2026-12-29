@@ -64,6 +64,7 @@ export default function MainMenu() {
         <span className="spacer" />
         <AmbientButton />
         <button className="menu-tool" aria-current={route === 'account' ? 'page' : undefined} onClick={() => go('account')}><Icon name="account" size={18} /> {session.account?.nickname}</button>
+        <button className="menu-tool" aria-current={route === 'server' ? 'page' : undefined} onClick={() => go('server')}><Icon name="invite" size={18} /> Маю запрошення</button>
         <button className="menu-tool" aria-current={route === 'options' ? 'page' : undefined} onClick={() => go('options')}><Icon name="gear" size={18} /> Налаштування</button>
         <button className="menu-tool" onClick={() => void signOut().catch(oops)}><Icon name="exit" size={17} /> Вийти / змінити акаунт</button>
       </header>

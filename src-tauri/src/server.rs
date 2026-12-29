@@ -211,6 +211,12 @@ pub async fn server_recover(online: State<'_, Online>, address: String, login: S
     online.send(&address, "POST", "/v1/auth/recover", Some(&json!({ "login": login, "code": code, "password": password })), "").await
 }
 
+/// Хто й куди запрошує — ще до створення акаунта.
+#[tauri::command]
+pub async fn server_preview(online: State<'_, Online>, address: String, code: String) -> Result<Value> {
+    online.send(&address, "POST", "/v1/invites/preview", Some(&json!({ "code": code })), "").await
+}
+
 #[tauri::command]
 pub async fn server_call(store: State<'_, Store>, online: State<'_, Online>, method: String, path: String, body: Option<Value>) -> Result<Value> {
     // Відповіді з жетонами видає лише цей модуль.
@@ -340,6 +346,13 @@ mod tests {
         for ip in ["192.168.0.31", "10.0.0.1", "100.63.0.1", "100.128.0.1", "8.8.8.8", "fd00::1", "fe80::1", "::ffff:192.168.0.31"] {
             assert!(!private_channel(ip.parse().unwrap()), "{ip}");
         }
+    }
+    /// Потрібен інтернет, тому лише за проханням: cargo test -- --ignored
+    #[tokio::test]
+    #[ignore]
+    async fn https_reaches_the_open_internet() {
+        let e = Online::default().send("https://raw.githubusercontent.com", "GET", "/v1/version", None, "").await.unwrap_err();
+        assert!(e.message.contains("не сервер Едір"), "{}", e.message);
     }
     #[tokio::test]
     async fn plain_http_to_home_network_is_refused_before_sending() {

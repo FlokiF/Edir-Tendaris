@@ -4,8 +4,9 @@ import React, { useCallback, useEffect, useState, useSyncExternalStore } from 'r
 import { backend, type EnterKind, type ServerCopy } from '../lib/backend';
 import { settings, universe } from '../lib/store';
 import { joinOnline, session } from '../lib/session';
-import { api, enterServer, leaveServer, online, onOnline, onlineVersion, probe, refreshUser } from '../lib/online/online';
-import { keeper, pullCopy } from '../lib/online/keeper';
+import { api, enterServer, leaveServer, online, onOnline, onlineVersion, probe, refreshUser, tell } from '../lib/online/online';
+import { checkOpen, keeper, pullCopy } from '../lib/online/keeper';
+import { inviteLink, readInvite } from '../lib/online/invites';
 import { syncServer, world } from '../lib/online/world';
 import { can, canAssign, ROLE_LABEL, type Role } from '../lib/roles';
 import type { Device, Invite, ServerInfo } from '../lib/online/contracts';
@@ -33,7 +34,7 @@ const State = ({ data, error }: { data: unknown; error: string }) => (error ? <p
 async function copy(value: string) { try { await navigator.clipboard.writeText(value); toast('Скопійовано'); } catch { oops('Не вдалося скопіювати. Виділіть текст і натисніть Ctrl+C.'); } }
 
 /** Код відновлення показують один раз; далі його не знає ніхто, крім людини. */
-function Recovery({ code, onDone }: { code: string; onDone: () => void }) {
+function Recovery({ code, next, onDone }: { code: string; next?: string; onDone: () => void }) {
   return (
     <div className="set-note" role="alert">
       <p><strong>Код відновлення:</strong> <code className="secret">{code}</code></p>
@@ -41,7 +42,7 @@ function Recovery({ code, onDone }: { code: string; onDone: () => void }) {
       <div className="row">
         <button className="btn small" onClick={() => void copy(code)}>Скопіювати</button>
         <button className="btn small" onClick={() => void saveFile('Код відновлення Едір - Тендаріс.txt', `Сервер: ${online.address}\nЛогін: ${online.user?.login || ''}\nКод відновлення: ${code}\n`).catch(oops)}>Зберегти у файл…</button>
-        <button className="btn small primary" onClick={onDone}>Код збережено</button>
+        <button className="btn small primary" onClick={onDone}>{next ? 'Код збережено, відкрити всесвіт' : 'Код збережено'}</button>
       </div>
     </div>
   );
@@ -50,7 +51,10 @@ function Recovery({ code, onDone }: { code: string; onDone: () => void }) {
 /* ---------- Вхід ---------- */
 type Way = EnterKind | 'recover' | 'restore';
 const WAYS: Record<Way, string> = { setup: 'Налаштувати новий сервер', restore: 'Відновити з копії', login: 'Увійти', register: 'Маю запрошення', recover: 'Забули пароль?' };
-function Connect({ onRecovery }: { onRecovery: (code: string) => void }) {
+/** Усесвіт, до якого щойно запросили: завантажується сам. */
+interface Next { uid: string; name: string; role: Role }
+const download = (n: Next) => joinOnline(n.uid, n.name, n.role).catch((e) => oops(text(e)));
+function Connect({ onRecovery }: { onRecovery: (code: string, next?: Next) => void }) {
   const [address, setAddress] = useState(online.address);
   const [info, setInfo] = useState<ServerInfo | null>(null);
   const [way, setWay] = useState<Way>('login');
@@ -59,7 +63,16 @@ function Connect({ onRecovery }: { onRecovery: (code: string) => void }) {
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   useEffect(() => { void backend.server.copies().then((c) => { setCopies(c); setChosen(c[0]?.name || ''); }, () => {}); }, []);
   const run = async (g: () => Promise<void>) => { setBusy(true); setError(''); try { await g(); } catch (e) { setError(text(e)); } setBusy(false); };
-  const find = (e?: React.FormEvent) => { e?.preventDefault(); void run(async () => { setInfo(null); const r = await probe(address); setAddress(r.address); setInfo(r.info); setWay(r.info.setup ? 'setup' : 'login'); }); };
+  const [invited, setInvited] = useState('');
+  const look = (where: string, code = '') => void run(async () => {
+    setInfo(null); setInvited('');
+    const r = await probe(where);
+    setAddress(r.address); setInfo(r.info); setWay(r.info.setup ? 'setup' : code ? 'register' : 'login');
+    if (code) { setF((x) => ({ ...x, code })); const p = await backend.server.preview(r.address, code); setInvited(`${p.from} запрошує вас${p.name ? ` до всесвіту «${p.name}», роль: ${ROLE_LABEL[p.role]}` : ' на сервер'}.`); }
+  });
+  const find = (e?: React.FormEvent) => { e?.preventDefault(); const i = readInvite(address); look(i?.address || address, i?.code); };
+  // Вставлене запрошення не потребує навіть кнопки.
+  const paste = (e: React.ClipboardEvent) => { const i = readInvite(e.clipboardData.getData('text')); if (i) { e.preventDefault(); setAddress(i.address); look(i.address, i.code); } };
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
   const fresh = way !== 'login';
   const submit = (e: React.FormEvent) => {
@@ -76,7 +89,8 @@ function Connect({ onRecovery }: { onRecovery: (code: string) => void }) {
         onRecovery(r.recovery);
       } else {
         const code = await enterServer(address, way, { login: f.login.trim(), password: f.password, ...(way === 'setup' ? { code: f.code } : way === 'register' ? { invite: f.code } : {}) }, settings.deviceName);
-        if (code) onRecovery(code); else toast('Ви увійшли на сервер');
+        const got = way === 'register' ? (await api.universes.list().catch(() => [])).find((x) => !x.universe.deletedAt) : undefined;
+        if (code) onRecovery(code, got && { uid: got.universe.uid, name: got.universe.name, role: got.membership.role }); else toast('Ви увійшли на сервер');
         void syncServer();
       }
     });
@@ -84,20 +98,21 @@ function Connect({ onRecovery }: { onRecovery: (code: string) => void }) {
   const ways: Way[] = info?.setup ? (copies.length ? ['setup', 'restore'] : ['setup']) : ['login', 'register', 'recover'];
   return (
     <React.Fragment>
-      <p className="hint">Сервер групи стоїть у вашого власника (наприклад, на телефоні з HomeDroid), і дістатися до нього можна через Tailscale. Без сервера програма працює так само: усі записи лежать на цьому комп’ютері.</p>
+      <p className="hint">Вас запросили? Вставте сюди все повідомлення із запрошенням. Без сервера програма працює так само: усі записи лежать на цьому комп’ютері.</p>
       {online.phase === 'expired' && <p className="set-note">Сервер більше не приймає збережений вхід{online.user ? ` «${online.user.login}»` : ''}. Увійдіть знову: записи й черга змін на місці. <button className="linklike" onClick={() => void leaveServer().catch(oops)}>Забути цей сервер</button></p>}
       <form className="row" onSubmit={find}>
-        <label className="field grow-x"><span>Адреса сервера</span><input value={address} onChange={(e) => { setAddress(e.target.value); setInfo(null); }} placeholder="homedroid.назва-мережі.ts.net:8790" spellCheck={false} data-silent /></label>
+        <label className="field grow-x"><span>Запрошення або адреса сервера</span><input value={address} onPaste={paste} onChange={(e) => { setAddress(e.target.value); setInfo(null); }} placeholder="https://…ts.net:8443#XXXX-XXXX-…" spellCheck={false} data-silent /></label>
         <button className="btn" type="submit" disabled={busy || !address.trim()}>{busy && !info ? 'Шукаю…' : 'Знайти сервер'}</button>
       </form>
       {error && <p className="warn" role="alert">{error}</p>}
       {info && (
         <form className="form" onSubmit={submit} data-silent>
           <div className="field wide">
-            <p className="muted">{info.setup ? 'Сервер знайдено, він ще порожній: перший, хто введе код налаштування з журналу HomeDroid, стане його власником.' : 'Сервер знайдено.'}</p>
-            <div className="row" role="tablist" aria-label="Спосіб входу">{ways.map((w) => <button key={w} type="button" role="tab" className="chip toggle" aria-selected={way === w} aria-pressed={way === w} onClick={() => { setWay(w); setError(''); }}>{WAYS[w]}</button>)}</div>
+            <p className="muted">{info.setup ? 'Сервер знайдено, він ще порожній: перший, хто введе код налаштування з журналу HomeDroid, стане його власником.' : invited || 'Сервер знайдено.'}</p>
+            {!(invited && way === 'register') && <div className="row" role="tablist" aria-label="Спосіб входу">{ways.map((w) => <button key={w} type="button" role="tab" className="chip toggle" aria-selected={way === w} aria-pressed={way === w} onClick={() => { setWay(w); setError(''); }}>{WAYS[w]}</button>)}</div>}
+            {invited && way === 'register' && <button type="button" className="linklike" onClick={() => setInvited('')}>У мене вже є акаунт на цьому сервері</button>}
           </div>
-          {fresh && <label className="field"><span>{way === 'setup' || way === 'restore' ? 'Код налаштування' : way === 'register' ? 'Код запрошення' : 'Код відновлення або код від власника'}</span><input value={f.code} onChange={set('code')} autoComplete="off" spellCheck={false} /></label>}
+          {fresh && !(invited && way === 'register') && <label className="field"><span>{way === 'setup' || way === 'restore' ? 'Код налаштування' : way === 'register' ? 'Код запрошення' : 'Код відновлення або код від власника'}</span><input value={f.code} onChange={set('code')} autoComplete="off" spellCheck={false} /></label>}
           {way === 'restore' ? (
             <label className="field"><span>Копія на цьому комп’ютері</span><Select aria-label="Копія на цьому комп’ютері" value={chosen} onChange={(e) => setChosen(e.target.value)}>{copies.map((c) => <option key={c.name} value={c.name}>{copyLabel(c.name)}, {size(c.size)}</option>)}</Select></label>
           ) : (
@@ -107,7 +122,7 @@ function Connect({ onRecovery }: { onRecovery: (code: string) => void }) {
               {fresh && <label className="field"><span>Пароль ще раз</span><input type="password" value={f.repeat} onChange={set('repeat')} autoComplete="new-password" /></label>}
             </React.Fragment>
           )}
-          <div className="field"><button className="btn primary" type="submit" disabled={busy || (fresh && !f.code.trim()) || (way !== 'restore' && (!f.login.trim() || !f.password))}>{busy ? 'Зачекайте…' : way === 'restore' ? 'Відновити сервер' : way === 'setup' ? 'Стати власником сервера' : way === 'register' ? 'Створити акаунт' : way === 'recover' ? 'Змінити пароль і увійти' : 'Увійти'}</button></div>
+          <div className="field"><button className="btn primary" type="submit" disabled={busy || (fresh && !f.code.trim()) || (way !== 'restore' && (!f.login.trim() || !f.password))}>{busy ? 'Зачекайте…' : way === 'restore' ? 'Відновити сервер' : way === 'setup' ? 'Стати власником сервера' : way === 'register' ? 'Приєднатися' : way === 'recover' ? 'Змінити пароль і увійти' : 'Увійти'}</button></div>
           {way === 'recover' && <p className="hint">Немає коду? Власник сервера може видати одноразовий код на добу: розділ «Люди на сервері». Нового пароля він не побачить.</p>}
         </form>
       )}
@@ -124,9 +139,10 @@ function Worlds() {
   const accept = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const p = await api.invites.preview(code);
+      const given = readInvite(code)?.code || code, p = await api.invites.preview(given);
       if (!(await confirmBox({ title: `Приєднатися до «${p.name || 'всесвіту'}»?`, text: `Запрошує ${p.from}. Ваша роль: ${ROLE_LABEL[p.role]}.`, ok: 'Приєднатися', tone: 'primary' }))) return;
-      await api.invites.accept(code); setCode(''); toast('Доступ отримано'); await reload();
+      await api.invites.accept(given); setCode(''); toast('Доступ отримано'); await reload();
+      if (p.universe && !here(p.universe)) await download({ uid: p.universe, name: p.name || 'Всесвіт', role: p.role });
     } catch (x) { oops(text(x)); }
   };
   return (
@@ -141,7 +157,7 @@ function Worlds() {
             {u.deletedAt ? <button className="btn small" onClick={() => void act(() => api.universes.restore(u.uid), 'Всесвіт повернуто')}>Повернути</button> : (
               <React.Fragment>
                 {local ? <span className="muted">{local.id === session.universe?.id ? 'відкритий зараз' : 'є на цьому комп’ютері'}</span>
-                  : <button className="btn small primary" onClick={() => void joinOnline(u.uid, u.name, m.role).catch((e) => oops(text(e)))}>Завантажити сюди</button>}
+                  : <button className="btn small primary" onClick={() => void download({ uid: u.uid, name: u.name, role: m.role })}>Завантажити сюди</button>}
                 {m.role === 'owner'
                   ? <button className="btn small ghost danger" onClick={async () => { if (await confirmBox({ title: `Прибрати «${u.name}» із сервера?`, text: 'Обмін зупиниться для всіх учасників, але копії на їхніх комп’ютерах лишаться. Повернути всесвіт із кошика сервера можна тут само.', ok: 'Прибрати' })) await act(() => api.universes.remove(u.uid)); }}>Прибрати…</button>
                   : <button className="btn small ghost" onClick={async () => { if (await confirmBox({ title: `Вийти з «${u.name}»?`, text: 'Нових змін ви більше не отримаєте. Ваша локальна копія лишиться.', ok: 'Вийти' })) await act(() => api.members.remove(u.uid, online.user!.id)); }}>Вийти</button>}
@@ -200,7 +216,10 @@ function Invites({ uid, name, mine }: { uid: string | null; name: string; mine: 
   const [role, setRole] = useState<Role>('editor'), [hours, setHours] = useState(72), [uses, setUses] = useState(1), [who, setWho] = useState('');
   const [made, setMade] = useState<{ code: string; invite: Invite } | null>(null);
   const make = () => act(async () => setMade(await api.invites.create({ universe: uid, role, hours, maxUses: uses, forLogin: who.trim() || null })));
-  const letter = made && [`Запрошення до ${uid ? `всесвіту «${name}»` : 'сервера'} в Едір - Тендаріс${uid ? ` (роль: ${ROLE_LABEL[made.invite.role]})` : ''}.`, '1. Прийміть доступ до сервера в Tailscale за посиланням, яке я надішлю, і ввімкніть Tailscale.', `2. У програмі: Налаштування → Сервер і учасники → адреса ${online.address}`, `3. «Маю запрошення» → код: ${made.code}`, `Код діє до ${at(made.invite.expiresAt)}.`].join('\n');
+  const open = keeper.open.address;
+  const letter = made && [`Запрошення до ${uid ? `всесвіту «${name}»` : 'сервера'} в Едір - Тендаріс${uid ? ` (роль: ${ROLE_LABEL[made.invite.role]})` : ''}.`, '', inviteLink(open || online.address, made.code), '',
+    ...(open ? [] : ['Спершу ввімкніть Tailscale і прийміть доступ до сервера за посиланням, яке я надішлю.']),
+    'У програмі: Налаштування → Сервер і учасники → вставте це повідомлення.', `Діє до ${at(made.invite.expiresAt)}.`].join('\n');
   const live = data?.filter((i) => !i.revokedAt && Date.parse(i.expiresAt) > Date.now() && i.uses < i.maxUses) || [];
   return (
     <React.Fragment>
@@ -259,6 +278,37 @@ function Password({ onRecovery }: { onRecovery: (code: string) => void }) {
 }
 
 /* ---------- Для власника ---------- */
+const FUNNEL = 'tailscale funnel --bg --yes --https=8443 8790';
+/** Адреса https, за якою друзі дістаються сервера без Tailscale. */
+function Open() {
+  const guess = (() => { try { const u = new URL(online.address); return u.hostname.endsWith('.ts.net') ? `https://${u.hostname}:8443` : ''; } catch { return ''; } })();
+  const [address, setAddress] = useState(keeper.open.address || guess), [busy, setBusy] = useState(false);
+  const now = keeper.open.address;
+  useEffect(() => { void checkOpen().then(() => { if (keeper.open.address) setAddress(keeper.open.address); tell(); }, () => {}); }, []);
+  const run = async (f: () => Promise<unknown>) => { setBusy(true); try { await f(); await checkOpen(); tell(); } catch (e) { oops(text(e)); } setBusy(false); };
+  const save = () => run(async () => {
+    const r = await probe(address);
+    if (!r.address.startsWith('https://')) throw new Error('Публічна адреса має починатися з https://.');
+    if (r.info.id !== online.serverId) throw new Error('За цією адресою відповідає інший сервер.');
+    await api.admin.setPublic(r.address);
+    toast('Нові запрошення міститимуть цю адресу');
+  });
+  return (
+    <React.Fragment>
+      <p className="hint">Щоб друзям не потрібен був Tailscale, сервер можна відкрити за адресою https. Увійти однаково можна лише за запрошенням, але саму адресу зможе знайти будь-хто, тому обирайте довгий пароль.</p>
+      <p>1. HomeDroid → Terminal → виконайте команду. Якщо з’явиться посилання, відкрийте його, дозвольте Funnel і повторіть.</p>
+      <div className="row"><code className="secret">{FUNNEL}</code><button className="btn small" onClick={() => void copy(FUNNEL)}>Скопіювати</button></div>
+      <p>2. Перевірте адресу й збережіть її.</p>
+      <div className="row">
+        <input className="grow-x" aria-label="Публічна адреса" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="https://edir-server.….ts.net:8443" spellCheck={false} data-silent />
+        <button className="btn primary" disabled={busy || !address.trim()} onClick={() => void save()}>{busy ? 'Перевіряю…' : 'Перевірити й зберегти'}</button>
+        {now && <button className="btn ghost" disabled={busy} onClick={() => void run(() => api.admin.setPublic(null))}>Не використовувати</button>}
+      </div>
+      {now && <p className={`sync-state ${keeper.open.error ? 'error' : 'ok'}`} role="status"><i aria-hidden="true" /> <span>{keeper.open.error ? `Адреса не відповідає: ${keeper.open.error}` : 'Адреса відповідає, у нових запрошеннях буде вона.'}</span></p>}
+      <p className="hint">Після перезапуску телефона HomeDroid скидає цю адресу. Програма помітить і нагадає: повторіть команду. Щоб закрити доступ: tailscale funnel --https=8443 off</p>
+    </React.Fragment>
+  );
+}
 function Users() {
   const { data, error, act } = useServer(() => api.admin.users(), []);
   const [reset, setReset] = useState<{ login: string; code: string; expiresAt: string } | null>(null);
@@ -321,10 +371,11 @@ const REASON: Record<string, string> = { daily: 'щоденна', manual: 'зр�
 /** Категорія налаштувань. */
 export default function ServerPage() {
   useOnline();
-  const [recovery, setRecovery] = useState('');
+  const [recovery, setCode] = useState(''), [next, setNext] = useState<Next>();
+  const setRecovery = (code: string, then?: Next) => { setCode(code); setNext(then); };
   const signed = online.phase === 'signed', owner = !!online.user?.owner;
   const check = () => void refreshUser().then(() => toast('Сервер відповідає'), (e) => oops(text(e)));
-  const note = recovery && <Recovery code={recovery} onDone={() => setRecovery('')} />;
+  const note = recovery && <Recovery code={recovery} next={next?.name} onDone={() => { setCode(''); if (next) void download(next); }} />;
   if (!signed) return <React.Fragment>{note}<Connect key={online.phase} onRecovery={setRecovery} /></React.Fragment>;
   return (
     <React.Fragment>
@@ -339,9 +390,11 @@ export default function ServerPage() {
         {session.phase === 'ready' && universe.role !== 'viewer' && !world.link && <button className="btn" onClick={() => go('sync')}>Зробити відкритий усесвіт спільним</button>}
         <button className="btn ghost" onClick={async () => { if (await confirmBox({ title: 'Вийти з сервера на цьому комп’ютері?', text: 'Записи лишаться, обмін зупиниться до наступного входу.', ok: 'Вийти' })) await leaveServer().catch((e) => oops(text(e))); }}>Вийти з сервера</button>
       </div>
+      {owner && keeper.open.address && keeper.open.error && <p className="warn" role="alert">Друзі без Tailscale зараз не дістаються сервера. Повторіть команду з розділу «Вхід для друзів без Tailscale».</p>}
       <Fold id="server.worlds" initial lazy summary="Спільні всесвіти"><Worlds /></Fold>
       <Fold id="server.people" lazy summary="Учасники й запрошення"><People /></Fold>
       <Fold id="server.devices" lazy summary="Мої пристрої"><Devices /></Fold>
+      {owner && <Fold id="server.open" lazy summary="Вхід для друзів без Tailscale"><Open /></Fold>}
       {owner && <Fold id="server.users" lazy summary="Люди на сервері"><Users /></Fold>}
       {owner && <Fold id="server.copies" lazy summary="Стан сервера та резервні копії"><Copies /></Fold>}
       <Fold id="server.account" lazy summary="Пароль і налаштування акаунта">

@@ -82,7 +82,19 @@ export class Service {
 
   epoch() { return meta(this.c, 'epoch')!; }
   hasOwner() { return !!this.one('SELECT 1 FROM users WHERE owner = 1'); }
-  info() { return { app: 'edir-server', api: ONLINE_API, minApi: 1, version: VERSION, id: meta(this.c, 'id')!, epoch: this.epoch(), setup: !this.hasOwner(), time: iso(this.now()) }; }
+  info() { return { app: 'edir-server', api: ONLINE_API, minApi: 1, version: VERSION, id: meta(this.c, 'id')!, epoch: this.epoch(), setup: !this.hasOwner(), time: iso(this.now()), publicAddress: meta(this.c, 'public') || null }; }
+
+  /** Лише https: цією адресою підуть паролі через відкритий інтернет. */
+  setPublic(w: Who, given: unknown) {
+    this.admin(w);
+    let address = '';
+    if (given) {
+      try { const u = new URL(String(given)); if (u.protocol === 'https:' && u.pathname === '/' && !u.username && !u.search && !u.hash) address = u.origin; } catch { /* нижче */ }
+      if (!address) bad('Публічна адреса має починатися з https://.');
+    }
+    setMeta(this.c, 'public', address || null);
+    return this.info();
+  }
 
   /* ---------- Перше налаштування ---------- */
   /** Код бачить лише той, хто має доступ до HomeDroid. Діє, доки немає власника. */
@@ -103,13 +115,30 @@ export class Service {
   }
 
   /* ---------- Вхід ---------- */
-  private guard(key: string) {
-    const f = this.fails.get(key);
-    if (f && f.n >= 5 && f.until > this.now()) throw new ApiError('rate-limited', 'Забагато спроб. Зачекайте кілька хвилин.', Math.ceil((f.until - this.now()) / 1000));
+  /** Звідки запит: його ставить http.ts перед кожним викликом. */
+  from = '';
+  /** Перевірка пароля навмисно дорога, тож без обмеження нею можна було б зайняти весь телефон. */
+  private costly = new Map<string, { n: number; until: number }>();
+  private spend() {
+    const now = this.now();
+    for (const [key, max] of [[this.from, 20], ['*', 90]] as const) {
+      const c = this.costly.get(key), next = c && c.until > now ? c : { n: 0, until: now + 60_000 };
+      if (++next.n > max) throw new ApiError('rate-limited', 'Забагато спроб. Зачекайте хвилину.', Math.ceil((next.until - now) / 1000));
+      this.costly.set(key, next);
+    }
+    if (this.costly.size > 5000) this.costly.clear();
   }
-  private failed(key: string) {
+  /** Окремо за адресою: чужі невдалі спроби не мають замикати вхід справжньому власникові логіна. */
+  private guard(key: string) { this.hold(`${key}|${this.from}`, 5); this.hold(key, 60); }
+  private failed(key: string) { this.fault(`${key}|${this.from}`, 4); this.fault(key, 59); }
+  private forgive(key: string) { this.fails.delete(`${key}|${this.from}`); this.fails.delete(key); }
+  private hold(key: string, max: number) {
+    const f = this.fails.get(key);
+    if (f && f.n >= max && f.until > this.now()) throw new ApiError('rate-limited', 'Забагато спроб. Зачекайте кілька хвилин.', Math.ceil((f.until - this.now()) / 1000));
+  }
+  private fault(key: string, free: number) {
     const f = this.fails.get(key), n = f && f.until > this.now() ? f.n + 1 : 1;
-    this.fails.set(key, { n, until: this.now() + 60_000 * Math.min(15, 2 ** Math.max(0, n - 4)) });
+    this.fails.set(key, { n, until: this.now() + 60_000 * Math.min(15, 2 ** Math.max(0, n - free)) });
     if (this.fails.size > 5000) this.fails.clear();
   }
   private addUser(login: string, password: string, owner = false) {
@@ -135,7 +164,7 @@ export class Service {
     return { access, refresh, accessExpiresAt: iso(now + ACCESS_MS) };
   }
   register(invite: string, login: string, password: string, device: DeviceInfo) {
-    this.guard('invite');
+    this.guard('invite'); this.spend();
     return tx(this.c, () => {
       const i = this.inviteBy(invite);
       checkAccept(this.publicInvite(i), String(login ?? '').trim(), null, this.now());
@@ -146,13 +175,13 @@ export class Service {
   }
   login(login: string, password: string, device: DeviceInfo) {
     const key = `login:${fold(String(login ?? ''))}`;
-    this.guard(key);
+    this.guard(key); this.spend();
     const u = this.one('SELECT * FROM users WHERE folded = ?', fold(String(login ?? '')));
     // Невідомий логін коштує стільки ж часу, скільки й неправильний пароль.
     const hash = derive(String(password ?? ''), u?.salt || '00'.repeat(16));
     if (!u || !equal(hash, u.hash)) { this.failed(key); throw new ApiError('unauthorized', 'Неправильний логін або пароль.'); }
     if (u.status !== 'active') throw new ApiError('forbidden', 'Доступ до сервера призупинено власником.');
-    this.fails.delete(key);
+    this.forgive(key);
     return { user: this.publicUser(u), tokens: tx(this.c, () => this.openSession(u.id, device)) };
   }
   refresh(given: string, app?: unknown) {
@@ -195,6 +224,7 @@ export class Service {
     return recovery;
   }
   changePassword(w: Who, old: string, next: string) {
+    this.spend();
     if (!equal(derive(String(old ?? ''), w.user.salt), w.user.hash)) throw new ApiError('invalid', 'Поточний пароль неправильний.');
     return { recovery: tx(this.c, () => this.setPassword(w.user.id, next, w.session.id)) };
   }
@@ -204,7 +234,7 @@ export class Service {
     this.guard(key);
     const u = this.one('SELECT * FROM users WHERE folded = ?', fold(String(login ?? ''))), h = sha((u?.salt || '') + plainCode(given));
     if (!u || !(equal(h, u.recovery) || (u.reset && u.reset_until > this.now() && equal(h, u.reset)))) { this.failed(key); throw new ApiError('unauthorized', 'Неправильний логін або код.'); }
-    this.fails.delete(key); this.fails.delete(`login:${u.folded}`);
+    this.forgive(key); this.forgive(`login:${u.folded}`);
     return { recovery: tx(this.c, () => this.setPassword(u.id, next)) };
   }
   devices(w: Who) { return this.all('SELECT * FROM devices WHERE user = ? ORDER BY seen DESC', w.user.id).map((d) => ({ id: d.id, userId: d.user, name: d.name, platform: d.platform, appVersion: d.app, createdAt: iso(d.created), lastSeenAt: iso(d.seen), revokedAt: isoOr(d.revoked), current: d.id === w.session.device })); }

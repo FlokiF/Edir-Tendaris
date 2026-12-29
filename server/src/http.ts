@@ -6,7 +6,7 @@ import { ApiError, type ApiErrorCode } from '../../src/lib/online/contracts';
 import { MAX_FILE, type Service, type Who } from './service';
 
 const STATUS: Record<ApiErrorCode, number> = { unauthorized: 401, forbidden: 403, 'not-found': 404, conflict: 409, invalid: 400, expired: 410, 'rate-limited': 429, 'upgrade-required': 426, unavailable: 503 };
-const MAX_JSON = 24 * 1024 * 1024, MAX_RESTORE = 2 * 1024 * 1024 * 1024;
+const MAX_JSON = 24 * 1024 * 1024, /** Без входу досить кількох рядків: логін, код, пароль. */ MAX_STRANGER = 64 * 1024, MAX_RESTORE = 2 * 1024 * 1024 * 1024;
 
 interface Ctx { s: Service; q: URLSearchParams; p: string[]; body: any; who(): Who; req: http.IncomingMessage; res: http.ServerResponse }
 type Handler = (x: Ctx) => unknown;
@@ -52,6 +52,7 @@ const ROUTES: [string, string, Handler, 'raw'?][] = [
   ['POST', '/v1/invites/accept', (x) => x.s.accept(x.who(), x.body.code)],
   ['DELETE', '/v1/invites/:', (x) => x.s.revokeInvite(x.who(), x.p[0])],
   ['GET', '/v1/admin/status', (x) => x.s.status(x.who())],
+  ['PUT', '/v1/admin/public', (x) => x.s.setPublic(x.who(), x.body.address)],
   ['GET', '/v1/admin/users', (x) => x.s.users(x.who())],
   ['PATCH', '/v1/admin/users/:', (x) => x.s.setUser(x.who(), x.p[0], x.body)],
   ['POST', '/v1/admin/users/:/reset', (x) => x.s.resetUser(x.who(), x.p[0])],
@@ -77,9 +78,9 @@ function match(method: string, pathname: string) {
   }
   return null;
 }
-async function read(req: http.IncomingMessage): Promise<any> {
+async function read(req: http.IncomingMessage, max: number): Promise<any> {
   const chunks: Buffer[] = []; let n = 0;
-  for await (const c of req) { n += c.length; if (n > MAX_JSON) throw new ApiError('invalid', 'Запит завеликий.'); chunks.push(c); }
+  for await (const c of req) { n += c.length; if (n > max) throw new ApiError('invalid', 'Запит завеликий.'); chunks.push(c); }
   if (!n) return {};
   try { const v = JSON.parse(Buffer.concat(chunks).toString('utf8')); if (v && typeof v === 'object') return v; } catch { /* нижче */ }
   throw new ApiError('invalid', 'Некоректний запит.');
@@ -103,8 +104,13 @@ export function listen(s: Service, port: number, host: string): Promise<http.Ser
       // Програма не браузер: запити зі сторінок (вони завжди мають Origin) не приймаємо.
       if (req.headers.origin) throw new ApiError('forbidden', 'Лише для програми.');
       if (!m) throw new ApiError('not-found', 'Невідома адреса.');
-      const body = m.raw || req.method === 'GET' ? {} : await read(req);
-      const r = await m.run({ s, q: url.searchParams, p: m.p, body, req, res, who: () => s.auth(/^Bearer (.+)$/.exec(req.headers.authorization || '')?.[1]) });
+      const who = () => s.auth(/^Bearer (.+)$/.exec(req.headers.authorization || '')?.[1]);
+      let max = MAX_STRANGER;
+      if (req.headers.authorization) try { who(); max = MAX_JSON; } catch { /* застарілий жетон — той самий незнайомець; відмовить сам обробник, якщо вхід потрібен */ }
+      const body = m.raw || req.method === 'GET' ? {} : await read(req, max);
+      // Tailscale Funnel сам записує справжню адресу відвідувача; останню в списку підробити не можна.
+      s.from = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').at(-1)!.trim().slice(0, 60);
+      const r = await m.run({ s, q: url.searchParams, p: m.p, body, req, res, who });
       if (r !== SENT) send(200, r);
     } catch (e) {
       if (e instanceof ApiError) return send(STATUS[e.code], { error: e.code, message: e.message, retryAfter: e.retryAfter }, e.retryAfter ? { 'retry-after': String(e.retryAfter) } : {});

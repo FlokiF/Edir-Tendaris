@@ -288,7 +288,7 @@ pub fn run() {
             member_list, member_set, member_remove,
             db_load, db_save, meta_set, history_list, attach_put, attach_get, attach_ids,
             snapshot_create, snapshot_list, snapshot_read, fs_list, fs_read, fs_write, fs_put_file, save_as,
-            server::server_probe, server::server_enter, server::server_recover, server::server_call, server::server_leave, server::server_saved,
+            server::server_probe, server::server_enter, server::server_recover, server::server_preview, server::server_call, server::server_leave, server::server_saved,
             server::server_copies, server::server_copy_pull, server::server_copy_restore, presence::presence_set, presence::presence_status,
             updates::update_info, updates::update_check, updates::update_install
         ])

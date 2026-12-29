@@ -47,7 +47,7 @@ const tone = (a) => a.js('return document.querySelector("[data-indicator=cloud]"
 const ripe = (a, re, ms) => until(async () => re.test(await hint(a)), ms);
 const green = (a, ms = 40000) => until(async () => /\bok\b/.test(await tone(a)), ms);
 const confirm = async (a, name) => { await a.click(`//div[contains(@class,"dialog")]//button[normalize-space(.)="${name}"]`); };
-const find = async (a, address = ADDRESS) => { await a.go('server'); await a.js('const i = document.querySelector("#set-server input"); i.scrollIntoView({block: "center"}); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, ""); i.dispatchEvent(new Event("input", {bubbles: true}));'); await a.type(labeled('Адреса сервера'), address); await a.button('Знайти сервер'); };
+const find = async (a, address = ADDRESS) => { await a.go('server'); await a.js('const i = document.querySelector("#set-server input"); i.scrollIntoView({block: "center"}); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, ""); i.dispatchEvent(new Event("input", {bubbles: true}));'); await a.type(labeled('Запрошення або адреса сервера'), address); await a.button('Знайти сервер'); };
 const fold = async (a, id) => { await a.js('const d = document.querySelector(`[data-fold="${arguments[0]}"]`); if (!d.open) d.querySelector("summary").click(); d.scrollIntoView({block: "start"});', id); await sleep(700); };
 const fill = async (a, label, text) => { await a.js('const el = [...document.querySelectorAll("label.field")].find((l) => l.querySelector("span")?.textContent.trim() === arguments[0]).querySelector("input"); el.scrollIntoView({block: "center"}); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, ""); el.dispatchEvent(new Event("input", {bubbles: true}));', label); await a.type(labeled(label), text); };
 const invite = async (a, role) => {
@@ -56,21 +56,19 @@ const invite = async (a, role) => {
   await a.click(`//*[@role="option"][normalize-space(.)="${role}"]`).catch(() => {});
   await a.button('Створити запрошення');
   await a.find('//pre[contains(@class,"letter")]');
-  return (await a.js('return document.querySelector("pre.letter").textContent')).match(/код: (\S+)/)[1];
+  return (await a.js('return document.querySelector("pre.letter").textContent')).match(/(https?:\/\/\S+#\S+)/)[1];
 };
 const joinAs = async (a, name, code) => {
   await register(a, name, 'pass-12345');
   await a.find('//input[@aria-label="Назва нового всесвіту"]');
-  await find(a);
-  await a.button('Маю запрошення');
-  await fill(a, 'Код запрошення', code);
+  await find(a, code);
+  await a.find('//*[contains(.,"запрошує вас до всесвіту «Світ Ади»")]');
   await fill(a, 'Логін на сервері', name);
   await fill(a, 'Новий пароль (від 10 знаків)', PASS);
   await fill(a, 'Пароль ще раз', PASS);
-  await a.button('Створити акаунт');
-  await a.find('//button[normalize-space(.)="Код збережено"]');
-  await a.button('Код збережено');
-  await a.button('Завантажити сюди');
+  await a.button('Приєднатися');
+  await a.find('//button[normalize-space(.)="Код збережено, відкрити всесвіт"]');
+  await a.button('Код збережено, відкрити всесвіт');
   await a.find('//button[contains(@class,"world")]', 20000);
 };
 const chars = async (a) => { await a.go('chars'); return a.js('return document.querySelector("main, #content, .content")?.innerText || document.body.innerText'); };

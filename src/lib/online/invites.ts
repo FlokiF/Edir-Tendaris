@@ -17,3 +17,11 @@ export function checkAccept(i: Invite, login: string, current: Role | null, now:
   if (i.uses >= i.maxUses) throw new ApiError('expired', 'Запрошення вже використано.');
   return 'join';
 }
+
+/** Одне запрошення: адреса сервера й код в одному рядку. Після «#» — те, що ніколи не потрапляє в мережеві журнали. */
+export const inviteLink = (address: string, code: string) => `${address.replace(/\/+$/, '')}#${code}`;
+/** Знаходить запрошення і в самому рядку, і в усьому скопійованому повідомленні. */
+export function readInvite(text: string): { address: string; code: string } | null {
+  const m = /(https?:\/\/[^\s#]+)#([A-Za-z0-9]{4}(?:-[A-Za-z0-9]{4})+)/.exec(text);
+  return m ? { address: m[1], code: m[2].toUpperCase() } : null;
+}

@@ -4,9 +4,16 @@ import { backend } from '../backend';
 import { getPref, onPrefs, prefsLoaded, takePrefs } from '../prefs';
 import { mergeSnapshots, snapshotOf } from '../settingScope';
 import { ApiError } from './contracts';
-import { api, online, onOnline, tell } from './online';
+import { api, online, onOnline, probe, tell } from './online';
 
-export const keeper = { copy: { at: 0, name: '', error: '' }, profile: { at: 0, error: '' } };
+export const keeper = { copy: { at: 0, name: '', error: '' }, profile: { at: 0, error: '' }, /** Адреса для тих, у кого немає Tailscale, і чи вона зараз відповідає. */ open: { address: '', error: '' } };
+
+/** Публічну адресу після перезапуску телефона треба вмикати знову, тож програма власника за нею стежить. */
+export async function checkOpen() {
+  const { publicAddress } = await api.version();
+  keeper.open = { address: publicAddress || '', error: publicAddress ? keeper.open.error : '' };
+  if (publicAddress && online.user?.owner) keeper.open.error = await probe(publicAddress).then((r) => (r.info.id === online.serverId ? '' : 'за нею відповідає інший сервер'), (e) => String(e.message || e));
+}
 
 /** Кожен параметр окремо, діє пізніша зміна. Масштаб, папки й інше тутешнє не переноситься. */
 export async function syncProfile(applied: () => void = () => {}, tries = 3): Promise<void> {
@@ -44,6 +51,7 @@ export function startKeeper(applied: () => void) {
     if (online.user?.owner && getPref('server-copies', true) && Date.now() > nextCopy) {
       try { await pullCopy(); nextCopy = Date.now() + DAY / 4; } catch (e) { keeper.copy.error = String((e as Error).message || e); nextCopy = Date.now() + DAY / 48; }
     }
+    await checkOpen().catch(() => {});
     busy = false;
     tell();
   };

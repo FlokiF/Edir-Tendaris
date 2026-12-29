@@ -28,7 +28,7 @@ export function apiOver(call: Call): OnlineApi {
     },
     attachments: { missing: async (uid, ids) => (ids.length ? call('POST', u(uid, '/attachments/missing'), { ids }) : []), put: (uid, id, f) => call('PUT', u(uid, `/attachments/${e(id)}`), f), get: (uid, id) => call('GET', u(uid, `/attachments/${e(id)}`)) },
     admin: {
-      status: () => call('GET', '/v1/admin/status'), users: () => call('GET', '/v1/admin/users'), setUser: (id, p) => call('PATCH', `/v1/admin/users/${e(id)}`, p), resetUser: (id) => call('POST', `/v1/admin/users/${e(id)}/reset`),
+      status: () => call('GET', '/v1/admin/status'), setPublic: (address) => call('PUT', '/v1/admin/public', { address }), users: () => call('GET', '/v1/admin/users'), setUser: (id, p) => call('PATCH', `/v1/admin/users/${e(id)}`, p), resetUser: (id) => call('POST', `/v1/admin/users/${e(id)}/reset`),
       backups: () => call('GET', '/v1/admin/backups'), backup: () => call('POST', '/v1/admin/backups'), restore: (name) => call('POST', `/v1/admin/backups/${e(name)}/restore`),
     },
   };
