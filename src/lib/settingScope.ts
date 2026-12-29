@@ -5,9 +5,10 @@ export type Scope = 'account' | 'device' | 'private';
 const DEVICE_PREFS = new Set(['ui-scale', 'lite', 'zoom', 'tree-zoom', 'dtree-zoom', 'motion-asked', 'server-copies', 'sync-profile', 'discord-app']);
 const ACCOUNT_PREFS = new Set([
   'theme', 'accent', 'dir', 'atlas-dir', 'atlas-light', 'tree-light', 'tree-portraits', 'tree-years', 'tree-sibs', 'intro', 'motion', 'speed', 'decor', 'start', 'nav', 'nav-mode', 'modules',
-  'snd', 'snd-volume', 'snd-buttons', 'snd-interface', 'snd-saves', 'snd-typing', 'snd-pen', 'snd-erasing', 'snd-vol-buttons', 'snd-vol-interface', 'snd-vol-saves', 'snd-vol-typing', 'snd-vol-erasing',
-  'amb', 'amb-volume', 'amb-auto', 'amb-away', 'amb-context', 'amb-scenes',
-  'discord-level', 'discord-universe', 'discord-entity', 'discord-file', 'discord-action', 'discord-time', 'discord-image',
+  'snd', 'snd-volume', 'snd-buttons', 'snd-interface', 'snd-saves', 'snd-typing', 'snd-pen', 'snd-erasing', 'snd-politics', 'snd-politics-off', 'snd-vol-politics', 'snd-vol-buttons', 'snd-vol-interface', 'snd-vol-saves', 'snd-vol-typing', 'snd-vol-erasing',
+  'amb', 'amb-volume', 'amb-auto', 'amb-away', 'amb-context', 'amb-scenes', 'amb-scene',
+  'pan-titles', 'pan-domain', 'pan-hover', 'pan-links', 'pan-empty', 'pol-labels', 'pol-ended', 'pol-mood', 'pol-event', 'pol-hidden',
+  'discord-level', 'discord-last', 'discord-universe', 'discord-entity', 'discord-file', 'discord-action', 'discord-time', 'discord-image',
 ]);
 /** Стан, прив’язаний до записів одного всесвіту: ключ містить його спільний ідентифікатор, тож переноситься. */
 const UNIVERSE_PREFS = /^pref:[^:]*:(tree-collapsed|atlas-hidden|atlas-filter)$/;

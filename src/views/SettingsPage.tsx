@@ -1,11 +1,11 @@
 // Налаштування: категорії з описом, що згортаються й пам’ятають свій стан. Працює і в головному меню
 // (без відкритого всесвіту), і в робочому просторі.
-import React, { useEffect, useSyncExternalStore } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { trash, project, projectName, setProject, newId, everything, status, settings } from '../lib/store';
 import { applyScale, session, toMenu } from '../lib/session';
 import { Field, confirmBox, toast, oops, go, usePref } from '../ui';
 import type { Era } from '../lib/dates';
-import { SOUNDS, GROUP_PREF, VOLUME_PREF, DEFAULT_GROUP_VOLUME, DEFAULT_VOLUME, DEFAULT_AMBIENT_VOLUME, DEFAULT_SCENES, preview, previewAmbient, setAmbient, resetSounds, previewTyping, PENS, type PenKind, ambientState, ambientScene, onAmbient, type Group, type SoundName } from '../lib/sounds';
+import { SOUNDS, CUES, type Cue, GROUP_PREF, VOLUME_PREF, DEFAULT_GROUP_VOLUME, DEFAULT_VOLUME, DEFAULT_AMBIENT_VOLUME, DEFAULT_SCENES, preview, previewAmbient, setAmbient, resetSounds, previewTyping, PENS, type PenKind, ambientState, ambientScene, onAmbient, type Group, type SoundName } from '../lib/sounds';
 import { SCENE_LABEL } from '../lib/ambient';
 import { GROUPS as GROUP_LIST, HIDEABLE, type Area, type Scene } from '../lib/sections';
 import { stepItem, stepGroup } from '../lib/nav';
@@ -26,14 +26,28 @@ import { ModulesSettings, hasModules, useModules } from './Modules';
 import ObsidianPage from './ObsidianPage';
 import { Categories } from './Library';
 import { useNav } from './Sidebar';
+import { OwnTypes } from './Politics';
+import { startsFull, setStartsFull, loadStart } from '../lib/window';
+import { backend } from '../lib/backend';
 
 /* ---------- Категорії ---------- */
+/** Належить комп’ютеру, а не акаунту: вікно відкривається ще до входу. */
+function StartWindow() {
+  const [full, set] = useState(startsFull());
+  useEffect(() => { void loadStart().then(set); }, []);
+  return (
+    <Row label="Вікно під час запуску" hint="F11 будь-коли перемикає повний екран і звичайне вікно. Діє для всіх акаунтів на цьому комп’ютері.">
+      <Select aria-label="Вікно під час запуску" value={full ? 'full' : 'window'} onChange={(e) => { const v = e.target.value === 'full'; set(v); void setStartsFull(v).catch(oops); }}><option value="full">на весь екран</option><option value="window">звичайне вікно</option></Select>
+    </Row>
+  );
+}
 function Look() {
   return (
     <React.Fragment>
       <Choice label="Тема" pref="theme" initial="dark" options={[['dark', 'темна'], ['parchment', 'пергаментна']]} />
       <Choice label="Колір оздоблення" pref="accent" initial="gold" options={[['gold', 'золото'], ['copper', 'мідь'], ['silver', 'срібло'], ['emerald', 'смарагд'], ['azure', 'лазур']]} />
       <Choice label="Масштаб інтерфейсу" pref="ui-scale" initial={1} after={applyScale} options={[[0.9, '90%'], [1, '100%'], [1.1, '110%'], [1.25, '125%']]} />
+      {backend.native && <StartWindow />}
       <Choice label="Сімейні дерева: фон" pref="tree-light" initial={true} options={[[true, 'пергамент'], [false, 'темний']]} />
       <Choice label="Портрети в деревах" pref="tree-portraits" initial={true} options={[[true, 'показувати'], [false, 'сховати']]} />
       <Choice label="Хронологія держави" pref="dir" initial="v" options={[['v', 'вертикальна'], ['h', 'горизонтальна']]} />
@@ -48,6 +62,7 @@ const GROUPS: [Group, string, string][] = [
   ['buttons', 'Звуки кнопок', 'Кнопки, вибір зі списку, перемикачі.'],
   ['interface', 'Звуки інтерфейсу', 'Меню, вікна, перехід між розділами, переміщення вкладок.'],
   ['saves', 'Звуки збереження та підтвердження', 'Новий запис, збережений текст, видалення, помилка.'],
+  ['politics', 'Звуки політичних подій', 'Війна, мир, союз, торгівля, угоди. Лунають лише тоді, коли ви щось змінюєте, а не під час перегляду.'],
   ['typing', 'Звук написання', 'Кожна літера — риска пера: дотик, шаркання, затухання. Під час швидкого набору рука легшає, і гучність лишається рівною.'],
   ['erasing', 'Звук стирання', 'М’яке зішкрібання чорнила, коли ви видаляєте текст.'],
 ];
@@ -55,6 +70,8 @@ const AREAS: [Area, string][] = [['menu', 'Головне меню'], ['realm', 
 function Sounds() {
   const [on] = usePref('snd', true);
   const [typing] = usePref('snd-typing', true);
+  const [off, setOff] = usePref<Cue[]>('snd-politics-off', []);
+  const [scene] = usePref<Scene | 'off'>('amb-scene', 'forest');
   const [amb] = usePref('amb', false);
   const [context] = usePref('amb-context', true);
   const [scenes, setScenes] = usePref<Partial<Record<Area, Scene | 'off'>>>('amb-scenes', {});
@@ -67,7 +84,8 @@ function Sounds() {
       {GROUPS.map(([g, label, hint]) => (
         <div className="set-group" key={g}>
           <Switch label={label} hint={hint} pref={GROUP_PREF[g]} initial={g === 'erasing' ? typing : true} disabled={!on} />
-          <Volume label={`Гучність: ${label.toLocaleLowerCase('uk')}`} pref={VOLUME_PREF[g]} initial={DEFAULT_GROUP_VOLUME[g]} disabled={!on} after={() => preview(g === 'typing' ? 'quill1' : g === 'erasing' ? 'erase1' : g === 'saves' ? 'confirm' : g === 'interface' ? 'tab' : 'tap')} />
+          <Volume label={`Гучність: ${label.toLocaleLowerCase('uk')}`} pref={VOLUME_PREF[g]} initial={DEFAULT_GROUP_VOLUME[g]} disabled={!on} after={() => preview(g === 'politics' ? 'polTreaty' : g === 'typing' ? 'quill1' : g === 'erasing' ? 'erase1' : g === 'saves' ? 'confirm' : g === 'interface' ? 'tab' : 'tap')} />
+          {g === 'politics' && <Row label="Які події озвучувати"><div className="chips">{CUES.map(([k, name]) => <button key={k} className="chip toggle" aria-pressed={!off.includes(k)} disabled={!on} onClick={() => setOff(off.includes(k) ? off.filter((x) => x !== k) : [...off, k])}>{name}</button>)}</div></Row>}
           {g === 'typing' && (
             <React.Fragment>
               <Choice<PenKind> label="Перо" pref="snd-pen" initial="quill" options={(Object.keys(PENS) as PenKind[]).map((k) => [k, PENS[k].label])} after={() => setTimeout(previewTyping, 80)} />
@@ -82,7 +100,9 @@ function Sounds() {
       <h4>Фонова атмосфера</h4>
       <Switch label="Фонова атмосфера" hint="Дуже тихе тло без мелодії, своє для кожного розділу." pref="amb" initial={false} after={(v) => setAmbient(v)} />
       <Volume label="Гучність атмосфери" pref="amb-volume" initial={DEFAULT_AMBIENT_VOLUME} />
-      <Switch label="Змінювати за розділом" hint="Якщо вимкнути, усюди звучить ліс." pref="amb-context" initial={true} disabled={!amb} />
+      <Switch label="Змінювати за розділом" hint="Якщо вимкнути, усюди звучить одна атмосфера." pref="amb-context" initial={true} disabled={!amb} />
+      {!context && <Row label="Одна для всіх розділів"><SceneSelect />
+        <span data-silent><button className="icon-btn" title="Прослухати 12 секунд" aria-label="Прослухати атмосферу" disabled={scene === 'off'} aria-pressed={state === `preview:${scene}`} onClick={() => previewAmbient(scene as Scene)}><Icon name="sound" size={16} /></button></span></Row>}
       {context && AREAS.map(([a, label]) => (
         <Row key={a} label={label}>
           <Select aria-label={`Атмосфера: ${label}`} value={scenes[a] ?? DEFAULT_SCENES[a]} onChange={(e) => setScenes({ ...scenes, [a]: e.target.value as Scene | 'off' })}>
@@ -95,6 +115,36 @@ function Sounds() {
       <Switch label="Починати разом із програмою" hint="Якщо вимкнути, атмосфера сама не заграє: її вмикає кнопка з нотою вгорі." pref="amb-auto" initial={true} disabled={!amb} />
       <Choice label="Коли вікно згорнуте" pref="amb-away" initial="pause" options={[['pause', 'стихати'], ['play', 'грати далі']]} />
       <div className="row"><button className="btn" onClick={() => void reset()}><Icon name="reset" size={15} /> Повернути типові звуки</button></div>
+    </React.Fragment>
+  );
+}
+
+function SceneSelect() {
+  const [scene, set] = usePref<Scene | 'off'>('amb-scene', 'forest');
+  return <Select aria-label="Атмосфера для всіх розділів" value={scene} onChange={(e) => set(e.target.value as Scene | 'off')}>{(Object.keys(SCENE_LABEL) as Scene[]).map((s) => <option key={s} value={s}>{SCENE_LABEL[s]}</option>)}<option value="off">без звуку</option></Select>;
+}
+function PantheonSettings() {
+  return (
+    <React.Fragment>
+      <p className="hint">Форма, тло, затемнення й рівні свої в кожної ієрархії: вони в розділі «Ієрархія пантеону», кнопка «Форма й тло».</p>
+      <Switch label="Титул під іменем" hint="Якщо в місця є власний підпис, показується він." pref="pan-titles" initial={true} />
+      <Switch label="Сфера впливу під іменем" pref="pan-domain" initial={false} />
+      <Switch label="Підказка під час наведення" hint="Титули, сфера впливу, батьки й початок біографії." pref="pan-hover" initial={true} />
+      <Switch label="Додаткові зв’язки" hint="Лінії підпорядкування, союзу, суперництва, які ви додали самі." pref="pan-links" initial={true} />
+      <Switch label="Вільні місця під час перегляду" hint="Для тих, хто може лише переглядати всесвіт." pref="pan-empty" initial={true} />
+    </React.Fragment>
+  );
+}
+function PoliticsSettings({ world }: { world: boolean }) {
+  return (
+    <React.Fragment>
+      <Switch label="Підписи відносин на мапі" pref="pol-labels" initial={true} />
+      <Switch label="Завершені відносини" hint="Блідими лініями поруч із чинними." pref="pol-ended" initial={false} />
+      <Switch label="Ставлення знаті під державою" pref="pol-mood" initial={true} />
+      <Switch label="Одразу записувати в хронологію" hint="Типовий стан прапорця «додати подію в хронології обох держав»." pref="pol-event" initial={true} />
+      <h4>Свої види відносин</h4>
+      {world ? <OwnTypes /> : <Closed />}
+      <p className="hint">Звуки політичних подій налаштовуються в категорії «Звуки та атмосфера».</p>
     </React.Fragment>
   );
 }
@@ -223,6 +273,8 @@ function World() {
 const CATEGORIES: { id: string; icon: IconName; title: string; about: string; open?: boolean; needsWorld?: boolean; when?: () => boolean; body: (p: { world: boolean }) => React.ReactElement }[] = [
   { id: 'look', icon: 'look', title: 'Зовнішній вигляд', about: 'Тема, кольори, масштаб, анімації.', open: true, body: Look },
   { id: 'sounds', icon: 'sound', title: 'Звуки та атмосфера', about: 'Гучність, групи звуків, перо й стирання, фон для розділів.', body: Sounds },
+  { id: 'pantheon', icon: 'hierarchy', title: 'Пантеон', about: 'Що показувати на схемах ієрархії богів.', body: PantheonSettings },
+  { id: 'politics', icon: 'politics', title: 'Політична мапа', about: 'Підписи, завершені відносини, хронологія, свої види відносин.', body: PoliticsSettings },
   { id: 'nav', icon: 'nav', title: 'Навігація', about: 'Порядок вкладок і груп, бічна панель, що відкривати після входу.', body: Navigation },
   { id: 'world', icon: 'world', title: 'Цей всесвіт', about: 'Назва, опис, літочислення, розділи, власні категорії.', needsWorld: true, body: World },
   { id: 'data', icon: 'data', title: 'Дані та збереження', about: 'Стан збереження, резервні копії, відновлення, кошик, журнал змін.', body: Data },

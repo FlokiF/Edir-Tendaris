@@ -5,7 +5,7 @@ import type { Kind } from './model';
 
 export type GroupId = 'realm' | 'persons' | 'myth' | 'history' | 'library';
 /** Фонова атмосфера розділу (див. ambient.ts). */
-export type Scene = 'forest' | 'castle' | 'parchment' | 'pages' | 'mystic' | 'library';
+export type Scene = 'forest' | 'castle' | 'parchment' | 'pages' | 'mystic' | 'library' | 'crowd';
 export type Area = 'menu' | 'realm' | 'trees' | 'myth' | 'history' | 'library';
 
 export interface Section {
@@ -28,6 +28,7 @@ export const GROUPS: { id: GroupId; label: string; icon: string }[] = [
 
 export const SECTIONS: Section[] = [
   { id: 'states', label: 'Держави', icon: 'state', group: 'realm', routes: ['states', 'branches', 's'], kind: 'state' },
+  { id: 'politics', label: 'Політична мапа', icon: 'politics', group: 'realm', routes: ['politics'], hide: 'politics' },
   { id: 'dyns', label: 'Династії', icon: 'dynasty', group: 'realm', routes: ['dyns'], kind: 'dynasty', hide: 'dyns' },
   { id: 'orgs', label: 'Організації', icon: 'org', group: 'realm', routes: ['orgs'], kind: 'org', hide: 'orgs' },
   { id: 'peoples', label: 'Народи та раси', icon: 'people', group: 'realm', routes: ['peoples'], kind: 'people', hide: 'peoples' },
@@ -36,6 +37,7 @@ export const SECTIONS: Section[] = [
   { id: 'tree', label: 'Сімейні дерева', icon: 'tree', group: 'persons', routes: ['tree'], hide: 'chars', area: 'trees' },
   { id: 'dtree', label: 'Династичні дерева', icon: 'dtree', group: 'persons', routes: ['dtree'], hide: 'dyns', area: 'trees' },
   { id: 'gods', label: 'Пантеон богів', icon: 'god', group: 'myth', routes: ['gods', 'gtree'], kind: 'god', hide: 'gods' },
+  { id: 'pantheon', label: 'Ієрархія пантеону', icon: 'hierarchy', group: 'myth', routes: ['pantheon'], hide: 'gods' },
   { id: 'creatures', label: 'Енциклопедія сутностей', icon: 'creature', group: 'myth', routes: ['creatures'], kind: 'creature', hide: 'creatures' },
   { id: 'artifacts', label: 'Артефакти', icon: 'artifact', group: 'myth', routes: ['artifacts'], kind: 'artifact', hide: 'artifacts' },
   { id: 'rels', label: 'Релігії', icon: 'religion', group: 'myth', routes: ['rels'], kind: 'religion', hide: 'rels' },
@@ -52,7 +54,7 @@ export const SECTIONS: Section[] = [
 /** Що можна сховати в налаштуваннях усесвіту. Ключі ті самі, що й у попередніх версіях. */
 export const HIDEABLE: [string, string][] = [
   ['chars', 'Персонажі та сімейні дерева'], ['dyns', 'Династії та їхні дерева'], ['orgs', 'Організації'], ['peoples', 'Народи та раси'], ['places', 'Географія'],
-  ['gods', 'Пантеон'], ['creatures', 'Сутності'], ['artifacts', 'Артефакти'], ['rels', 'Релігії'], ['history', 'Літопис та історія'], ['terms', 'Термінологія'], ['lexicon', 'Енциклопедія'], ['own', 'Власні записи'],
+  ['politics', 'Політична мапа'], ['gods', 'Пантеон та його ієрархія'], ['creatures', 'Сутності'], ['artifacts', 'Артефакти'], ['rels', 'Релігії'], ['history', 'Літопис та історія'], ['terms', 'Термінологія'], ['lexicon', 'Енциклопедія'], ['own', 'Власні записи'],
 ];
 
 export const sectionOf = (route: string) => SECTIONS.find((s) => s.routes.includes(route.split('-')[0]));

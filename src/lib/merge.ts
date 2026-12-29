@@ -25,6 +25,13 @@ export function sameContent(a: Entity, b: Entity): boolean {
   return stable(strip(a)) === stable(strip(b));
 }
 
+/** Де держава стоїть на мапі: питати людину немає про що, діє пізніше пересування. Обидва пристрої дійдуть того самого. */
+const LATEST = new Set(['polnode']);
+const latest = (a: Entity, b: Entity): Entity => {
+  const pick = a.u !== b.u ? (a.u > b.u ? a : b) : stable(a) > stable(b) ? a : b;
+  return { ...pick, vv: maxVV(a.vv, b.vv) };
+};
+
 export type Merge =
   | { action: 'keep' }
   | { action: 'take'; entity: Entity }
@@ -39,18 +46,20 @@ export function mergeOne(local: Entity | undefined, remote: Entity): Merge {
   }
   if (order === 'newer') return { action: 'take', entity: remote };
   if (order === 'older') return { action: 'keep' };
+  if (LATEST.has(local.kind)) return { action: 'take', entity: latest(local, remote) };
   return { action: 'conflict', remote };
 }
 
 /* ---------- Об’єднання різних полів ---------- */
 /** Зв’язки й дані доповнень мають зміст лише цілими: частина від одного, частина від іншого дала б неправду. */
-const WHOLE = new Set(['kin', 'reign', 'holding', 'possession', 'rel', 'link', 'mod']);
+const WHOLE = new Set(['kin', 'reign', 'holding', 'possession', 'rel', 'link', 'mod', 'bond', 'pact', 'pactlog', 'mood']);
 /** Поля, які міняються разом. */
-const TOGETHER = [['portraitId', 'portraitSourceId', 'portraitCrop'], ['capital', 'capitalId'], ['stateId', 'stateIds'], ['start', 'end'], ['dateStart', 'dateEnd'], ['born', 'died']];
+const TOGETHER = [['portraitId', 'portraitSourceId', 'portraitCrop'], ['capital', 'capitalId'], ['stateId', 'stateIds'], ['start', 'end'], ['dateStart', 'dateEnd'], ['born', 'died'], ['levelId', 'order'], ['zoom', 'px', 'py']];
 const texts = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
 
 /** base — спільний предок. null — змінювали те саме, і вибирати має людина. */
 export function mergeFields(base: Entity, mine: Entity, theirs: Entity): Entity | null {
+  if (LATEST.has(mine.kind)) return latest(mine, theirs);
   if (WHOLE.has(mine.kind) || base.purged || mine.purged || theirs.purged || !!mine.del !== !!theirs.del) return null;
   const same = (a: unknown, b: unknown) => stable(a) === stable(b);
   const keys = [...new Set([base, mine, theirs].flatMap((e) => Object.keys(e)))].filter((k) => !['id', 'kind', 'u', 'c', 'vv', 'del'].includes(k));

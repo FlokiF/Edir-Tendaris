@@ -24,6 +24,9 @@ export const killApp = () => { try { execFileSync(windows ? 'taskkill' : 'pkill'
 
 const xvfb = windows ? null : spawn('Xvfb', [':99', '-screen', '0', '1440x900x24'], { stdio: 'ignore' });
 await sleep(800);
+/** Керівник вікон потрібен лише для повного екрана; без нього решта перевірок працює так само. */
+const manager = windows || !process.env.EDIR_WM ? null : spawn(process.env.EDIR_WM, [], { stdio: 'ignore', env: { ...process.env, DISPLAY: ':99' } });
+if (manager) await sleep(700);
 
 let port = 9300, wd = 4444;
 /** Запускає програму й повертає драйвер, команди та спосіб усе закрити. */
@@ -83,6 +86,17 @@ export async function session(data, app, env = {}) {
     field: (label, text) => api.type(`//div[contains(@class,"field")][label[normalize-space(.)="${label}"]]//*[self::input or self::textarea or contains(@class,"rt-body")]`, text),
     value: (xpath) => find(xpath).then((el) => call('GET', `${s}/element/${el}/property/value`)),
     go: async (route) => { await js('location.hash = arguments[0]; window.dispatchEvent(new Event("kc-route"));', route); await sleep(400); },
+    /** Справжня миша: натиснути на елементі, провести й відпустити в точці вікна (або на іншому елементі). hold — перевірити щось посеред руху. */
+    drag: async (from, to, hold) => {
+      const at = async (x) => (typeof x === 'string' ? js('const r = document.evaluate(arguments[0], document, null, 9, null).singleNodeValue.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2].map(Math.round)', x) : x);
+      const [x, y] = await at(from), [u, v] = await at(to), move = (a, b, duration = 60) => ({ type: 'pointerMove', duration, x: Math.round(a), y: Math.round(b) });
+      const act = (actions) => call('POST', `${s}/actions`, { actions: [{ type: 'pointer', id: 'mouse', parameters: { pointerType: 'mouse' }, actions }] });
+      await act([move(x, y), { type: 'pointerDown', button: 0 }, move(x + 12, y + 9), move((x + u) / 2, (y + v) / 2), move(u, v), move(u + 1, v)]);
+      if (hold) await hold();
+      await act([{ type: 'pointerUp', button: 0 }]);
+      await sleep(350);
+    },
+    key: async (value) => { await call('POST', `${s}/actions`, { actions: [{ type: 'key', id: 'keys', actions: [{ type: 'keyDown', value }, { type: 'keyUp', value }] }] }); await sleep(500); },
     text: () => js('return document.body.innerText'),
     watchErrors: () => js('window.__errors = []; addEventListener("error", (e) => window.__errors.push(String(e.message))); addEventListener("unhandledrejection", (e) => window.__errors.push(String(e.reason)));'),
     errors: () => js('return window.__errors || []'),
@@ -140,7 +154,7 @@ export async function run(main) {
     try { await current.shot('failure'); console.log(await current.text()); } catch {}
     try { await current.end(); } catch {}
   } finally {
-    xvfb?.kill();
+    manager?.kill(); xvfb?.kill();
     console.log(`${totals.ok} PASS, ${totals.failed} FAIL  (${root})`);
     process.exit(totals.failed ? 1 : 0);
   }

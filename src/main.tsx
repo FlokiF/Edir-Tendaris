@@ -28,12 +28,14 @@ import { getPref, setPref, prefsLoaded } from './lib/prefs';
 import { installMotion, introAllowed, systemReduced } from './lib/motion';
 import { installSounds, setAway, hush } from './lib/sounds';
 import { installFeedback } from './lib/feedback';
+import { installWindow } from './lib/window';
 
 async function main() {
   bootLook();
   installMotion();
   installSounds();
   installFeedback();
+  installWindow();
   showIntro(introWanted());
   createRoot(document.getElementById('root')!).render(<App />);
   onDenied(() => toast('У цьому всесвіті у вас доступ лише для перегляду.'));

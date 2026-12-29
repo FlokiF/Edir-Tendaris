@@ -8,12 +8,12 @@ describe('синтезовані звуки', () => {
   for (const name of Object.keys(SOUNDS) as SoundName[]) {
     it(`${name}: чистий, негучний, короткий, без клацання в кінці`, () => {
       const d = render(name, 48000);
-      const peak = Math.max(...Array.from(d, Math.abs));
+      const peak = d.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
       expect(d.every(Number.isFinite)).toBe(true);
       expect(peak).toBeGreaterThan(0.03);
-      // Перо виразне, але коротке; решта звуків тихіша.
-      expect(peak).toBeLessThanOrEqual(/^quill/.test(name) ? 0.32 : 0.21);
-      expect(d.length / 48000).toBeLessThanOrEqual(1.2);
+      // Перо й політичні події виразні; решта звуків тихіша й коротша.
+      expect(peak).toBeLessThanOrEqual(/^(quill|pol)/.test(name) ? 0.32 : 0.21);
+      expect(d.length / 48000).toBeLessThanOrEqual(/^pol/.test(name) ? 2.6 : 1.2);
       expect(Math.abs(d[d.length - 1])).toBeLessThan(0.001);
       expect(Math.abs(d[0])).toBeLessThan(0.03);
     });

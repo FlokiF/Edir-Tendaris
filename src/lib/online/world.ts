@@ -5,7 +5,7 @@ import { attachmentsOf } from '../richtext';
 import { normalize, type Entity, type VV } from '../model';
 import { compareVV } from '../merge';
 import type { Role } from '../roles';
-import { allRaw, canStore, flush, loadAttachment, metaAtBoot, noteConflicts, onChange, poke, projectName, raw, settings, status, syncMerge, syncPut, universe } from '../store';
+import { allRaw, canStore, flush, keepNewFields, loadAttachment, metaAtBoot, noteConflicts, onChange, poke, projectName, raw, settings, status, syncMerge, syncPut, universe } from '../store';
 import { CHANGELOG } from '../../changelog';
 import type { ApiError } from './contracts';
 import { api, online, onOnline, refreshUser } from './online';
@@ -57,7 +57,8 @@ const replica: Replica = {
   get epoch() { return world.link!.epoch; }, set epoch(v) { world.link!.epoch = v; },
   get cursor() { return world.link!.cursor; }, set cursor(v) { world.link!.cursor = v; },
   known, held, save,
-  read: (e) => normalize(e),
+  // Програма друга, старіша за 1.6, не знає нових полів: їх відсутність — не те саме, що стирання.
+  read: (e) => normalize(keepNewFields(e)),
   get: raw, all: allRaw, put: syncPut, merge: syncMerge,
   files: attachmentsOf, hasFile: (id) => files.has(id),
   async readFile(id) { const [a] = await backend.attachGet(id); return a ? { mime: a.mime, name: a.name, data: a.data } : null; },

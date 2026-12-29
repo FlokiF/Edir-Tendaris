@@ -1,8 +1,9 @@
 // Резервні копії, знімки бази, кошик та журнал змін.
 import React, { useEffect, useState } from 'react';
 import { backend, type Snapshot, type HistoryRow } from '../lib/backend';
-import { backup, parseBackup, importBackup, flush, trashed, restore, purge, raw, nameOf, status, KIND_LABEL, type Entity } from '../lib/store';
+import { backup, parseBackup, importBackup, flush, trashed, restore, purge, raw, status, KIND_LABEL, type Entity } from '../lib/store';
 import { normalize } from '../lib/model';
+import { title } from '../lib/describe';
 import { confirmBox, toast, oops } from '../ui';
 import { saveFile } from '../files';
 import { play } from '../lib/sounds';
@@ -11,21 +12,9 @@ import { when, ACTION_LABEL, revert } from './Extras';
 const SNAP_LABEL: Record<string, string> = {
   daily: 'щоденний', manual: 'створений вами', 'before-import': 'перед імпортом', 'before-sync': 'перед синхронізацією', 'before-server': 'перед обміном із сервером',
   'before-obsidian-import': 'перед імпортом нотаток', 'before-restore': 'перед відновленням', 'before-migration': 'перед оновленням бази',
-  'before-migration-1-1-0': 'стан версії 1.0.0', 'before-migration-110': 'перед виправленням ролей батьків', 'before-1-1-1': 'перед переходом на 1.1.1', 'before-1-3-0': 'перед переходом на 1.3.0', 'before-update': 'перед оновленням програми', 'before-delete': 'перед видаленням',
+  'before-migration-1-1-0': 'стан версії 1.0.0', 'before-migration-110': 'перед виправленням ролей батьків', 'before-1-1-1': 'перед переходом на 1.1.1', 'before-1-3-0': 'перед переходом на 1.3.0', 'before-1-4-0': 'перед переходом на 1.4.0', 'before-migration-1-6-0': 'перед переходом на 1.6.0', 'before-update': 'перед оновленням програми', 'before-delete': 'перед видаленням',
 };
 const snapLabel = (name: string) => SNAP_LABEL[name.replace(/^edir-\d+-/, '').replace(/\.db$/, '')] || name;
-
-function title(e: Entity | undefined) {
-  if (!e || e.purged) return 'видалений запис';
-  const n = (id: string) => (id ? nameOf(raw(id)) : 'невідомий');
-  if (e.kind === 'link') return `${e.type}: ${n(e.from)} → ${n(e.to)}`;
-  if (e.kind === 'kin') return `${n(e.a)} — ${n(e.b)}`;
-  if (e.kind === 'holding') return `${n(e.stateId)}: ${n(e.placeId)}`;
-  if (e.kind === 'rel') return `${n(e.a)} — ${n(e.b)}${e.label ? `: ${e.label}` : ''}`;
-  if (e.kind === 'possession') return `${n(e.artifactId)}: ${e.ownerId ? n(e.ownerId) : e.ownerText || 'невідомий власник'}`;
-  if (e.kind === 'reign') return `${n(e.characterId)} (${n(e.dynastyId)})`;
-  return nameOf(e);
-}
 
 /** Категорія налаштувань. */
 export default function BackupsPage() {

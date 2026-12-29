@@ -347,6 +347,7 @@ export function EntityPage({ section, id, category }) {
         <h1>{cfg.title}</h1>
         <button className="btn primary" onClick={section === 'events' ? () => addEvent('', null, null) : add}><Icon name="add" size={16} /> {cfg.add}</button>
         {cfg.kind === 'god' && items.length > 0 && <button className="btn" onClick={() => go('gtree')}><Icon name="tree" size={16} /> Родовід богів</button>}
+        {cfg.kind === 'god' && <button className="btn" onClick={() => go('pantheon')}><Icon name="hierarchy" size={16} /> Ієрархія пантеону</button>}
         {section === 'events' ? <EventSearch /> : (terms || items.length > 3) && items.length > 0 && <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={terms ? 'Слово або визначення' : 'Пошук за назвою'} aria-label={terms ? 'Пошук за словом чи визначенням' : 'Пошук за назвою'} />}
         {types.length > 1 && <Select aria-label={places ? 'Тип місця' : terms ? 'Категорія' : 'Тип'} value={type} onChange={(e) => setType(e.target.value)}><option value="">{terms ? 'усі категорії' : 'усі типи'}</option>{types.map((t) => <option key={t}>{t}</option>)}</Select>}
         {terms && items.length > 5 && <Letters names={items.map(nameOf)} value={letter} onChange={setLetter} />}

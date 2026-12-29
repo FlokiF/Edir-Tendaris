@@ -6,7 +6,7 @@ import { parseVersion, validRange } from '../semver';
 /** Версія інтерфейсу між програмою й доповненнями. Зростає лише тоді, коли старі доповнення перестають працювати. */
 export const HOST_API = 1;
 
-export type Permission = 'library:read' | 'library:write' | 'links:write' | `module:${string}:read`;
+export type Permission = 'library:read' | 'library:write' | 'links:write' | 'politics:read' | `module:${string}:read`;
 export interface CollectionDef { label: string; /** Версія будови даних: зростання вимагає перенесення (ModulePackage.migrate). */ version: number; /** Чи можуть читати інші доповнення. */ shared: boolean }
 /** Як запис іншої системи стає записом цього доповнення: поле тут → поле там. */
 export interface AcceptRule { collection: string; fields: Record<string, string> }
@@ -32,6 +32,7 @@ const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === 'obj
 export function permissionLabel(p: Permission, nameOf: (id: string) => string = (x) => x): string {
   if (p === 'library:read') return 'читати записи бібліотеки';
   if (p === 'library:write') return 'створювати й змінювати записи бібліотеки';
+  if (p === 'politics:read') return 'читати політичну мапу: відносини держав, їхню історію, ставлення знаті';
   if (p === 'links:write') return 'додавати зв’язки між записами';
   return `читати дані доповнення «${nameOf(p.split(':')[1])}»`;
 }
@@ -64,7 +65,7 @@ export function parseManifest(raw: unknown): ModuleManifest {
   if (!Array.isArray(permissions)) bad('поле «permissions»');
   for (const p of permissions) {
     const other = /^module:([^:]+):read$/.exec(String(p))?.[1];
-    if (!['library:read', 'library:write', 'links:write'].includes(p) && !(other && (requires[other] || optional[other]))) bad(`невідомий дозвіл «${p}»`);
+    if (!['library:read', 'library:write', 'links:write', 'politics:read'].includes(p) && !(other && (requires[other] || optional[other]))) bad(`невідомий дозвіл «${p}»`);
   }
   const table = <T>(k: string, check: (key: string, v: any) => T): Record<string, T> => {
     const v = raw[k] ?? {};

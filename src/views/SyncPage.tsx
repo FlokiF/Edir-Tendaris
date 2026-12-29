@@ -12,12 +12,14 @@ import { syncNow, syncState, SYNC_GROUPS } from '../lib/sync';
 import { FolderField } from './ObsidianPage';
 import { confirmBox, go, oops, toast } from '../ui';
 import { when, ACTION_LABEL } from './Extras';
+import { title } from '../lib/describe';
 
 const FIELD: Record<string, string> = {
   name: 'Назва', title: 'Назва', altNames: 'Інші назви', nicknames: 'Прізвища та інші імена', desc: 'Опис', notes: 'Нотатки', history: 'Історія', bio: 'Біографія',
   born: 'Народження', died: 'Смерть', origin: 'Походження', titles: 'Титули', gender: 'Стать', type: 'Тип', status: 'Статус', summary: 'Короткий опис', capital: 'Столиця (напис)', capitalId: 'Столиця',
   territory: 'Територія', start: 'Початок', end: 'Кінець', dateStart: 'Дата', dateEnd: 'Дата завершення', del: 'Кошик', purged: 'Видалення',
   memberIds: 'Представники', founderId: 'Засновник', stateIds: 'Держави', characterIds: 'Персонажі', dynastyIds: 'Династії', religions: 'Релігії', order: 'Порядок',
+  godId: 'Божество', levelId: 'Рівень', levels: 'Рівні', form: 'Форма', bg: 'Тло', side: 'Бік', value: 'Значення', date: 'Дата', reason: 'Причина', ended: 'Завершено', a: 'Перша сторона', b: 'Друга сторона', conflictId: 'Війна чи конфлікт', rulerId: 'Правитель', portraitId: 'Зображення',
 };
 const META = new Set(['id', 'kind', 'u', 'c', 'vv']);
 
@@ -60,10 +62,10 @@ export function ConflictCard({ id, c }: { id: string; c: Conflict }) {
     create(theirs.kind, { ...data, [field]: `${nameOf(theirs)} (версія з «${c.from}»)` });
     await done(mine);
   };
-  const copyable = !['project', 'kin', 'reign', 'link', 'holding'].includes(mine.kind) && !theirs.purged && !theirs.del;
+  const copyable = !['project', 'kin', 'reign', 'link', 'holding', 'seat', 'bond', 'pact', 'pactlog', 'polnode', 'mood'].includes(mine.kind) && !theirs.purged && !theirs.del;
   return (
     <div className="card conflict">
-      <h4>{KIND_LABEL[mine.kind]}: {nameOf(mine.purged ? theirs : mine)}</h4>
+      <h4>{KIND_LABEL[mine.kind]}: {title(mine.purged ? theirs : mine)}</h4>
       <p className="hint">Змінено і тут, і на «{c.from}». Ваша версія: {when(mine.u)}. Інша: {when(theirs.u)}.</p>
       {keys.map((k) => (
         <div className="conflict-row" key={k} role="radiogroup" aria-label={FIELD[k] || k}>

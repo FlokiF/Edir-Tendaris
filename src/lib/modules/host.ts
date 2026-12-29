@@ -5,6 +5,7 @@ import { canEdit, create, get, list, nameOf, newId, createWithId, patch, trash }
 import { CARD_KINDS, SCHEMA, okId, type Entity, type Kind } from '../model';
 import { formatRef, parseRef, refOf, resolveRef } from '../entityRef';
 import { relate } from '../relations';
+import { politicsSnapshot } from '../politics';
 import { getPref, setPref } from '../prefs';
 import { applyUpdates, contentOf, docsOf, importEntity, importStatus, originOf, viewOf, type ImportMode } from './exchange';
 import { installedOf, isActive, packageOf } from './registry';
@@ -65,6 +66,8 @@ const METHODS: Record<string, (c: Ctx, a: Record<string, unknown>) => unknown> =
   },
   'library.update': (c, a) => { c.allow('library:write'); c.write(); const e = core(a.ref); patch(e.id, libraryFields(e.kind, a.fields)); return null; },
   'library.link': (c, a) => { c.allow('links:write'); c.write(); return { linked: !!relate(core(a.a).id, core(a.b).id, str(a.label ?? '', 'label')) }; },
+  // Для майбутньої карти: лише читання, лише посилання на записи. Про саму карту політика нічого не знає.
+  'politics.read': (c) => { c.allow('politics:read'); return politicsSnapshot(); },
   'data.list': (c, a) => docsOf(c.m.id, collection(c, a.collection)).map(doc),
   'data.get': (c, a) => doc(own(c, a.id)),
   'data.view': (c, a) => viewOf(c.m, own(c, a.id)),

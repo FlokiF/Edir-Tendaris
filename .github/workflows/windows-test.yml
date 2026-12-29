@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 env:
-  PREVIOUS: v1.5.0
+  PREVIOUS: v1.5.1
 
 jobs:
   windows:
@@ -94,6 +94,21 @@ jobs:
           "Вікно: '$($p.MainWindowTitle)'"
           if ($p.MainWindowTitle -notmatch 'Тендаріс') { throw "Вікна програми немає" }
           if (-not (Test-Path smoke\app.db)) { throw "База не створена" }
+          # Повний екран типово, F11 — туди й назад.
+          Add-Type 'using System; using System.Runtime.InteropServices; public class Win { public struct R { public int L, T, Rr, B; } [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i); }'
+          function Size { $r = New-Object Win+R; [Win]::GetWindowRect($p.MainWindowHandle, [ref]$r) | Out-Null; "$($r.Rr - $r.L)x$($r.B - $r.T)" }
+          $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $all = "$($screen.Width)x$($screen.Height)"
+          $first = Size
+          "Екран $all, вікно $first"
+          if ($first -ne $all) { throw "Програма не відкрилася на весь екран" }
+          [Win]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
+          Start-Sleep 1
+          [System.Windows.Forms.SendKeys]::SendWait('{F11}'); Start-Sleep 3
+          $second = Size; "Після F11: $second"; Shot 'windows-f11'
+          [System.Windows.Forms.SendKeys]::SendWait('{F11}'); Start-Sleep 3
+          $third = Size; "Після другого F11: $third"
+          if ($second -eq $all) { throw "F11 не звузив вікна" }
+          if ($third -ne $all) { throw "F11 не повернув повного екрана" }
           Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Select-Object -First 1 -ExpandProperty CommandLine
           try { (Invoke-WebRequest http://127.0.0.1:9555/json/list -TimeoutSec 5).Content } catch { "Порт налагодження: $_" }
           $net = Get-NetTCPConnection -State Established -ErrorAction SilentlyContinue | Where-Object { $_.OwningProcess -eq $p.Id -and $_.RemoteAddress -notmatch '^(127\.|::1)' }

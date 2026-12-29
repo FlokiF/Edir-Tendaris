@@ -15,6 +15,7 @@ export interface DeviceSettings {
   /** Коли зроблено знімок перед першим відкриттям у 1.3.0. */
   upgrade130: number;
   upgrade140: number;
+  upgrade160: number;
   /** Звіт про перенесення ролей батьків (один раз на всесвіт). */
   /** Коли всесвіт уперше відкрили у 1.1.1 і скільки столиць зіставлено. */
   upgrade111: { at: number; capitals: number } | null;
@@ -27,7 +28,7 @@ const subs = new Set<() => void>();
 const dirty = new Set<string>();
 
 export const settings: DeviceSettings = {
-  deviceId: '', deviceName: '', syncFolder: '', syncAuto: true, syncSkip: [], lastSync: 0, vault: '', obsFiles: {}, conflicts: {}, migration110: null, upgrade111: null, upgrade130: 0, upgrade140: 0,
+  deviceId: '', deviceName: '', syncFolder: '', syncAuto: true, syncSkip: [], lastSync: 0, vault: '', obsFiles: {}, conflicts: {}, migration110: null, upgrade111: null, upgrade130: 0, upgrade140: 0, upgrade160: 0,
 };
 export const status = { saving: false, error: '', dataDir: '', ready: false, loadError: '' };
 
@@ -181,11 +182,17 @@ export function purge(id: string) {
   // Історія артефакту не губить власника, якого стерто назавжди: лишається його ім'я.
   live.filter((x) => x.kind === 'possession' && x.artifactId !== id && (x.ownerId === id || x.placeId === id))
     .forEach((x) => commit({ ...x, ...(x.ownerId === id ? { ownerId: '', ownerText: String(x.ownerText || '').trim() || nameOf(e) } : {}), ...(x.placeId === id ? { placeId: '' } : {}), u: stamp(x) }));
+  const pacts = new Set(live.filter((x) => x.kind === 'pact' && (x.a === id || x.b === id)).map((x) => x.id));
   live.filter((x) => (x.kind === 'link' && (x.from === id || x.to === id)) || (x.kind === 'kin' && (x.a === id || x.b === id))
     || (x.kind === 'reign' && (x.characterId === id || x.dynastyId === id)) || (x.kind === 'record' && x.categoryId === id)
     || (x.kind === 'rel' && (x.a === id || x.b === id)) || (x.kind === 'possession' && x.artifactId === id)
-    || (x.kind === 'holding' && (x.placeId === id || x.stateId === id)))
+    || (x.kind === 'holding' && (x.placeId === id || x.stateId === id))
+    || (x.kind === 'seat' && x.pantheonId === id) || (x.kind === 'bond' && (x.pantheonId === id || x.a === id || x.b === id))
+    || (x.kind === 'pactlog' && (x.pactId === id || pacts.has(x.pactId))) || (x.kind === 'polnode' && x.stateId === id)
+    || (x.kind === 'mood' && (x.stateId === id || x.subjectId === id)) || pacts.has(x.id))
     .forEach((x) => commit(tombstone(x)));
+  // Місце в пантеоні лишається вільним, а не зникає разом із богом.
+  live.filter((x) => x.kind === 'seat' && x.godId === id).forEach((x) => commit({ ...x, godId: '', u: stamp(x) }));
   commit(tombstone(e));
   emit();
 }
@@ -248,7 +255,7 @@ export async function boot(open?: Pick<Universe, 'id' | 'uid' | 'layout' | 'role
 /* ---------- Резервна копія ---------- */
 /** Версія формату файлів копій і обміну. 4 — столиця як зв’язок і зображення всередині описів. */
 export const FILE_SCHEMA = 4;
-const NEW_FIELDS: Partial<Record<Kind, string[]>> = { character: ['placeIds', 'portraitSourceId', 'portraitCrop'], org: ['placeIds'], period: ['placeIds'], state: ['capitalId'], project: ['about'], kin: ['twin'] };
+const NEW_FIELDS: Partial<Record<Kind, string[]>> = { character: ['placeIds', 'portraitSourceId', 'portraitCrop'], org: ['placeIds'], period: ['placeIds'], state: ['capitalId', 'portraitId', 'portraitSourceId', 'portraitCrop', 'rulerId'], project: ['about'], kin: ['twin'] };
 /** Файл старої програми не знає нових полів: не даємо йому стерти те, що вже є тут. */
 export function keepNewFields(raw: any): any {
   const local = ents[raw?.id];
@@ -257,7 +264,7 @@ export function keepNewFields(raw: any): any {
   const out = { ...raw };
   for (const f of fields) {
     if (f in raw) continue;
-    if (f.startsWith('portrait') && raw.portraitId !== local.portraitId) continue;
+    if (f.startsWith('portrait') && 'portraitId' in raw && raw.portraitId !== local.portraitId) continue;
     out[f] = local[f];
   }
   return out;

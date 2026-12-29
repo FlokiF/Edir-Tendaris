@@ -7,6 +7,8 @@ import { ownerIds, placeIdsOf, holdingsOfPlace, capitalOf } from './geo';
 import { parseYear } from './dates';
 import { CARD_KINDS, type Entity, type Kind } from './model';
 import { relatedTo, journeyOf, ownerName } from './relations';
+import { active, attitudes, ABOUT, moodWord, otherSide, pactsOf, politicalHistory, roleIn, rulerOf, signed, typeOf } from './politics';
+import { byLevel, formOf, seatsOfGod, type Level } from './pantheon';
 
 export const EXPORT_KINDS = CARD_KINDS;
 export const FOLDERS: Partial<Record<Kind, string>> = {
@@ -118,6 +120,21 @@ function eventBody(e: Entity, w: W, context?: Entity) {
   ], [w.block('Опис', e.desc), w.block('Причини', e.causes), w.block('Наслідки', e.effects), w.block('Учасники', e.participants), w.block('Нотатки', e.notes)]);
 }
 
+/** Відносини, ставлення знаті й політична історія. Порожньо, якщо нічого не записано: старі нотатки не міняються. */
+function politicsBody(s: Entity, w: W): string {
+  const all = pactsOf(s.id), moods = attitudes(s.id), ruler = s.rulerId ? rulerOf(s) : null;
+  const history = politicalHistory(s.id).filter((h) => h.act !== 'event');
+  const row = (p: Entity) => { const role = roleIn(p, s.id); return `- **${typeOf(p.type).name}:** ${w.link(otherSide(p, s.id))}${role ? ` (${nameOf(s)} — ${role})` : ''}${[p.start, p.end].some(Boolean) ? `, ${[p.start, p.end].filter(Boolean).join(' — ')}` : ''}${p.reason.trim() ? `\n  ${p.reason.trim().replace(/\n/g, '\n  ')}` : ''}`; };
+  return w.join([
+    ruler ? w.item('Нинішній правитель', w.link(ruler.person)) : '',
+    all.some(active) ? `### Чинні відносини\n\n${all.filter(active).map(row).join('\n')}` : '',
+    all.some((p) => !active(p)) ? `### Завершені відносини\n\n${all.filter((p) => !active(p)).map(row).join('\n')}` : '',
+    moods.length ? `### Ставлення знаті\n\n${moods.map((m) => `- **${m.subject ? w.link(m.subject) : 'Знать загалом'}** ${ABOUT.find(([k]) => k === m.about)![1]}: ${signed(m.value)}, ${moodWord(m.value)}`).join('\n')}` : '',
+    history.length ? `### Політичні події\n\n${history.map((h) => `- ${h.date ? `${h.date} — ` : ''}${h.text}${h.states.filter((x) => x.id !== s.id).length ? `: ${h.states.filter((x) => x.id !== s.id).map(w.link).join(', ')}` : ''}${h.reason.trim() ? `. ${h.reason.trim().replace(/\n/g, ' ')}` : ''}`).join('\n')}` : '',
+  ], '\n\n');
+}
+const seatText = (g: Entity) => seatsOfGod(g.id).map((s) => { const p = get(s.pantheonId)!, i = byLevel(p).findIndex((r) => r.some((x) => x.id === s.id)); return `${nameOf(p)} (${formOf(p.form).name.toLocaleLowerCase('uk')}): ${[(p.levels as Level[])[i]?.name, s.title.trim()].filter(Boolean).join(', ')}`; }).join('; ');
+
 const liveLinks = () => list('link').filter((l) => get(l.from) && get(l.to));
 
 function stateBody(s: Entity, w: W, details: boolean) {
@@ -151,6 +168,7 @@ function stateBody(s: Entity, w: W, details: boolean) {
       w.block('Принцип передачі влади', s.succession), w.block('Політичні інституції', s.institutions),
       w.block('Адміністративний поділ', s.divisions), w.block('Важливі політичні особливості', s.polFeatures),
     ])],
+    ['Політика', politicsBody(s, w)],
     ['Релігія', w.join(religions.map((r) => w.sub(w.link(r), religionBody(r, w, s))), '\n\n')],
     ['Історичний опис', s.history.trim()],
     ['Історична хронологія', w.join(events.map((e) => w.sub([dateOf(e), nameOf(e)].filter(Boolean).join(' — ').replace(/\n/g, ' '),
@@ -197,7 +215,7 @@ export function entityNote(e: Entity, names = noteNames(), details = true): { te
       [w.block('Опис', e.desc), w.block('Нотатки', e.notes)]); break;
     case 'god': { const f = familyOf(e.id); const kinNames = (xs: { other: Entity | null }[]) => xs.map((x) => (x.other ? w.link(x.other) : 'невідомий')).join(', ');
       body = w.body([w.item('Інші імена', e.altNames), w.item('Титули', e.titles), w.item('Стать', e.gender), w.item('Форма існування', e.form), w.item('Сфера впливу', e.domain),
-        w.item('Символи', e.symbols), w.item('Батьки', kinNames(f.parents)), w.item('Партнери', kinNames(f.partners)), w.item('Діти', kinNames(f.children)), w.item('Брати та сестри', siblingsText(e.id, w))],
+        w.item('Символи', e.symbols), w.item('Батьки', kinNames(f.parents)), w.item('Партнери', kinNames(f.partners)), w.item('Діти', kinNames(f.children)), w.item('Брати та сестри', siblingsText(e.id, w)), w.item('Місце в пантеоні', seatText(e))],
       [w.block('Походження', e.origin), w.block('Біографія', e.bio), w.block('Нотатки', e.notes)]); break; }
     case 'creature': body = w.body([w.item('Інші назви', e.altNames), w.item('Тип', e.type), w.item('Класифікація', e.classification), w.item('Розумність', e.mind), w.item('Тривалість життя', e.lifespan)],
       [w.block('Походження', e.origin), w.block('Зовнішність', e.look), w.block('Здібності', e.abilities), w.block('Слабкості', e.weaknesses), w.block('Середовище проживання', e.habitat),

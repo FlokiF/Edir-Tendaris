@@ -47,6 +47,11 @@ export function hrefFor(e) {
     case 'link': return `s-${e.from}-links`;
     case 'reign': return `dtree-${e.dynastyId}`;
     case 'kin': return `tree-${e.b}`;
+    case 'pantheon': return `pantheon-${e.id}`;
+    case 'seat': case 'bond': return `pantheon-${e.pantheonId}`;
+    case 'pact': return `politics-${e.a}`;
+    case 'mood': case 'polnode': return `politics-${e.stateId}`;
+    case 'pactlog': case 'pacttype': return 'politics';
     case 'holding': return `places-${e.placeId}`;
     case 'category': return `cat-${e.id}`;
     default: return 'options';

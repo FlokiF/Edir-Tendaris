@@ -11,6 +11,8 @@ import { moving } from './lib/motion';
 import Extras from './views/Extras';
 import Fold from './views/Fold';
 import Related from './views/Related';
+import Portrait from './views/Portrait';
+import { StatePoliticsTab } from './views/Politics';
 import { dependents } from './lib/relations';
 import { StateGeography, CapitalField } from './views/Geo';
 import { placeIdsOf, capitalName, capitalOf } from './lib/geo';
@@ -93,6 +95,7 @@ function Info({ s }) {
         {f('nameOrigin', 'Походження назви', { long: true, rows: 2 })}
         {f('type', 'Тип держави', { suggestions: TYPES })}
         {f('status', 'Поточний статус', { suggestions: STATUSES })}
+        <Portrait c={s} word="прапор або символ" />
         {p('peopleIds', 'Народ / раса', 'people')}
         <CapitalField s={s} />
         {f('territory', 'Територія', { long: true, rows: 2 })}
@@ -113,6 +116,7 @@ function Info({ s }) {
       </Section>
       <Section id="sc" fold="politics" mark="В" title="Політична структура">
         {f('government', 'Форма правління')}
+        <Picker label="Нинішній правитель (якщо не вказати, береться з династичного дерева)" kind="character" single ids={s.rulerId ? [s.rulerId] : []} onChange={(v) => patch(s.id, { rulerId: v[0] || '' })} />
         {p('dynastyIds', 'Правляча династія', 'dynasty')}
         {f('succession', 'Принцип передачі влади', { long: true, rows: 2 })}
         {f('institutions', 'Політичні інституції', { long: true })}
@@ -226,7 +230,7 @@ function Links({ s }) {
   );
 }
 
-const TABS = [['road', 'Хронологія'], ['time', 'За датами'], ['info', 'Відомості'], ['struct', 'Структура'], ['geo', 'Географія'], ['links', 'Зв’язки'], ['md', 'Obsidian']];
+const TABS = [['road', 'Хронологія'], ['time', 'За датами'], ['info', 'Відомості'], ['struct', 'Структура'], ['pol', 'Політика'], ['geo', 'Географія'], ['links', 'Зв’язки'], ['md', 'Obsidian']];
 
 export function StatePage({ id, tab, eventId }) {
   const s = get(id);
@@ -242,7 +246,7 @@ export function StatePage({ id, tab, eventId }) {
             {TABS.map(([k, t]) => <button key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => go(`s-${id}-${k}`)}>{t}</button>)}
           </nav>
         </div>
-        {tab === 'info' ? <Info key={id} s={s} /> : tab === 'geo' ? <StateGeography key={id} s={s} /> : tab === 'struct' ? <Structure s={s} /> : tab === 'links' ? <Links key={id} s={s} /> : tab === 'md' ? <div className="page narrow"><ExportPanel entity={s} /></div> : tab === 'time' ? <Atlas key={id} only={id} /> : <Timeline key={id} state={s} eventId={eventId} />}
+        {tab === 'info' ? <Info key={id} s={s} /> : tab === 'geo' ? <StateGeography key={id} s={s} /> : tab === 'struct' ? <Structure s={s} /> : tab === 'pol' ? <StatePoliticsTab key={id} s={s} /> : tab === 'links' ? <Links key={id} s={s} /> : tab === 'md' ? <div className="page narrow"><ExportPanel entity={s} /></div> : tab === 'time' ? <Atlas key={id} only={id} /> : <Timeline key={id} state={s} eventId={eventId} />}
       </div>
       {ev && <EventDrawer stateId={id} event={ev} />}
     </div>

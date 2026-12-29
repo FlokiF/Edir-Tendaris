@@ -1,7 +1,9 @@
 // Звуки програми. Синтезуються з формул просто тут: жодних чужих записів, файлів і ліцензій.
 // Характер: дерево, папір, перо, сургуч. Коротко, м’яко, без різких верхів.
-export type Group = 'buttons' | 'interface' | 'saves' | 'typing' | 'erasing';
-export interface Sound { group: Group; label: string; /** Що важливіше, коли кілька звуків збіглися. */ rank: number; level: number; make: (s: Sheet, pen: Pen) => void; length: number }
+export type Group = 'buttons' | 'interface' | 'saves' | 'politics' | 'typing' | 'erasing';
+/** Категорії політичних звуків: кожну можна вимкнути окремо. */
+export type Cue = 'war' | 'ally' | 'trade' | 'vassal' | 'treaty' | 'influence';
+export interface Sound { group: Group; cue?: Cue; label: string; /** Що важливіше, коли кілька звуків збіглися. */ rank: number; level: number; make: (s: Sheet, pen: Pen) => void; length: number }
 
 /** Чим пишемо: той самий рух, інший кінчик. */
 export type PenKind = 'quill' | 'steel' | 'soft';
@@ -118,6 +120,29 @@ export class Sheet {
     if (o.lift) this.tone(0.004 + o.seconds * 0.96, 330 * pen.body, 0.005, o.lift * 0.5, 0.9);
   }
 
+  /** Барабан чи литавра: шкіра просідає в тоні, корпус гуде нижче, паличка торкається м’яко. */
+  drum(at: number, freq: number, amp: number, decay = 0.2) {
+    this.tone(at, freq * 1.35, decay * 0.35, amp * 0.55, 0.62);
+    this.tone(at, freq, decay, amp, 0.86);
+    this.tone(at, freq * 1.59, decay * 0.45, amp * 0.28, 0.94);
+    this.rustle(at, 0.03, amp * 0.35, 900, 260);
+  }
+
+  /** Ріг здалеку: гармоніки розкриваються разом із подихом і так само згасають. */
+  horn(at: number, seconds: number, freq: number, amp: number, bright = 1) {
+    const from = Math.round(at * this.rate), n = Math.round(seconds * this.rate);
+    const smooth = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c); };
+    let phase = 0, breath = 0;
+    for (let k = 0; k < n && from + k < this.data.length; k++) {
+      const t = k / this.rate, x = k / n, env = smooth(t / 0.09) * smooth((1 - x) / 0.45);
+      breath += (this.random() - breath) * 0.004;
+      phase += (2 * Math.PI * freq * (1 - 0.018 * Math.exp(-t / 0.05)) * (1 + 0.0022 * Math.sin(2 * Math.PI * 4.6 * t) + breath * 0.02)) / this.rate;
+      let v = 0;
+      for (let h = 1; h <= 6; h++) v += (Math.sin(phase * h) * Math.pow(env * 0.85 * bright, (h - 1) * 0.75)) / (h * (h > 3 ? 1.6 : 1));
+      this.data[from + k] += v * env * amp;
+    }
+  }
+
   /** Тепло невеликої кімнати, рівень піку та м’який кінець без клацання. */
   finish(level: number) {
     const { data, rate } = this;
@@ -149,6 +174,8 @@ type Humps = [number, number, number][];
 type Nib = Parameters<Sheet['nib']>[0];
 const nib = (o: Nib) => (s: Sheet, pen: Pen) => s.nib(o, pen);
 const scrape = (seconds: number, humps: Humps) => (s: Sheet) => s.stroke({ seconds, humps, low: 520, high: 1250, body: 330, grain: 0.42, attack: 0.07, release: 0.17, floor: 0.12 });
+/** Печатка по сургучу. */
+const stamp = (s: Sheet, at: number, amp = 1) => { s.tone(at, 104, 0.05, amp, 0.78); s.tone(at, 236, 0.018, amp * 0.5, 0.85); s.rustle(at, 0.045, amp * 0.55, 1300, 420, 0.3); };
 /** Новий запис: шелест сторінки й тиха квінта. */
 const born = (root: number) => (s: Sheet) => {
   s.rustle(0, 0.17, 0.5, 900, 2600, 0.6);
@@ -175,6 +202,16 @@ export const SOUNDS = {
   createPlace: { group: 'saves', label: 'Нове місце', rank: 9, level: 0.17, length: 1.1, make: born(349.2) },
   remove: { group: 'saves', label: 'Видалення чи архів', rank: 9, level: 0.18, length: 0.45, make: (s) => { s.rustle(0, 0.24, 0.9, 1500, 330, 0.85); s.tone(0.17, 110, 0.045, 0.9, 0.7); } },
   error: { group: 'saves', label: 'Помилка', rank: 10, level: 0.2, length: 0.42, make: (s) => { s.tone(0, 196, 0.045, 1, 0.92); s.tone(0.12, 155.6, 0.06, 1, 0.9); wood(s, 0, 0.6, 0.35); wood(s, 0.12, 0.5, 0.35); } },
+  // Політичні події: коротко, з вагою події, але не голосніше за решту програми.
+  polWar: { group: 'politics', cue: 'war', label: 'Оголошення війни', rank: 14, level: 0.3, length: 2.1, make: (s) => { s.drum(0, 88, 1, 0.24); s.drum(0.27, 82, 0.72, 0.2); s.drum(0.44, 77, 1, 0.32); s.horn(0.36, 1.45, 110, 0.34, 1); s.horn(0.42, 1.35, 164.8, 0.17, 0.85); } },
+  polPeace: { group: 'politics', cue: 'war', label: 'Мир або перемир’я', rank: 13, level: 0.22, length: 2.6, make: (s) => { s.horn(0, 1.7, 196, 0.2, 0.45); s.horn(0.12, 1.7, 293.7, 0.13, 0.4); bell(s, 0.3, 392, 0.55, 0.42); bell(s, 0.72, 587.3, 0.42, 0.5); } },
+  polAlly: { group: 'politics', cue: 'ally', label: 'Створення союзу', rank: 13, level: 0.24, length: 2.1, make: (s) => { stamp(s, 0, 0.75); bell(s, 0.13, 440, 0.7, 0.36); bell(s, 0.15, 659.3, 0.34, 0.3); bell(s, 0.46, 880, 0.24, 0.32); } },
+  polAllyEnd: { group: 'politics', cue: 'ally', label: 'Розрив союзу', rank: 13, level: 0.24, length: 1.5, make: (s) => { s.rustle(0, 0.09, 1, 2400, 900, 0.9); s.rustle(0.1, 0.17, 0.85, 1900, 420, 0.95); s.tone(0.27, 98, 0.09, 0.9, 0.78); bell(s, 0.29, 311.1, 0.3, 0.2); bell(s, 0.31, 329.6, 0.18, 0.16); } },
+  polTrade: { group: 'politics', cue: 'trade', label: 'Початок торгівлі', rank: 12, level: 0.17, length: 0.95, make: (s) => { for (const [at, f, a] of [[0, 1480, 0.6], [0.075, 1865, 0.5], [0.13, 1661, 0.42], [0.24, 2093, 0.3]]) { s.tone(at, f, 0.05, a); s.tone(at, f * 1.48, 0.03, a * 0.4); s.rustle(at, 0.01, a * 0.4, 2600, 1800); } wood(s, 0.2, 0.62, 0.55); } },
+  polTradeEnd: { group: 'politics', cue: 'trade', label: 'Розрив торгівлі', rank: 12, level: 0.19, length: 0.9, make: (s) => { s.rustle(0, 0.14, 0.7, 1600, 520, 0.8); wood(s, 0.13, 0.5, 1); s.tone(0.13, 122, 0.06, 0.9, 0.8); s.tone(0.21, 1245, 0.035, 0.16); } },
+  polVassal: { group: 'politics', cue: 'vassal', label: 'Зміна васального статусу', rank: 13, level: 0.24, length: 1.9, make: (s) => { s.drum(0, 78, 0.8, 0.2); s.horn(0.1, 1.2, 146.8, 0.26, 0.7); bell(s, 0.34, 293.7, 0.3, 0.32); } },
+  polTreaty: { group: 'politics', cue: 'treaty', label: 'Дипломатична угода', rank: 12, level: 0.21, length: 0.95, make: (s) => { s.rustle(0, 0.2, 0.8, 800, 2300, 0.75); s.rustle(0.2, 0.12, 0.5, 1700, 900, 0.8); stamp(s, 0.4, 1); } },
+  polInfluence: { group: 'politics', cue: 'influence', label: 'Різка зміна ставлення знаті', rank: 12, level: 0.18, length: 1.3, make: (s) => { s.rustle(0, 0.34, 0.5, 420, 760, 0.6); s.tone(0.05, 116.5, 0.16, 0.9, 0.94); s.tone(0.3, 174.6, 0.18, 0.6, 1.03); s.tone(0.3, 349.2, 0.1, 0.16); } },
   // Перо по пергаменту: одна літера — одна завершена риска. Дванадцять різних, щоб набір не звучав механічно.
   quill1: { group: 'typing', label: 'Риска вниз', rank: 0, level: 0.3, length: 0.26, make: nib({ touch: 0.62, seconds: 0.082, from: 2900, to: 1750, rasp: 1, push: 0.35 }) },
   quill2: { group: 'typing', label: 'Риска вгору', rank: 0, level: 0.27, length: 0.24, make: nib({ touch: 0.44, seconds: 0.068, from: 2100, to: 3300, rasp: 1.1, push: 0.6 }) },
@@ -219,6 +256,16 @@ export function ember(rate: number, variant: number): Float32Array {
   s.tone(0.002, 180 + variant * 40, 0.012, 0.5, 0.8);
   if (variant % 2) s.rustle(0.07, 0.014, 0.5, 1100, 600, 0.3);
   return s.finish(0.4);
+}
+
+/** Глухий рух у сусідній залі: лава, кухоль на стіл, важкі двері. */
+export function thud(rate: number, variant: number): Float32Array {
+  const s = new Sheet(rate, 0.9, 7 + variant * 13);
+  s.tone(0, 64 + variant * 11, 0.07, 1, 0.82);
+  s.tone(0.004, 131 + variant * 17, 0.03, 0.4, 0.88);
+  s.rustle(0, 0.16 + variant * 0.05, 0.55, 210, 120, 0.5);
+  if (variant % 2) s.tone(0.17, 74, 0.05, 0.55, 0.85);
+  return s.finish(0.45);
 }
 
 /** Шум, що зациклюється без шва: кінець перетікає в початок. */

@@ -3,12 +3,14 @@ import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { usePref } from '../ui';
 import { activityFor, DISCORD_APP, discord, discordApp, discordVersion, LEVELS, lookAtDiscord, onDiscord, options, type Level } from '../lib/presence';
 import { doing } from '../lib/doing';
-import { Choice, Switch } from './SettingRows';
+import { Choice, Row, Switch } from './SettingRows';
 
 const STATE = { off: 'Discord нічого не отримує.', waiting: '', shown: 'Discord показує вашу активність.', error: '' };
 export default function DiscordPage() {
   useSyncExternalStore(onDiscord, discordVersion);
-  const [level] = usePref<Level>('discord-level', 0);
+  const [level, setLevel] = usePref<Level>('discord-level', 0);
+  const [last, setLast] = usePref<Level>('discord-last', 2);
+  const allow = (on: boolean) => { if (on) setLevel(last || 2); else { if (level) setLast(level); setLevel(0); } };
   const [id, setId] = usePref<string>('discord-app', '');
   const [typed, setTyped] = useState(id);
   useEffect(() => { lookAtDiscord(); const t = setInterval(lookAtDiscord, 3000); return () => clearInterval(t); }, []);
@@ -17,7 +19,10 @@ export default function DiscordPage() {
   return (
     <React.Fragment>
       <p className="hint">Програма говорить із застосунком Discord на цьому комп’ютері. Заборонене тут не передається зовсім, а не просто ховається.</p>
-      <Choice<Level> label="Що показувати" hint={LEVELS.find(([l]) => l === level)?.[2]} pref="discord-level" initial={0} options={LEVELS.map(([l, name]) => [l, `${l} — ${name}`])} />
+      <Row label="Дозволити Discord Rich Presence" hint="Вимкнено — Discord не отримує нічого.">
+        <input type="checkbox" role="switch" className="switch" aria-label="Дозволити Discord Rich Presence" checked={!!level} onChange={(e) => allow(e.target.checked)} />
+      </Row>
+      {level > 0 && <Choice<Level> label="Що показувати" hint={LEVELS.find(([l]) => l === level)?.[2]} pref="discord-level" initial={0} options={LEVELS.filter(([l]) => l).map(([l, name]) => [l, `${l} — ${name}`])} />}
       {level >= 2 && <Switch label="Поточна дія" hint="Перегляд чи робота, розділ, а на рівні 4 — поле й режим." pref="discord-action" initial={true} />}
       {level >= 3 && <Switch label="Назва всесвіту" pref="discord-universe" initial={false} />}
       {level >= 3 && <Switch label="Назва персонажа або іншого запису" pref="discord-entity" initial={false} />}

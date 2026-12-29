@@ -25,3 +25,9 @@ export async function upgrade140() {
   if (everything().length) await backend.snapshotCreate('before-1-4-0');
   await setSetting('upgrade140', Date.now());
 }
+/** Перше відкриття у 1.6.0. Нові види записів лише додаються, наявні не змінюються; знімок «до» лишається назавжди. */
+export async function upgrade160() {
+  if (!canEdit() || settings.upgrade160) return;
+  if (everything().length) await backend.snapshotCreate('before-migration-1-6-0');
+  await setSetting('upgrade160', Date.now());
+}

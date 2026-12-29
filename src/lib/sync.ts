@@ -8,10 +8,11 @@ import { normalize, type Entity, type Kind } from './model';
 
 export const SYNC_GROUPS: { id: string; label: string; kinds: Kind[] }[] = [
   { id: 'states', label: 'Держави, події та гілки', kinds: ['state', 'event', 'link', 'period', 'conflict'] },
+  { id: 'politics', label: 'Політична мапа та ставлення знаті', kinds: ['pact', 'pactlog', 'pacttype', 'polnode', 'mood'] },
   { id: 'people', label: 'Персонажі, родини та династії', kinds: ['character', 'kin', 'dynasty', 'reign'] },
   { id: 'culture', label: 'Релігії та народи', kinds: ['religion', 'people'] },
   { id: 'world', label: 'Географія та організації', kinds: ['place', 'org', 'holding'] },
-  { id: 'myth', label: 'Пантеон, сутності та артефакти', kinds: ['god', 'creature', 'artifact', 'possession'] },
+  { id: 'myth', label: 'Пантеон, сутності та артефакти', kinds: ['god', 'creature', 'artifact', 'possession', 'pantheon', 'seat', 'bond'] },
   { id: 'terms', label: 'Термінологія', kinds: ['term'] },
   { id: 'rels', label: 'Зв’язки між записами', kinds: ['rel'] },
   { id: 'modules', label: 'Дані доповнень', kinds: ['mod'] },

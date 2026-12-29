@@ -1,15 +1,15 @@
 // Єдине місце, де програма щось відтворює. Решта коду лише каже play('…') або кличе ambient.
 import { getPref, setPref, onPrefs, prefsLoaded } from './prefs';
-import { PENS, SOUNDS, render, type Group, type PenKind, type SoundName } from './synth';
+import { PENS, SOUNDS, render, type Cue, type Group, type PenKind, type Sound, type SoundName } from './synth';
 import { buildAmbient, type Ambient } from './ambient';
 import type { Area, Scene } from './sections';
 
-export { PENS, SOUNDS, type Group, type PenKind, type SoundName };
+export { PENS, SOUNDS, type Cue, type Group, type PenKind, type SoundName };
 export const pen = () => getPref<PenKind>('snd-pen', 'quill');
 let inked: PenKind = 'quill';
-export const GROUP_PREF: Record<Group, string> = { buttons: 'snd-buttons', interface: 'snd-interface', saves: 'snd-saves', typing: 'snd-typing', erasing: 'snd-erasing' };
-export const VOLUME_PREF: Record<Group, string> = { buttons: 'snd-vol-buttons', interface: 'snd-vol-interface', saves: 'snd-vol-saves', typing: 'snd-vol-typing', erasing: 'snd-vol-erasing' };
-export const DEFAULT_GROUP_VOLUME: Record<Group, number> = { buttons: 0.8, interface: 0.8, saves: 0.8, typing: 0.6, erasing: 0.6 };
+export const GROUP_PREF: Record<Group, string> = { buttons: 'snd-buttons', interface: 'snd-interface', saves: 'snd-saves', politics: 'snd-politics', typing: 'snd-typing', erasing: 'snd-erasing' };
+export const VOLUME_PREF: Record<Group, string> = { buttons: 'snd-vol-buttons', interface: 'snd-vol-interface', saves: 'snd-vol-saves', politics: 'snd-vol-politics', typing: 'snd-vol-typing', erasing: 'snd-vol-erasing' };
+export const DEFAULT_GROUP_VOLUME: Record<Group, number> = { buttons: 0.8, interface: 0.8, saves: 0.8, politics: 0.8, typing: 0.6, erasing: 0.6 };
 const GROUPS = Object.keys(GROUP_PREF) as Group[];
 /** Хто вимкнув звук набору до появи стирання, не почує й стирання, поки сам його не ввімкне. */
 export const groupOn = (g: Group): boolean => getPref(GROUP_PREF[g], g === 'erasing' ? getPref(GROUP_PREF.typing, true) : true);
@@ -46,7 +46,12 @@ function rest() {
   idle = setTimeout(() => { if (ctx && !playing && !ambient) void ctx.suspend().catch(() => {}); }, 20000);
 }
 
+/** Категорії політичних звуків, які людина вимкнула. */
+export const CUES: [Cue, string][] = [['war', 'Війна й мир'], ['ally', 'Союзи'], ['trade', 'Торгівля'], ['vassal', 'Васальний статус'], ['treaty', 'Угоди'], ['influence', 'Ставлення знаті']];
+export const cueOff = (): Cue[] => getPref<Cue[]>('snd-politics-off', []);
 export function allowed(name: SoundName): boolean {
+  const { cue } = SOUNDS[name] as Sound;
+  if (cue && cueOff().includes(cue)) return false;
   return prefsLoaded() && getPref('snd', true) && groupOn(SOUNDS[name].group) && getPref('snd-volume', DEFAULT_VOLUME) > 0 && groupVolume(SOUNDS[name].group) > 0;
 }
 
@@ -225,7 +230,7 @@ export function setArea(next: Area | null) {
 /** Початкова область, ще до запуску фону. */
 export const openArea = (a: Area) => { clearTimeout(areaTimer); area = a; };
 export function sceneFor(a: Area): Scene | 'off' {
-  if (!getPref('amb-context', true)) return 'forest';
+  if (!getPref('amb-context', true)) return getPref<Scene | 'off'>('amb-scene', 'forest');
   return getPref<Partial<Record<Area, Scene | 'off'>>>('amb-scenes', {})[a] ?? DEFAULT_SCENES[a];
 }
 export const ambientScene = () => ambient?.scene ?? null;
@@ -268,7 +273,7 @@ export async function hush(ms = 260) {
 
 /** Усі параметри звуку й атмосфери — до типових. */
 export function resetSounds() {
-  const defaults: Record<string, unknown> = { snd: true, 'snd-pen': 'quill', 'snd-volume': DEFAULT_VOLUME, amb: false, 'amb-volume': DEFAULT_AMBIENT_VOLUME, 'amb-auto': true, 'amb-away': 'pause', 'amb-context': true, 'amb-scenes': {} };
+  const defaults: Record<string, unknown> = { snd: true, 'snd-pen': 'quill', 'snd-volume': DEFAULT_VOLUME, amb: false, 'amb-volume': DEFAULT_AMBIENT_VOLUME, 'amb-auto': true, 'amb-away': 'pause', 'amb-context': true, 'amb-scenes': {}, 'amb-scene': 'forest', 'snd-politics-off': [] };
   for (const g of GROUPS) { defaults[GROUP_PREF[g]] = true; defaults[VOLUME_PREF[g]] = DEFAULT_GROUP_VOLUME[g]; }
   stopPreview();
   for (const [k, v] of Object.entries(defaults)) setPref(k, v);

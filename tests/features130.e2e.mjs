@@ -89,7 +89,7 @@ await run(async (start) => {
   await a.go('options');
   await a.click('//*[@data-fold="settings.nav"]/summary'); await sleep(400);
   await a.click('//button[@aria-label="Нижче: Держави"]'); await a.click('//button[@aria-label="Групу нижче: Державотворення"]');
-  check('порядок змінено', (await order(a, 'realm')).startsWith('dyns,states'));
+  check('порядок змінено', (await order(a, 'realm')).startsWith('politics,states,dyns'));
   check('помилок інтерфейсу немає', (await a.errors()).length === 0, (await a.errors()).join('; '));
   await a.shot('nav130');
   await sleep(1500);
@@ -110,7 +110,7 @@ await run(async (start) => {
   const after = rows();
   check('правка друга прийшла', after.find((e) => e.kind === 'character').nicknames === 'Мовчазний');
   check('нові записи пережили обмін зі старою версією', ['god', 'artifact', 'creature', 'term', 'rel', 'possession'].every((k) => after.filter((e) => e.kind === k && !e.del && !e.purged).length === all.filter((e) => e.kind === k).length));
-  check('порядок вкладок пережив перезапуск', (await order(a, 'realm')).startsWith('dyns,states'));
+  check('порядок вкладок пережив перезапуск', (await order(a, 'realm')).startsWith('politics,states,dyns'));
 
   // Знімок повертає нові види записів.
   await a.go('backups'); await a.button('Створити знімок зараз'); await sleep(700);
@@ -127,7 +127,7 @@ await run(async (start) => {
   // Інший акаунт: своя навігація.
   await a.go('account'); await a.button('Вийти / змінити акаунт');
   await register(a, 'Бор', 'pass-67890'); await createUniverse(a, 'Борів світ');
-  check('в іншого акаунта порядок типовий', (await order(a, 'realm')).startsWith('states,dyns'));
+  check('в іншого акаунта порядок типовий', (await order(a, 'realm')).startsWith('states,politics,dyns'));
   check('власний тип сутності спільний, а записи — ні', !rows().some((e) => e.name === 'Борів світ') && sqlite(path.join(data, 'app.db'), "select value from settings where key='creatureTypes'")[0]?.[0].includes('Водяний'));
   await a.end();
 });

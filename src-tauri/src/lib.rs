@@ -87,7 +87,7 @@ fn app_setting(store: State<Store>, key: String) -> Result<Option<String>> {
 #[tauri::command]
 fn app_setting_set(store: State<Store>, key: String, value: String) -> Result<()> {
     // Вікно може змінювати лише ці загальні параметри.
-    if !["autoUpdate", "updateEndpoint", "updateChecked", "placeTypes", "creatureTypes", "artifactTypes", "termTypes", "modules"].contains(&key.as_str()) {
+    if !["autoUpdate", "updateEndpoint", "updateChecked", "placeTypes", "creatureTypes", "artifactTypes", "termTypes", "modules", "window"].contains(&key.as_str()) {
         return Err("Невідомий параметр".into());
     }
     with(&store, |c| c.app_set(&key, &value))
@@ -274,6 +274,12 @@ pub fn run() {
             if core.app_get("version")?.as_deref() != Some(version.as_str()) {
                 core.app_set("version", &version)?;
                 core.app_set("updatedAt", &db::now_ms().to_string())?;
+            }
+            // Типово програма відкривається на весь екран; хто вибрав вікно, той бачить вікно одразу.
+            if core.app_get("window")?.as_deref() == Some("window") {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.set_fullscreen(false);
+                }
             }
             app.manage(Store(Mutex::new(core)));
             app.manage(server::Online::default());

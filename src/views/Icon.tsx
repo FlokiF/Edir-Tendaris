@@ -6,6 +6,8 @@ import {
   Cloud, CloudAlert, CloudCheck, CloudOff, CloudUpload, Compass, Crown, Database, Download, FileText, Gem, GitBranch, Globe, GripVertical, HardDrive, House, Hourglass, Info, Languages,
   Flame, History, Landmark, Library, LogOut, Map, Menu, Monitor, Music, NotebookPen, Palette, PawPrint, Pencil, Plus, Redo2, RefreshCw, RotateCcw, Save, SaveOff, Scroll, ScrollText, Search, Settings, Shield, Sparkles, Star,
   Server, MessageCircle, UserPlus, Laptop, KeyRound, Copy,
+  Handshake, Coins, Scale, ShieldAlert, ShieldCheck, Flag, Zap, Pyramid, Hexagon, Target, Orbit, Armchair, Sun, Moon, Mountain, Waves, Leaf, Skull, Heart, Eye, Snowflake, Wheat, Hammer,
+  Maximize, Minimize, Minus, Image, Scan, Shuffle, ArrowLeftRight, Route, Unlink, Vote, Layers, Check,
   Swords, Trash2, TreePine, TriangleAlert, Undo2, Users, Volume2, Waypoints, Wind, X, Link, type LucideIcon,
 } from 'lucide-react';
 
@@ -18,6 +20,11 @@ const ICONS = {
   // програма
   look: Palette, sound: Volume2, motion: Wind, nav: Compass, data: Database, sync: Cloud, obsidian: BookText, account: CircleUser, update: RefreshCw, system: Monitor, world: Globe, module: Blocks, server: Server, discord: MessageCircle, invite: UserPlus, laptop: Laptop, key: KeyRound, copy: Copy,
   menu: House, gear: Settings, note: Music, search: Search, more: Menu, narrow: ChevronsLeft, widen: ChevronsRight, grip: GripVertical, relation: Waypoints, link: Link,
+  // політика й пантеон
+  politics: Route, alliance: Handshake, trade: Coins, neutral: Scale, scale: Scale, hostile: Skull, protect: ShieldCheck, truce: Flag, tension: ShieldAlert, nobility: Vote,
+  polygon: Hexagon, pyramid: Pyramid, circles: Target, orbits: Orbit, council: Armchair, hierarchy: Layers,
+  sun: Sun, moon: Moon, bolt: Zap, waves: Waves, mountain: Mountain, leaf: Leaf, wheat: Wheat, snow: Snowflake, hammer: Hammer, heart: Heart, eye: Eye,
+  full: Maximize, unfull: Minimize, minus: Minus, image: Image, fit: Scan, shuffle: Shuffle, swap: ArrowLeftRight, unlink: Unlink, check: Check,
   // стани
   saved: Save, unsaved: SaveOff, disk: HardDrive, cloudOk: CloudCheck, cloudWait: CloudUpload, cloudBad: CloudAlert, cloudOff: CloudOff, warn: TriangleAlert, info: Info, clock: Clock,
   // дії

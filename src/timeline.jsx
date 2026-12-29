@@ -3,6 +3,7 @@ import { plainText } from './lib/richtext';
 import React, { useState, useEffect } from 'react';
 import { get, list, create, patch, patchMany, trash, restore, nameOf, project } from './lib/store';
 import { parseYear } from './lib/dates';
+import { allEvents, orderBetween } from './lib/eventOrder';
 import { Field, Picker, Empty, Zoom, usePan, usePref, confirmBox, toast, go } from './ui.jsx';
 import { PlacesField } from './views/Geo';
 import Extras from './views/Extras';
@@ -13,7 +14,7 @@ import Select from './views/Select';
 export const EVENT_TYPES = ['Заснування', 'Війна', 'Революція', 'Династична зміна', 'Релігійна реформа', 'Катастрофа', 'Відкриття', 'Розпад', 'Об’єднання', 'Угода'];
 
 export const dateLabel = (ev) => [ev.dateStart.trim(), ev.dateEnd.trim()].filter(Boolean).join(' — ');
-export const allEvents = () => list('event').sort((a, b) => a.order - b.order || a.c - b.c);
+export { allEvents };
 export const eventsOf = (stateId) => (stateId ? allEvents().filter((e) => (e.stateId === stateId ? get(stateId) : e.stateIds.includes(stateId))) : allEvents());
 
 function toneOf(type) {
@@ -23,17 +24,6 @@ function toneOf(type) {
   return '';
 }
 
-// Нова подія між двома сусідніми. Якщо проміжок вичерпано, перенумеровуємо.
-function orderBetween(before, after) {
-  if (!before && !after) { const all = allEvents(); return all.length ? all[all.length - 1].order + 1000 : 1000; }
-  if (!before) return after.order - 1000;
-  if (!after) return before.order + 1000;
-  if (after.order - before.order < 0.001) {
-    patchMany(allEvents().map((e, i) => [e.id, { order: (i + 1) * 1000 }]));
-    return orderBetween(get(before.id), get(after.id));
-  }
-  return (before.order + after.order) / 2;
-}
 export function addEvent(stateId, before, after) {
   // У кінець цієї держави: одразу після її останньої події.
   if (before && !after) {

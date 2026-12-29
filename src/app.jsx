@@ -23,6 +23,9 @@ import Overview from './views/Overview';
 import SearchPage from './views/SearchPage';
 import FamilyTree from './views/FamilyTree';
 import DynastyTree from './views/DynastyTree';
+import PantheonPage from './views/Pantheon';
+import PoliticsPage from './views/Politics';
+import WindowButtons from './views/WindowButtons';
 import Atlas from './views/Atlas';
 import SettingsPage from './views/SettingsPage';
 import Select from './views/Select';
@@ -130,6 +133,8 @@ function Shell() {
   else if (p0 === 'cat') page = <EntityPage key={p1} category={p1} id={p2} />;
   else if (p0 === 'tree') page = <FamilyTree key={p1 || ''} rootId={p1} />;
   else if (p0 === 'dtree') page = <DynastyTree dynastyId={p1} />;
+  else if (p0 === 'pantheon') page = <PantheonPage id={p1} />;
+  else if (p0 === 'politics') page = <PoliticsPage id={p1} />;
   else if (p0 === 'history') page = <Atlas onClose={() => go(back.current)} />;
   else if (p0 === 'search') page = <SearchPage />;
   else if (p0 in SETTINGS) page = <SettingsPage focus={SETTINGS[p0]} />;
@@ -187,6 +192,6 @@ function Gate() {
 
 export default function App() {
   useSyncExternalStore(onSession, sessionVersion);
-  if (session.phase === 'ready') return <Shell />;
-  return <React.Fragment><Gate /><Overlays /></React.Fragment>;
+  if (session.phase === 'ready') return <React.Fragment><Shell /><WindowButtons /></React.Fragment>;
+  return <React.Fragment><Gate /><Overlays /><WindowButtons /></React.Fragment>;
 }

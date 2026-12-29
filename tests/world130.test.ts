@@ -126,7 +126,7 @@ describe('навігація', () => {
     const old = defaultLayout().map((g) => ({ ...g, items: g.items.filter((i) => i !== 'creatures') }));
     const custom = moveGroup(moveItem(old, 'rels', 'myth', 'gods'), 'myth', 'realm');
     const l = layoutOf(custom);
-    expect(l[0]).toEqual({ id: 'myth', items: ['rels', 'gods', 'creatures', 'artifacts'] });
+    expect(l[0]).toEqual({ id: 'myth', items: ['rels', 'gods', 'pantheon', 'creatures', 'artifacts'] });
   });
   it('перенесення між групами, кроки, чужі категорії та зіпсовані дані', () => {
     let l = moveItem(defaultLayout(), 'gods', 'realm', 'states');

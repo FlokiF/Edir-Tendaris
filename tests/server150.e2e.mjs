@@ -128,6 +128,19 @@ await run(async (start) => {
   await a.go(char);
   check('правка Бора сама з’явилася в Ади', !!(await until(async () => (await a.value('//div[contains(@class,"field")][label[starts-with(normalize-space(.),"Титули")]]//textarea')) === 'королева')));
 
+  // Політика й пантеон (1.6): Ада записує, у Бора це з’являється саме.
+  for (const n of ['Аркен', 'Вель']) { await a.go('states'); await a.button('Створити державу'); await a.type('//div[contains(@class,"field")][label[normalize-space(.)="Назва держави"]]//input', n); }
+  await a.go('politics'); await a.button('Нові відносини');
+  for (const [k, n] of [['Перша держава', 'Аркен'], ['Друга держава', 'Вель']]) { await a.click(`//button[@id="side-${k}"]`); await a.click(`//*[@role="option"][normalize-space(.)="${n}"]`); }
+  await a.click('//button[@role="radio"][normalize-space(.)="Війна"]'); await a.button('Записати');
+  await a.go('gods'); await a.button('Додати божество'); await a.type('//div[contains(@class,"field")][label[normalize-space(.)="Ім’я"]]//input', 'Громар');
+  await a.go('pantheon'); await a.button('Створити ієрархію'); await a.click('//button[@type="submit"][normalize-space(.)="Створити"]');
+  await b.go('politics');
+  check('війна, яку записала Ада, видна на мапі Бора', !!(await until(async () => b.js('return [...document.querySelectorAll(".pact")].some((x) => x.getAttribute("aria-label") === "Війна: Аркен — Вель")'))), await b.text());
+  await b.go('pantheon');
+  check('…і ієрархія пантеону теж', !!(await until(async () => b.js('return [...document.querySelectorAll("[data-seat] strong")].some((x) => x.textContent === "Громар")'))), await b.text());
+  await a.go(char); await b.go(char);
+
   // Сервер зник: обидві працюють далі.
   await down();
   await a.type('//div[contains(@class,"field")][label[starts-with(normalize-space(.),"Походження")]]//*[contains(@class,"rt-body")]', 'від Ади').catch(() => {});
@@ -225,9 +238,8 @@ await run(async (start) => {
   check('типово Discord нічого не отримав', heard.length === 0, JSON.stringify(heard));
   await a.go('discord');
   const pick = async (label, option) => { await a.js('document.querySelector(`[aria-label="${arguments[0]}"]`).scrollIntoView({block: "center"})', label); await a.click(`//*[@aria-label="${label}"]`); await a.click(`//*[@role="option"][starts-with(normalize-space(.),"${option}")]`); };
+  await a.js('document.querySelector(`[aria-label="Дозволити Discord Rich Presence"]`).click()'); await sleep(500);
   await pick('Що показувати', '3');
-  await a.type(labeled('Application ID'), '123456789012345678');
-  await a.click('//div[@id="set-discord"]//button[normalize-space(.)="Зберегти"] | //*[@id="set-discord"]//button[normalize-space(.)="Зберегти"]');
   check('Discord отримав рукостискання й активність', !!(await until(async () => heard.some((x) => x.cmd === 'SET_ACTIVITY' && x.args.activity))), JSON.stringify(heard));
   await a.go(char); await sleep(6000);
   check('без дозволу назв немає', !/Аделаїда|Світ Ади/.test(JSON.stringify(heard)) && /персонаж/i.test(JSON.stringify(heard.at(-1))), JSON.stringify(heard.at(-1)));
@@ -236,7 +248,8 @@ await run(async (start) => {
   await sleep(5500);
   check('дозвіл відкриває лише своє', /Світ Ади/.test(JSON.stringify(heard)) && !/Аделаїда/.test(JSON.stringify(heard)), JSON.stringify(heard.at(-1)));
   await a.shot('150-discord');
-  await pick('Що показувати', '0');
+  check('Discord знає програму за вбудованим номером', heard.some((x) => x.client_id === '1587605250666143886'), JSON.stringify(heard[0]));
+  await a.js('document.querySelector(`[aria-label="Дозволити Discord Rich Presence"]`).click()');
   await sleep(5500);
   check('вимкнули — активність прибрано', heard.at(-1).args.activity === null, JSON.stringify(heard.at(-1)));
   const n = heard.length;

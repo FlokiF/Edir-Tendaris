@@ -1,7 +1,8 @@
 // Фонова атмосфера. Кожна сцена — це набір спільних шарів (вітер, листя, повітря зали, тони, папір, вогонь),
 // що складаються наживо, тож файлів, шва циклу й гучних подій немає. Одночасно звучить одна сцена;
 // перехід між ними — плавне згасання старої під новою.
-import { loopNoise, farPage, ember } from './synth';
+import { loopNoise, farPage, ember, thud } from './synth';
+import { crowd, CROWD_RATE } from './crowd';
 import type { Scene } from './sections';
 
 export interface Ambient { scene: Scene; volume(v: number): void; stop(seconds: number): Promise<void> }
@@ -17,7 +18,9 @@ interface Recipe {
   wind?: number; leaves?: number; room?: number;
   tones?: [hz: number, pan: number, gain: number, sway: number][];
   /** Рідкісні тихі події: [від, до] секунд між ними та гучність. */
-  pages?: [number, number, number]; embers?: [number, number, number];
+  pages?: [number, number, number]; embers?: [number, number, number]; thuds?: [number, number, number];
+  /** Гул голосів у сусідній залі. */
+  crowd?: number;
 }
 const FIFTH: Recipe['tones'] = [[146.8, -0.2, 0.013, 0.017], [220.3, 0.25, 0.01, 0.023], [293.4, -0.35, 0.006, 0.013], [440.5, 0.4, 0.0028, 0.029]];
 const SCENES: Record<Scene, Recipe> = {
@@ -27,10 +30,11 @@ const SCENES: Record<Scene, Recipe> = {
   pages: { room: 0.75, wind: 0.12, tones: [[87.3, 0, 0.009, 0.012], [130.9, -0.2, 0.005, 0.021]], pages: [9, 22, 0.075] },
   mystic: { wind: 0.22, room: 0.35, tones: [[110, -0.3, 0.013, 0.019], [165.2, 0.3, 0.011, 0.027], [220.4, -0.1, 0.008, 0.015], [277.6, 0.45, 0.0045, 0.033], [330.7, -0.45, 0.004, 0.022], [659.8, 0.1, 0.0011, 0.041]] },
   library: { room: 0.9, tones: [[98.1, 0, 0.007, 0.012]], pages: [16, 40, 0.035] },
+  crowd: { room: 0.8, crowd: 1, tones: [[73.4, 0, 0.006, 0.011]], thuds: [3.5, 11, 0.055] },
 };
 /** Вирівнювання: усі сцени приблизно однаково гучні, тож перехід не змінює рівня. */
-const TRIM: Record<Scene, number> = { forest: 0.8, castle: 1.45, parchment: 1.8, pages: 1.8, mystic: 1.9, library: 1.6 };
-export const SCENE_LABEL: Record<Scene, string> = { forest: 'ліс і легкий вітер', castle: 'зала старого замку', parchment: 'шелест пергаменту', pages: 'перегортання сторінок', mystic: 'містична тиша', library: 'спокій бібліотеки' };
+const TRIM: Record<Scene, number> = { forest: 0.8, castle: 1.45, parchment: 1.8, pages: 1.8, mystic: 1.9, library: 1.6, crowd: 1.45 };
+export const SCENE_LABEL: Record<Scene, string> = { forest: 'ліс і легкий вітер', castle: 'зала старого замку', parchment: 'шелест пергаменту', pages: 'перегортання сторінок', mystic: 'містична тиша', library: 'спокій бібліотеки', crowd: 'голоси в сусідній залі' };
 
 export function buildAmbient(ctx: BaseAudioContext, scene: Scene, level: number, fadeIn: number): Ambient {
   const recipe = SCENES[scene];
@@ -131,8 +135,22 @@ export function buildAmbient(ctx: BaseAudioContext, scene: Scene, level: number,
   };
   if (recipe.pages) scatter(recipe.pages, farPage);
   if (recipe.embers) scatter(recipe.embers, ember);
+  if (recipe.thuds) scatter(recipe.thuds, thud);
 
   let stopped: Promise<void> | null = null;
+  // Голоси рахуються частинами й підходять плавно, щойно готові; якщо сцену вже змінили, вони не потрібні.
+  if (recipe.crowd) void crowd().then((loops) => {
+    if (stopped) return;
+    loops.forEach((data, i) => {
+      const b = ctx.createBuffer(1, data.length, CROWD_RATE), src = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime;
+      b.getChannelData(0).set(data);
+      src.buffer = b; src.loop = true;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.18 * recipe.crowd!, t + 2.5);
+      src.connect(g).connect(pan(i ? 0.38 : -0.38));
+      src.start(t, Math.random() * 8);
+      sources.push(src);
+    });
+  });
   return {
     scene,
     volume(v) { if (!stopped) { out.gain.cancelScheduledValues(ctx.currentTime); out.gain.setTargetAtTime(v, ctx.currentTime, 0.12); } },

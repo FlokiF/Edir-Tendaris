@@ -2,7 +2,8 @@
 export type Kind =
   | 'project' | 'state' | 'event' | 'link' | 'character' | 'dynasty' | 'religion' | 'people'
   | 'period' | 'place' | 'conflict' | 'org' | 'category' | 'record' | 'kin' | 'reign' | 'holding'
-  | 'god' | 'creature' | 'artifact' | 'term' | 'rel' | 'possession' | 'mod';
+  | 'god' | 'creature' | 'artifact' | 'term' | 'rel' | 'possession' | 'mod'
+  | 'pantheon' | 'seat' | 'bond' | 'pact' | 'pactlog' | 'pacttype' | 'polnode' | 'mood';
 
 /** Види, що мають власну сторінку: пошук, посилання, експорт і вибір записів беруть список звідси. */
 export const CARD_KINDS: Kind[] = ['state', 'character', 'dynasty', 'religion', 'people', 'event', 'period', 'place', 'conflict', 'org', 'god', 'creature', 'artifact', 'term', 'record'];
@@ -33,6 +34,8 @@ export const SCHEMA: Record<Kind, Record<string, unknown>> = {
     fTerritories: '', fSystem: '', fReligionIds: [], fNotes: '',
     government: '', succession: '', dynastyIds: [], institutions: '', divisions: '', polFeatures: '',
     religions: [], history: '', notes: '',
+    // Прапор або символ зберігається так само, як портрет. rulerId — правитель, якщо його не видно з династичного дерева.
+    portraitId: '', portraitSourceId: '', portraitCrop: '', rulerId: '',
   },
   event: {
     stateId: '', order: 0, title: '', dateStart: '', dateEnd: '', period: '', type: '', sortYear: '', line: '',
@@ -84,6 +87,23 @@ export const SCHEMA: Record<Kind, Record<string, unknown>> = {
   // Запис доповнення: одна будова для всіх, тож копії, обмін, журнал і кошик працюють із ним без змін.
   // data належить доповненню, v — версія її будови, origin — звідки запис імпортовано (modules/exchange.ts).
   mod: { moduleId: '', collection: '', v: 1, name: '', data: {}, origin: {} },
+  // Ієрархія пантеону: форма, рівні й тло. Самі боги тут не живуть: місце (seat) лише посилається на божество,
+  // тож прибрати місце чи цілу ієрархію — не означає прибрати бога.
+  pantheon: { name: '', form: 'pyramid', levels: [], bg: 'form', bgImageId: '', dim: 35, opacity: 100, kinLines: '1', order: 0, notes: '' },
+  seat: { pantheonId: '', levelId: '', order: 0, godId: '', side: '', title: '', symbol: '', zoom: 100, px: 50, py: 50 },
+  bond: { pantheonId: '', a: '', b: '', type: 'Підпорядкування', label: '' },
+  // Відносини двох держав: один спільний запис на обидві, тож сторони не можуть «бачити» різне.
+  // Для нерівних відносин (васалітет, протекторат) a — старша сторона, b — залежна.
+  pact: { a: '', b: '', type: '', start: '', end: '', ended: '', reason: '', notes: '', conflictId: '' },
+  // Крок політичної історії: що змінилося у відносинах і коли. Сталий ідентифікатор кроку — це й ідентифікатор політичної події.
+  pactlog: { pactId: '', act: '', type: '', was: '', date: '', reason: '', eventId: '', order: 0 },
+  // Власний вид відносин.
+  pacttype: { name: '', tone: 'neutral', icon: 'relation', line: 'solid', directed: '' },
+  // Де держава стоїть на політичній мапі.
+  polnode: { stateId: '', x: 0, y: 0 },
+  // Ставлення знаті. Кожна зміна — окремий запис; діє останній. subjectId — династія чи організація, порожньо — знать загалом;
+  // about — до кого: порожньо — до правителя, state — до держави, policy — до політичної ситуації.
+  mood: { stateId: '', subjectId: '', about: '', value: 0, date: '', reason: '', order: 0 },
   // Місце в династичній послідовності.
   reign: { dynastyId: '', characterId: '', stateId: '', role: '', title: '', start: '', end: '', order: 0, prevId: '', withId: '', notes: '' },
 };
@@ -99,12 +119,13 @@ export const KIND_LABEL: Record<Kind, string> = {
   religion: 'Релігія', people: 'Народ', period: 'Період', place: 'Місце', conflict: 'Війна або конфлікт', org: 'Організація',
   category: 'Власна категорія', record: 'Запис', kin: 'Родинний зв’язок', reign: 'Правління', holding: 'Володіння місцем',
   god: 'Божество', creature: 'Сутність', artifact: 'Артефакт', term: 'Термін', rel: 'Зв’язок', possession: 'Власник артефакту', mod: 'Запис доповнення',
+  pantheon: 'Ієрархія пантеону', seat: 'Місце в пантеоні', bond: 'Зв’язок у пантеоні', pact: 'Відносини держав', pactlog: 'Політична подія', pacttype: 'Вид відносин', polnode: 'Місце на політичній мапі', mood: 'Ставлення знаті',
 };
 const UNNAMED: Partial<Record<Kind, string>> = {
   state: 'Держава без назви', event: 'Подія без назви', character: 'Персонаж без імені', dynasty: 'Династія без назви',
   religion: 'Релігія без назви', people: 'Народ без назви', period: 'Період без назви', place: 'Місце без назви',
   conflict: 'Конфлікт без назви', org: 'Організація без назви', category: 'Категорія без назви', record: 'Запис без назви',
-  god: 'Божество без імені', creature: 'Сутність без назви', artifact: 'Артефакт без назви', term: 'Термін без назви',
+  god: 'Божество без імені', creature: 'Сутність без назви', artifact: 'Артефакт без назви', term: 'Термін без назви', pantheon: 'Ієрархія без назви',
 };
 
 export const nameOf = (e: Entity | null | undefined): string =>
@@ -131,6 +152,8 @@ export function normalize(raw: any): Entity | null {
       e[k] = Array.isArray(v) ? v.filter(obj).map((r) => ({ type: str(r.type), target: okId(r.target) ? r.target : '' })) : [];
     } else if (k === 'eras') {
       e[k] = Array.isArray(v) ? v.filter((r) => obj(r) && okId(r.id)).map((r: any) => ({ id: r.id, name: str(r.name), offset: str(r.offset), back: !!r.back })) : [];
+    } else if (k === 'levels') {
+      e[k] = Array.isArray(v) ? v.filter((r) => obj(r) && okId(r.id)).map((r: any) => ({ id: r.id, name: str(r.name) })) : [];
     } else if (k === 'fields') {
       e[k] = Array.isArray(v) ? v.filter((r) => obj(r) && okId(r.id)).map((r: any) => ({ id: r.id, label: str(r.label), long: !!r.long })) : [];
     } else if (k === 'values') {
