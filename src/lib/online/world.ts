@@ -9,7 +9,7 @@ import { allRaw, canStore, flush, loadAttachment, metaAtBoot, noteConflicts, onC
 import { CHANGELOG } from '../../changelog';
 import type { ApiError } from './contracts';
 import { api, online, onOnline, refreshUser } from './online';
-import { pendingOf, syncUniverse, type Known, type Replica } from './sync';
+import { syncUniverse, type Known, type Replica } from './sync';
 
 /** До якого всесвіту на якому сервері належить ця база. */
 export interface Link { uid: string; server: string; epoch: string; cursor: number; role: Role; /** Версія програми: після оновлення вона може знати нові види записів. */ app: string; since: number }
@@ -65,18 +65,20 @@ const replica: Replica = {
 };
 
 /* ---------- Скільки чекає ---------- */
-let counted = { key: '', n: 0 };
-/** Записи, яких сервер ще не підтвердив (без тих, що чекають на рішення людини). */
+/** Записи, звірені з відомою версією сервера. І запис, і версія незмінні, тож удруге порівнювати нічого. */
+const clean = new WeakMap<Entity, Known>();
+/** Записи, яких сервер ще не підтвердив (без тих, що чекають на рішення людини). Рахується під час кожного перемалювання панелі. */
 export function pending(): number {
   if (!world.link) return 0;
-  // Лічба йде під час кожного перемалювання панелі, тож повторюється лише після змін.
-  let newest = 0, sum = 0;
-  for (const e of allRaw()) { if (e.u > newest) newest = e.u; sum += e.u; }
-  let seqs = 0;
-  for (const k of known.values()) seqs += k.seq;
-  const key = `${newest}:${sum}:${known.size}:${seqs}:${Object.keys(settings.conflicts).join()}`;
-  if (key !== counted.key) { const h = held(); counted = { key, n: pendingOf(replica).filter((e) => !h.has(e.id)).length }; }
-  return counted.n;
+  const h = held();
+  let n = 0;
+  for (const e of allRaw()) {
+    const k = known.get(e.id);
+    if (k && clean.get(e) === k) continue;
+    const order = k ? compareVV(e.vv, k.vv) : 'newer';
+    if (order === 'newer' || order === 'concurrent') { if (!h.has(e.id)) n++; } else clean.set(e, k!);
+  }
+  return n;
 }
 
 /* ---------- Прохід ---------- */

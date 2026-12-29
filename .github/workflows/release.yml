@@ -59,3 +59,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$TAG" --target "$GITHUB_SHA" "installer/Edir-Tendaris-Setup-$VERSION.exe" "installer/Edir-Tendaris-Setup-$VERSION.exe.sig" latest.json $([[ "$VERSION" == *-* ]] && echo --prerelease) --title "Едір - Тендаріс $VERSION" --notes "Інсталятор і пакет автооновлення."
+
+  # Гілка server — те, що розгортає HomeDroid. Оновлюється лише після вдалого випуску програми.
+  server:
+    needs: windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run tests/server.test.ts
+      - run: node scripts/build-server.mjs
+      - name: Опублікувати гілку server
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd server/dist
+          git init -q -b server && git add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Сервер $(node -p "require('./package.json').version")"
+          git push --force "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" server
