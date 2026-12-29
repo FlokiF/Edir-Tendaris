@@ -8,7 +8,7 @@ Unicode true
 !include "LogicLib.nsh"
 !define APPNAME "Едір - Тендаріс"
 !ifndef VERSION
-  !define VERSION "1.5.0"
+  !define VERSION "1.5.1"
 !endif
 ; Тека зі зібраною програмою. Для збірки у Windows: makensis /DREL=..\src-tauri\target\release edir.nsi
 !ifndef REL

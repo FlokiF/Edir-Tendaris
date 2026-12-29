@@ -32,14 +32,23 @@ const DOING: Record<string, [string, string]> = {
   history: ['Переглядає атлас часу', 'Працює з хронологією'], terms: ['Переглядає бібліотеку', 'Працює з термінологією'],
 };
 const BY_GROUP: Record<string, [string, string]> = { history: ['Переглядає хронологію', 'Працює з хронологією'], library: ['Переглядає бібліотеку', 'Редагує лор'] };
+/** Сторінки поза розділами: що про них казати й чим показувати. Решта — налаштування. */
+const PLACES: Record<string, { phrase: [string, string]; image: string; label: string }> = {
+  menu: { phrase: ['У головному меню', 'У головному меню'], image: 'menu', label: 'Головне меню' },
+  world: { phrase: ['Переглядає свій світ', 'Редагує лор'], image: 'world', label: 'Усесвіт' },
+  settings: { phrase: ['Налаштовує програму', 'Налаштовує програму'], image: 'settings', label: 'Налаштування' },
+};
+const placeOf = (first: string) => PLACES[first === 'menu' || first === 'universes' ? 'menu' : ['home', 'search', 'mod'].includes(first) ? 'world' : 'settings'];
 const IMAGES = 'https://raw.githubusercontent.com/FlokiF/Edir-Tendaris/main/docs/discord/';
 
 export function activityFor(o: PresenceOptions, d: Doing): DiscordActivity | null {
   if (!o.level) return null;
-  const out: DiscordActivity = {}, section = SECTIONS.find((s) => s.routes.includes(d.route.split('-')[0]));
+  const out: DiscordActivity = {}, first = d.route.split('-')[0];
+  // Запис власної категорії живе за адресою cat-…, але це той самий розділ власних записів.
+  const section = SECTIONS.find((s) => s.routes.includes(first === 'cat' ? 'own' : first)), place = placeOf(first);
   if (o.time) out.start = Math.floor(d.started / 1000);
   if (o.level < 2) return out;
-  const phrase = (section && (DOING[section.id] || BY_GROUP[section.group])) || (d.route === 'menu' ? ['У головному меню', 'У головному меню'] : d.route === 'home' || d.route === 'search' ? ['Переглядає свій світ', 'Редагує лор'] : ['Налаштовує програму', 'Налаштовує програму']);
+  const phrase = (section && (DOING[section.id] || BY_GROUP[section.group])) || place.phrase;
   const entity = o.level >= 3 && o.entity ? d.entity : '';
   if (o.action) out.details = phrase[d.editing && !d.readOnly ? 1 : 0] + (entity ? `: ${entity}` : '');
   else if (entity) out.details = entity;
@@ -49,7 +58,7 @@ export function activityFor(o: PresenceOptions, d: Doing): DiscordActivity | nul
   if (o.level >= 4 && o.action) { if (d.editing && d.field) more.push(`Поле: ${d.field}`); more.push(d.readOnly ? 'лише перегляд' : d.editing ? 'редагування' : 'перегляд'); }
   if (o.level >= 4 && o.file && d.file) more.push(d.file);
   if (more.length) out.state = more.join(' · ');
-  if (o.image && section) { out.largeImage = `${IMAGES}${section.group}.png`; out.largeText = GROUPS.find((g) => g.id === section.group)!.label; }
+  if (o.image) { out.largeImage = `${IMAGES}${section?.group || place.image}.png`; out.largeText = section ? GROUPS.find((g) => g.id === section.group)!.label : place.label; }
   return out;
 }
 

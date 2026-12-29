@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
+import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { SECTIONS } from '../src/lib/sections';
 import { activityFor, DEFAULTS, type Doing, type PresenceOptions } from '../src/lib/presence';
 
 const d: Doing = { route: 'chars-c1', editing: true, universe: 'ТАЄМНИЙ-СВІТ', entity: 'ТАЄМНА-ОСОБА', field: 'Біографія', file: 'ТАЄМНИЙ-ФАЙЛ.md', readOnly: false, started: 1_700_000_000_000 };
@@ -33,5 +35,14 @@ describe('Discord: що саме йде назовні', () => {
   it('вимкнені дія, час і зображення зникають із самого повідомлення', () => {
     expect(at(4, { action: false, time: false, image: false })).toEqual({});
     expect(at(2, { image: false })).not.toHaveProperty('largeImage');
+  });
+  it('зображення є на кожній сторінці, і кожне справді лежить у репозиторії', () => {
+    const image = (route: string) => at(2, {}, { route, editing: false })!;
+    expect(image('menu').largeImage).toMatch(/\/menu\.png$/);
+    for (const r of ['options', 'account', 'updates', 'discord', 'server', 'sync', 'backups']) expect(image(r)).toMatchObject({ details: 'Налаштовує програму', largeText: 'Налаштування' });
+    expect(image('options').largeImage).toMatch(/\/settings\.png$/);
+    expect(image('home').largeImage).toMatch(/\/world\.png$/);
+    expect(image('cat-k1-x1')).toMatchObject({ details: 'Переглядає бібліотеку', largeText: 'Бібліотека знань' });
+    for (const r of ['menu', 'home', 'search', 'options', ...SECTIONS.map((s) => s.routes[0])]) expect(fs.existsSync(`docs/discord/${image(r).largeImage!.split('/').at(-1)}`)).toBe(true);
   });
 });
