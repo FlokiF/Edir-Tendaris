@@ -56,11 +56,11 @@ await run(async (start) => {
   check('повернення з архіву', await a.has('//div[@data-universe="Другий том"]', 4000));
   // Налаштування з меню, без відкритого всесвіту.
   await a.button('Налаштування');
-  check('у меню є 9 категорій без «Цей всесвіт»', (await a.js('return document.querySelectorAll(".category").length')) === 9 && !(await a.has(fold('settings.world'), 200)));
+  check('у меню є 11 категорій без «Цей всесвіт»', (await a.js('return document.querySelectorAll(".category").length')) === 11 && !(await a.has(fold('settings.world'), 200)));
   await a.go('home');
   await enter(a, 'Перший');
   await a.go('options');
-  check('у всесвіті 10 категорій', (await a.js('return document.querySelectorAll(".category").length')) === 10);
+  check('у всесвіті 12 категорій', (await a.js('return document.querySelectorAll(".category").length')) === 12);
   await a.shot('settings');
 
   // Особисті параметри Ади.

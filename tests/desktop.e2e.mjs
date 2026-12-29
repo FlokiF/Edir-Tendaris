@@ -54,6 +54,7 @@ await run(async (start) => {
   check('нотатки записані в папку Vault', fs.existsSync(note) && fs.readFileSync(note, 'utf8').includes('Перша подія'));
 
   await a.go('sync');
+  await a.click('//summary[contains(.,"спільна папка")]').catch(() => {});
   await a.type('//input[@id="Папка синхронізації"]', dirs.sync);
   await a.button('Синхронізувати зараз');
   await sleep(1200);

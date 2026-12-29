@@ -7,13 +7,18 @@ import { ApiError } from '../src/lib/online/contracts';
 type App = Awaited<ReturnType<typeof open>>;
 let s: TestServer, ada: Client, bor: Client, down = false;
 /** Запуск програми: нові модулі, та сама локальна база. */
+let quit = () => {};
 async function open() {
+  // Попередній запуск закрито: його таймери ще живі, але до сервера вже не дістаються.
+  quit();
+  let closed = false;
+  quit = () => { closed = true; };
   vi.resetModules();
   const { backend } = await import('../src/lib/backend');
   const store = await import('../src/lib/store'), world = await import('../src/lib/online/world'), on = await import('../src/lib/online/online');
   Object.assign(backend.server, {
     saved: async () => !!ada.refresh,
-    call: async (m: string, p: string, b?: unknown) => { if (down) throw new ApiError('unavailable', 'Немає зв’язку.'); return ada.call(m, p, b); },
+    call: async (m: string, p: string, b?: unknown) => { if (down || closed) throw new ApiError('unavailable', 'Немає зв’язку.'); return ada.call(m, p, b); },
     probe: async (address: string) => ({ address, info: await ada.api.version() }),
     enter: async (address: string) => ({ address, user: ada.user, recovery: null }),
   });
@@ -22,14 +27,14 @@ async function open() {
   world.startServerSync();
   return { ...store, ...world, ...on, backend };
 }
-const settled = async (a: App) => { await a.syncServer(); while (a.world.running) await new Promise((r) => setTimeout(r, 10)); };
+const settled = async (a: App) => { const idle = async () => { while (a.world.running) await new Promise((r) => setTimeout(r, 10)); }; await idle(); await a.syncServer(); await idle(); };
 const server = () => bor.api.sync.pull(uid, 0, 500).then((p) => new Map(p.changes.map((c) => [c.entity.id, c.entity])));
 const edit = async (id: string, ch: object) => { const e = (await server()).get(id)!; return bor.api.sync.push(uid, [{ entity: { ...e, ...ch, u: Date.now(), vv: { ...e.vv, dBor: (e.vv.dBor || 0) + 1 } } }]); };
 let uid = '';
 
 beforeAll(async () => { vi.stubGlobal('localStorage', window.localStorage); });
 beforeEach(async () => { window.localStorage.clear(); down = false; s = await new TestServer().start(); ada = await s.owner(); bor = await s.guest(ada, 'Бор', 'd2'); });
-afterEach(async () => { await s.end(); });
+afterEach(async () => { quit(); await s.end(); });
 afterAll(() => vi.unstubAllGlobals());
 
 async function shared() {

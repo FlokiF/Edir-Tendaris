@@ -91,7 +91,7 @@ export function makeBackup(c: Conn, dir: string, reason: string, now = Date.now(
   c.prepare('VACUUM INTO ?').run(part);
   try { verify(part); } catch (e) { fs.rmSync(part, { force: true }); throw new Error(`Копія не пройшла перевірки: ${(e as Error).message}`); }
   fs.chmodSync(part, 0o600);
-  const fd = fs.openSync(part, 'r'); fs.fsyncSync(fd); fs.closeSync(fd);
+  const fd = fs.openSync(part, 'r+'); fs.fsyncSync(fd); fs.closeSync(fd);
   fs.renameSync(part, file);
   // Копії перед відновленням чи оновленням рахуються окремо, щоб щоденні їх не витіснили.
   for (const daily of [true, false]) listBackups(dir).filter((b) => (b.reason === 'daily') === daily).slice(KEEP).forEach((b) => fs.rmSync(path.join(backupDir(dir), b.name), { force: true }));

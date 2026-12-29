@@ -110,6 +110,7 @@ await run(async (start) => {
 
   // Синхронізація переносить зображення.
   await a.go('sync');
+  await a.click('//summary[contains(.,"спільна папка")]').catch(() => {});
   await a.type('//input[@id="Папка синхронізації"]', dirs.sync);
   await a.button('Синхронізувати зараз');
   await sleep(1500);
