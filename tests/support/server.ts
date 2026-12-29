@@ -17,7 +17,7 @@ export class TestServer {
   async stop() { this.http.closeAllConnections(); await new Promise((r) => this.http.close(r)); this.s.close(); }
   /** Як після перезавантаження телефона: той самий порт і тека, нова програма. */
   async up() { this.s = new Service(this.dir); await this.start(); }
-  async end() { await this.stop().catch(() => {}); fs.rmSync(this.dir, { recursive: true, force: true }); }
+  async end() { await this.stop().catch(() => {}); try { fs.rmSync(this.dir, { recursive: true, force: true }); } catch { /* Windows не стирає файлів «аварійно вимкненого» сервера, поки живий процес тестів */ } }
   client(device: string) { return new Client(this, device); }
   async owner(device = 'd1') { const c = this.client(device); await c.enter('/v1/setup', { code: this.s.setupCode(), login: 'Ада', password: PASS }); return c; }
   /** Новий користувач за запрошенням від owner. */

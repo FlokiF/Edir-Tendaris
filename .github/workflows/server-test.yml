@@ -34,7 +34,7 @@ jobs:
           curl -fsSL -o proot.tar.gz "https://github.com/termux/proot/archive/v$PROOT.tar.gz"
           echo "f76716a9531c25be6f0bf7eb21003f0ebec3f832085a7fc233c3f475e75e4bf5  proot.tar.gz" | sha256sum -c
           tar -xzf proot.tar.gz && sed -i '1i #include <string.h>' "proot-$PROOT/src/extension/ashmem_memfd/ashmem_memfd.c"
-          make -C "proot-$PROOT/src" -j4 proot > make.log 2>&1 || { tail -40 make.log; exit 1; }
+          make -C "proot-$PROOT/src" -j4 HAS_LOADER_32BIT= proot > make.log 2>&1 || { tail -40 make.log; exit 1; }
           sudo cp "proot-$PROOT/src/proot" /usr/local/bin/proot && proot --version | head -3
           file="alpine-minirootfs-$ALPINE-aarch64.tar.gz"
           base="https://dl-cdn.alpinelinux.org/alpine/v${ALPINE%.*}/releases/aarch64"

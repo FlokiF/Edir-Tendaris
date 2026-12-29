@@ -7,7 +7,7 @@ import { checkAccept, checkNewInvite } from '../../src/lib/online/invites';
 import { can, canAssign, isRole, type Action, type Role } from '../../src/lib/roles';
 import { compareVV, sameContent } from '../../src/lib/merge';
 import type { Entity } from '../../src/lib/model';
-import { backupDir, listBackups, makeBackup, meta, migrate, newEpoch, openDb, setMeta, tx, validBackupName, verify, type Conn } from './db';
+import { backupDir, damaged, listBackups, makeBackup, meta, migrate, newEpoch, openDb, setMeta, tx, validBackupName, verify, type Conn } from './db';
 
 declare const __SERVER_VERSION__: string;
 export const VERSION = typeof __SERVER_VERSION__ === 'string' ? __SERVER_VERSION__ : 'dev';
@@ -56,11 +56,12 @@ export class Service {
     try {
       if (fs.existsSync(this.file)) verifyLive(this.file);
       const c = openDb(this.file);
-      migrate(c, (from) => makeBackup(c, this.dir, `before-schema-${'abcdefghij'[from]}`));
+      try { migrate(c, (from) => makeBackup(c, this.dir, `before-schema-${'abcdefghij'[from]}`)); } catch (e) { c.close(); throw e; }
       return c;
     } catch (e) {
       const text = (e as Error).message;
-      if (/новішим сервером/.test(text) || !fs.existsSync(this.file)) throw e;
+      // Лише справжнє пошкодження. Зайнята база чи брак місця — не привід повертатися до копії.
+      if (!damaged(e) || !fs.existsSync(this.file)) throw e;
       const good = listBackups(this.dir).find((b) => { try { verify(path.join(backupDir(this.dir), b.name)); return true; } catch { return false; } });
       if (!good) throw new Error(`База пошкоджена (${text}), а справної копії немає. Файл не змінено: ${this.file}`);
       const aside = `${this.file}.broken-${Date.now()}`;

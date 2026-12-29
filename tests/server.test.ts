@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import { damaged } from '../server/src/db';
 import { TestServer, PASS, type Client } from './support/server';
 import { Service } from '../server/src/service';
 import { pendingOf, syncUniverse, type Replica } from '../src/lib/online/sync';
@@ -270,6 +271,12 @@ describe('надійність', () => {
     await a.login('Ада'); expect((await a.api.sync.pull('w001', 0, 500)).changes).toHaveLength(200);
     expect((await a.api.admin.status()).recovered).toMatchObject({ from: expect.stringContaining('manual') });
     expect(fs.readdirSync(s.dir).some((f) => f.includes('.broken-'))).toBe(true);
+  });
+  it('зайнята або недоступна база — не пошкодження: копія її не замінює', () => {
+    expect(damaged(Object.assign(new Error('database is locked'), { errcode: 5 }))).toBe(false);
+    expect(damaged(Object.assign(new Error('database or disk is full'), { errcode: 13 }))).toBe(false);
+    expect(damaged(Object.assign(new Error('database disk image is malformed'), { errcode: 11 }))).toBe(true);
+    expect(damaged(Object.assign(new Error('file is not a database'), { errcode: 26 }))).toBe(true);
   });
   it('новий телефон: порожній сервер приймає копію за кодом налаштування', async () => {
     const a = await s.owner(); await a.api.universes.create('w001', 'Світ'); const b = await a.api.admin.backup();

@@ -31,6 +31,8 @@ const STEPS: string[] = [
    CREATE TABLE attachments (universe TEXT NOT NULL REFERENCES universes(uid), id TEXT NOT NULL, mime TEXT NOT NULL, name TEXT NOT NULL, data BLOB NOT NULL, by_user TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (universe, id));`,
 ];
 
+/** SQLITE_CORRUPT, SQLITE_NOTADB або невдала перевірка цілості. */
+export const damaged = (e: unknown) => [11, 26].includes(Number((e as { errcode?: number })?.errcode) & 0xff) || /malformed|not a database|цілост|пошкодж/i.test((e as Error)?.message || '');
 export function openDb(file: string): Conn {
   const c = new DatabaseSync(file);
   c.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
