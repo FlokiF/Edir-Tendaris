@@ -466,6 +466,6 @@ function verifyLive(file: string) {
   const c = openDb(file);
   try {
     const r = (c.prepare('PRAGMA quick_check').get() as { quick_check: string }).quick_check;
-    if (r !== 'ok') throw new Error(r);
+    if (r !== 'ok') throw new Error(`файл пошкоджено: ${r.split('\n').slice(0, 2).join(' ')}`);
   } finally { c.close(); }
 }
