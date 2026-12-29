@@ -58,4 +58,4 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$TAG" --target "$GITHUB_SHA" "installer/Edir-Tendaris-Setup-$VERSION.exe" "installer/Edir-Tendaris-Setup-$VERSION.exe.sig" latest.json --title "Едір - Тендаріс $VERSION" --notes "Інсталятор і пакет автооновлення."
+        run: gh release create "$TAG" --target "$GITHUB_SHA" "installer/Edir-Tendaris-Setup-$VERSION.exe" "installer/Edir-Tendaris-Setup-$VERSION.exe.sig" latest.json $([[ "$VERSION" == *-* ]] && echo --prerelease) --title "Едір - Тендаріс $VERSION" --notes "Інсталятор і пакет автооновлення."

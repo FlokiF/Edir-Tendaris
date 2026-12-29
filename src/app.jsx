@@ -99,7 +99,7 @@ function BranchesPage() {
 }
 
 /** Сторінки, які тепер є категоріями налаштувань. Старі адреси відкривають потрібну категорію. */
-const SETTINGS = { options: '', sync: 'sync', backups: 'data', obsidian: 'obsidian', account: 'account', updates: 'updates' };
+const SETTINGS = { options: '', sync: 'sync', backups: 'data', obsidian: 'obsidian', account: 'account', updates: 'updates', server: 'server', discord: 'discord' };
 const STATE_TABS = [['states', 'Картки'], ['branches', 'Гілки держав']];
 
 function Shell() {

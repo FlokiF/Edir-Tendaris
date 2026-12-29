@@ -8,7 +8,7 @@ export { nameOf, KIND_LABEL };
 export { LINK_TYPES, SCHEMA, CARD_KINDS } from './model';
 export type { Entity, Kind };
 
-export interface Conflict { remote: Entity; from: string; at: number }
+export interface Conflict { remote: Entity; from: string; at: number; /** Спільний предок: за ним видно, хто що змінив. */ base?: Entity | null }
 export interface DeviceSettings {
   deviceId: string; deviceName: string; syncFolder: string; syncAuto: boolean; syncSkip: string[]; lastSync: number;
   vault: string; obsFiles: Record<string, { id: string; hash: string }>; conflicts: Record<string, Conflict>;
@@ -31,9 +31,11 @@ export const settings: DeviceSettings = {
 };
 export const status = { saving: false, error: '', dataDir: '', ready: false, loadError: '' };
 
-/** Відкритий всесвіт і права на нього. */
-export const universe = { id: 'main', uid: 'legacy', layout: 'legacy' as Universe['layout'], role: 'owner' as Universe['role'] };
-export const canEdit = () => universe.role !== 'viewer';
+/** Відкритий всесвіт і права на нього. online — роль на сервері, якщо всесвіт спільний: сервер однаково не прийняв би чужих правок. */
+export const universe = { id: 'main', uid: 'legacy', layout: 'legacy' as Universe['layout'], role: 'owner' as Universe['role'], online: null as Universe['role'] | null };
+/** Чи може цей акаунт писати в локальну базу (обмін пише й тоді, коли людині доступний лише перегляд). */
+export const canStore = () => universe.role !== 'viewer';
+export const canEdit = () => canStore() && universe.online !== 'viewer';
 let denied = () => {};
 export const onDenied = (f: () => void) => { denied = f; };
 const refuse = () => { if (canEdit()) return false; denied(); return true; };
@@ -59,7 +61,7 @@ export async function setSetting<K extends keyof DeviceSettings>(key: K, value: 
   settings[key] = value;
   emit();
   if (ACCOUNT_KEYS.includes(key)) await backend.settings.set(accountKey(key), JSON.stringify(value));
-  else if (canEdit()) await backend.metaSet(key, JSON.stringify(value));
+  else if (canStore()) await backend.metaSet(key, JSON.stringify(value));
 }
 
 export const get = (id: string | null | undefined): Entity | null => {
@@ -211,6 +213,9 @@ export async function addAttachment(a: Omit<Attachment, 'id'>): Promise<string> 
   return id;
 }
 
+/** Службові дані всесвіту, прочитані під час відкриття (стан обміну з сервером). */
+export const metaAtBoot = new Map<string, string>();
+
 /* ---------- Запуск ---------- */
 export async function boot(open?: Pick<Universe, 'id' | 'uid' | 'layout' | 'role'>) {
   try {
@@ -222,6 +227,7 @@ export async function boot(open?: Pick<Universe, 'id' | 'uid' | 'layout' | 'role
       try { const e = normalize(JSON.parse(s)); if (e) ents[e.id] = e; } catch { /* пропустити пошкоджений запис */ }
     }
     for (const [k, v] of data.meta) {
+      metaAtBoot.set(k, v);
       // Налаштування акаунта з бази 1.0.0 читаються з акаунта, а не звідси.
       try { if (k in settings && !ACCOUNT_KEYS.includes(k)) (settings as any)[k] = JSON.parse(v); } catch { /* залишити типове */ }
     }
@@ -314,6 +320,17 @@ export function restoreVersion(json: string): boolean {
 }
 
 /* ---------- Злиття з іншими пристроями ---------- */
+/** Версія із сервера: лягає як є. Перемальовує вже запис у базу: сторінка на сотні записів — один раз. */
+export function syncPut(e: Entity) { put(e); }
+/** Об’єднана версія: новий крок цього пристрою, щоб її отримали й інші. */
+export function syncMerge(e: Entity) { commit({ ...e, u: stamp(ents[e.id]) }); }
+/** Додати нові конфлікти й прибрати ті, які вже враховано. */
+export async function noteConflicts(found: { id: string; remote: Entity; from: string; base?: Entity | null }[]) {
+  const next = { ...settings.conflicts };
+  for (const { id, remote, from, base } of found) next[id] = { remote, from, at: Date.now(), base: base ?? next[id]?.base ?? null };
+  for (const [id, c] of Object.entries(next)) { const l = ents[id]; if (l && ['newer', 'equal'].includes(compareVV(l.vv, c.remote.vv))) delete next[id]; }
+  if (Object.keys(next).join() !== Object.keys(settings.conflicts).join() || found.length) await setSetting('conflicts', next);
+}
 export function applyRemote(items: Entity[], from: string): { taken: number; conflicts: number } {
   if (!canEdit()) return { taken: 0, conflicts: 0 };
   let taken = 0;

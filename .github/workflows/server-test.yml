@@ -1,0 +1,40 @@
+# Сервер у середовищі, як на телефоні: ARM64, Alpine під proot, кроки збірки й запуску — з HomeDroid.
+# Нічого не публікує.
+name: Server on Alpine ARM
+on:
+  workflow_dispatch:
+  push:
+    branches: ['dev/**']
+permissions:
+  contents: read
+jobs:
+  phone:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.25 ставить нинішній HomeDroid, 3.24 лишається в тих, хто встановив його раніше.
+        alpine: [3.25.0, 3.24.1]
+    env:
+      ALPINE: ${{ matrix.alpine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node scripts/build-server.mjs
+      - name: Alpine під proot
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq proot
+          file="alpine-minirootfs-$ALPINE-aarch64.tar.gz"
+          base="https://dl-cdn.alpinelinux.org/alpine/v${ALPINE%.*}/releases/aarch64"
+          curl -fsSLO "$base/$file" && curl -fsSLO "$base/$file.sha256" && sha256sum -c "$file.sha256"
+          mkdir -p alpine && tar -xzf "$file" -C alpine && cp /etc/resolv.conf alpine/etc/resolv.conf
+      - name: Гілка server, як її побачить HomeDroid
+        run: |
+          mkdir -p alpine/srv/origin && cp -r server/dist/. alpine/srv/origin/
+          cd alpine/srv/origin && git init -q -b server && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm server
+      - run: node tests/phone.check.mjs "$PWD/alpine"

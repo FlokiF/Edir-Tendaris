@@ -2,7 +2,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const version = process.argv[2] || '';
-if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Вкажіть версію у вигляді 1.2.3');
+// Пробна версія (1.2.3-rc.1) публікується як prerelease: оновлення її не пропонує, а з неї на 1.2.3 — пропонує.
+if (!/^\d+\.\d+\.\d+(-rc\.\d+)?$/.test(version)) throw new Error('Вкажіть версію у вигляді 1.2.3 або 1.2.3-rc.1');
 
 const edit = (file, pattern, replacement) => {
   const text = readFileSync(file, 'utf8');

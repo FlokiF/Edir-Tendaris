@@ -1,5 +1,5 @@
 // Коли який звук: одне місце слухає дії в усьому вікні, тож кнопкам не треба знати про звуки.
-import { play, hand, wakeForTyping } from './sounds';
+import { play, hand, wakeForTyping, type Mark } from './sounds';
 import { onAct, onSaved } from './store';
 import type { SoundName } from './synth';
 
@@ -37,6 +37,12 @@ export function handOf(e: Typed): 'write' | 'erase' | null {
   if (how === 'insertFromPaste' || how === 'insertFromDrop' || how === 'insertParagraph' || how === 'insertLineBreak') return 'write';
   if (how === 'insertText' || how === 'insertCompositionText') return (e.data ?? '').length <= 2 ? 'write' : null;
   return null;
+}
+/** Яким буде рух пера: проміжок легший, розділовий знак — дотик, новий рядок і вставлений блок — розчерк. */
+export function markOf(e: Pick<InputEvent, 'inputType' | 'data'>): Mark {
+  if (!/^insert(Text|CompositionText)$/.test(e.inputType || '')) return 'line';
+  const c = (e.data ?? '').slice(-1);
+  return /\s/.test(c) ? 'space' : /[.,;:!?…'’"«»\-–—]/.test(c) ? 'dot' : 'letter';
 }
 /** Редактор сам обробляє частину клавіш і не повідомляє про них подією input: виділення, злиття абзаців, новий рядок. */
 export function handOfKey(e: Pick<KeyboardEvent, 'isTrusted' | 'key' | 'target' | 'ctrlKey' | 'altKey' | 'metaKey'>): 'write' | 'erase' | null {
@@ -90,12 +96,12 @@ export function installFeedback() {
     if (!editable(e.target)) return;
     cue.edit();
     const what = handOf(e as InputEvent);
-    if (what) hand(what);
+    if (what) hand(what, markOf(e as InputEvent));
   }, true);
-  window.addEventListener('keydown', (e) => { const what = handOfKey(e); if (what) hand(what); }, true);
+  window.addEventListener('keydown', (e) => { const what = handOfKey(e); if (what) hand(what, 'line'); }, true);
   // Редактор обробляє вставлення й вирізання сам, без події input.
   for (const [name, what] of [['paste', 'write'], ['cut', 'erase']] as const) {
-    window.addEventListener(name, (e) => { if (e.isTrusted && writable(e.target) && (e.target as HTMLElement).isContentEditable) hand(what); }, true);
+    window.addEventListener(name, (e) => { if (e.isTrusted && writable(e.target) && (e.target as HTMLElement).isContentEditable) hand(what, 'line'); }, true);
   }
   window.addEventListener('focusout', (e) => { if (editable(e.target)) cue.leave(); }, true);
   onSaved(() => cue.save());

@@ -10,13 +10,13 @@ import type { Shared } from '../lib/sync';
 import { saveFile } from '../files';
 import { confirmBox, toast, oops } from '../ui';
 import { when } from './Extras';
+import { ROLE_LABEL } from '../lib/roles';
 import Select from './Select';
 import Fold from './Fold';
 import { play } from '../lib/sounds';
 
 /** Роль адміністратора вже розуміє база, але пропонувати її почнемо разом зі спільними всесвітами. */
 const OFFERED: Role[] = ['owner', 'editor', 'viewer'];
-export const ROLE_LABEL: Record<Role, string> = { owner: 'власник', admin: 'адміністратор', editor: 'редактор', viewer: 'лише перегляд' };
 
 const fail = (e: unknown) => oops(e);
 const day = () => new Date().toISOString().slice(0, 10);
@@ -72,7 +72,7 @@ function Card({ u }: { u: Universe }) {
   const [typed, setTyped] = useState('');
   const current = u.id === session.universe?.id;
   const owner = u.role === 'owner';
-  const { opened, about } = session.notes[u.id] || {};
+  const { opened, about, online: shared } = session.notes[u.id] || {};
   const toggle = (p: typeof panel) => { setPanel(panel === p ? '' : p); setName(u.name); setTyped(''); };
   const rename = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -85,7 +85,8 @@ function Card({ u }: { u: Universe }) {
     <div className={`card universe ${current ? 'current' : ''}`} data-universe={u.name}>
       <div className="row">
         <span className="name">{u.name}</span>
-        <span className="badge">{ROLE_LABEL[u.role]}</span>
+        <span className="badge">{ROLE_LABEL[shared?.role || u.role]}</span>
+        {shared && <span className="badge">спільний</span>}
         {current && <span className="badge on">відкритий зараз</span>}
         <span className="spacer" />
         {!current && <button className="btn primary small" onClick={() => void switchUniverse(u.id).catch(fail)}>Відкрити</button>}

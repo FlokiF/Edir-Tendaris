@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SOUNDS, render, loopNoise, type SoundName } from '../src/lib/synth';
-import { Scribe } from '../src/lib/sounds';
-import { SaveCue } from '../src/lib/feedback';
+import { Scribe, type Mark } from '../src/lib/sounds';
+import { SaveCue, markOf } from '../src/lib/feedback';
 import { layoutTree } from '../src/lib/tree';
 
 describe('синтезовані звуки', () => {
@@ -11,7 +11,8 @@ describe('синтезовані звуки', () => {
       const peak = Math.max(...Array.from(d, Math.abs));
       expect(d.every(Number.isFinite)).toBe(true);
       expect(peak).toBeGreaterThan(0.03);
-      expect(peak).toBeLessThanOrEqual(0.21);
+      // Перо виразне, але коротке; решта звуків тихіша.
+      expect(peak).toBeLessThanOrEqual(/^quill/.test(name) ? 0.32 : 0.21);
       expect(d.length / 48000).toBeLessThanOrEqual(1.2);
       expect(Math.abs(d[d.length - 1])).toBeLessThan(0.001);
       expect(Math.abs(d[0])).toBeLessThan(0.03);
@@ -68,36 +69,68 @@ describe('аркушики в дереві', () => {
 });
 
 describe('перо й стирання', () => {
-  const rig = () => { const log: { name: string; at: number; stopped?: number }[] = []; let t = 0, seed = 7; const s = new Scribe((name) => { const v = { name, at: t } as (typeof log)[number]; log.push(v); return { stop: () => { v.stopped = t; } }; }, () => (seed = (seed * 16807) % 2147483647) / 2147483647); return { log, press: (hand: 'write' | 'erase', at: number) => { t = at; return s.move(hand, at); } }; };
-  const sounding = (log: { name: string; at: number }[], t: number) => log.filter((v) => v.at <= t && t < v.at + SOUNDS[v.name as SoundName].length * 1000 * 1.07).length;
-  it('швидкий набір: не звук на літеру, а щонайбільше два штрихи водночас, без повторів поспіль', () => {
+  const R = 48000, LETTERS = (Object.keys(SOUNDS) as SoundName[]).filter((n) => /^quill\d/.test(n)), PEN = (Object.keys(SOUNDS) as SoundName[]).filter((n) => n.startsWith('quill'));
+  const energy = (d: Float32Array, a = 0, b = d.length) => { let s = 0; for (let i = a; i < b; i++) s += d[i] ** 2; return Math.sqrt(s / (b - a)); };
+  /** Частка енергії вище за частоту. */
+  const above = (d: Float32Array, hz: number) => { let hi = 0, all = 0; const M = 4096; for (let k = 1; k < M / 2; k += 3) { let re = 0, im = 0; for (let i = 0; i < M && i < d.length; i++) { re += d[i] * Math.cos((2 * Math.PI * k * i) / M); im -= d[i] * Math.sin((2 * Math.PI * k * i) / M); } const p = re * re + im * im; all += p; if ((k * R) / M > hz) hi += p; } return hi / all; };
+  type Hit = { name: SoundName; at: number; rate: number; gain: number; off?: number; tau?: number };
+  const rig = () => { const log: Hit[] = []; let t = 0, seed = 7; const s = new Scribe((name, rate, gain) => { const v: Hit = { name, at: t, rate, gain }; log.push(v); return { stop: (sec) => { v.off = t; v.tau = (sec / 3) * 1000; } }; }, () => (seed = (seed * 16807) % 2147483647) / 2147483647); return { log, press: (hand: 'write' | 'erase', at: number, mark?: Mark) => { t = at; return s.move(hand, at, mark); } }; };
+  /** Те, що почує людина: усі звуки разом, із приглушенням попередніх. */
+  const mix = (log: Hit[], from: number, to: number) => { const out = new Float32Array(Math.round(((to - from) / 1000) * R)); for (const v of log) { const d = render(v.name, R), start = Math.round(((v.at - from) / 1000) * R), off = v.off === undefined ? Infinity : Math.round(((v.off - v.at) / 1000) * R); for (let i = Math.max(0, -start); start + i < out.length; i++) { const k = Math.floor(i * v.rate); if (k >= d.length) break; out[start + i] += d[k] * v.gain * (i < off ? 1 : Math.exp(-(i - off) / (v.tau! * R / 1000))); } } return out; };
+
+  it('кожна літера — своя риска; ті самі не повторюються ближче, ніж через три', () => {
     const r = rig();
-    for (let i = 0; i < 300; i++) r.press('write', i * 45);
-    expect(r.log.length).toBeGreaterThan(25);
-    expect(r.log.length).toBeLessThan(70);
-    for (let t = 0; t < 13500; t += 10) expect(sounding(r.log, t)).toBeLessThanOrEqual(2);
-    expect(r.log.every((v, i) => !i || v.name !== r.log[i - 1].name)).toBe(true);
-    expect(r.log.every((v) => v.stopped === undefined)).toBe(true);
+    for (let i = 0; i < 300; i++) expect(r.press('write', i * 110)).not.toBeNull();
+    r.log.forEach((v, i) => expect(r.log.slice(Math.max(0, i - 3), i).map((x) => x.name)).not.toContain(v.name));
+    expect(new Set(r.log.map((v) => v.name)).size).toBe(LETTERS.length);
+    expect(new Set(r.log.map((v) => v.rate.toFixed(2))).size).toBeGreaterThan(5);
   });
-  it('утримання Backspace: рівне стирання; перехід на іншу дію м’яко приглушує попередню', () => {
-    const r = rig();
-    r.press('write', 0); r.press('erase', 60);
-    expect(r.log.map((v) => v.name.slice(0, 5))).toEqual(['quill', 'erase']);
-    expect(r.log[0].stopped).toBe(60);
-    for (let i = 0; i < 100; i++) r.press('erase', 60 + i * 30);
-    expect(r.log.length).toBeLessThan(16);
-  });
-  it('штрихи не обрізані: плавний початок, тиша в кінці, перо яскравіше за стирання', () => {
-    const energy = (d: Float32Array, a: number, b: number) => { let s = 0; for (let i = a; i < b; i++) s += d[i] ** 2; return Math.sqrt(s / (b - a)); };
-    /** Частота перетинів нуля — проста міра яскравості. */
-    const bright = (d: Float32Array) => { let n = 0; for (let i = 1; i < d.length; i++) if (d[i - 1] < 0 !== d[i] < 0) n++; return n; };
-    const tone = (names: SoundName[]) => names.reduce((s, n) => { const d = render(n, 48000).slice(4800, 14400); return s + bright(d); }, 0) / names.length;
-    for (const n of (Object.keys(SOUNDS) as SoundName[]).filter((k) => /^(quill|erase)/.test(k))) {
-      const d = render(n, 48000), all = energy(d, 0, d.length);
-      expect(energy(d, 0, 480), n).toBeLessThan(all * 0.25);
-      expect(energy(d, d.length - 960, d.length), n).toBeLessThan(all * 0.1);
-      expect(d.length / 48000).toBeGreaterThan(0.3);
+  it('одна клавіша самодостатня: дотик одразу, шаркання, природне затухання без обриву', () => {
+    for (const n of PEN) {
+      const d = render(n, R), step = R / 200, env = Array.from({ length: Math.floor(d.length / step) }, (_, i) => energy(d, i * step, (i + 1) * step)), top = Math.max(...env);
+      expect(env[0] + env[1], `${n}: чути одразу`).toBeGreaterThan(top * 0.4);
+      const last = env.findLastIndex((v) => v > top * 0.05);
+      expect(last * 5, `${n}: не клацання`).toBeGreaterThan(30);
+      expect(last * 5, `${n}: не довгий шум`).toBeLessThan(240);
+      for (let i = env.lastIndexOf(top) + 1; i < env.length - 1; i++) expect(env[i] - env[i + 1], `${n}: обрив на ${i * 5} мс`).toBeLessThan(top * 0.55);
+      expect(energy(d, d.length - 960), n).toBeLessThan(top * 0.02);
     }
-    expect(tone(['quill1', 'quill2', 'quill3', 'quill4', 'quill5'])).toBeGreaterThan(1.6 * tone(['erase1', 'erase2', 'erase3']));
+  });
+  it('шаркання, а не писк чи удар: верх помірний, глухого стуку небагато', () => {
+    for (const n of LETTERS) { const d = render(n, R); expect(above(d, 6500), n).toBeLessThan(0.08); expect(above(d, 900), n).toBeGreaterThan(0.6); }
+    expect(above(render('quill1', R), 900)).toBeGreaterThan(2 * above(render('erase2', R), 900));
+  });
+  it('швидкий набір не гучнішає й не зливається в суцільний шум', () => {
+    const slow = rig(), fast = rig();
+    for (let i = 0; i < 40; i++) slow.press('write', i * 280);
+    for (let i = 0; i < 140; i++) fast.press('write', i * 80, i % 6 === 5 ? 'space' : 'letter');
+    const a = mix(slow.log, 2000, 10000), b = mix(fast.log, 2000, 10000);
+    expect(energy(b) / energy(a)).toBeLessThan(1.45);
+    expect(b.reduce((m, v) => Math.max(m, Math.abs(v)), 0)).toBeLessThan(0.45);
+    // Між рисками лишаються справжні спади.
+    const env = Array.from({ length: 800 }, (_, i) => energy(b, i * 480, (i + 1) * 480)), sorted = [...env].sort((x, y) => x - y);
+    expect(sorted[80] / sorted[720]).toBeLessThan(0.35);
+  });
+  it('утримана клавіша не тарахкотить; інша дія м’яко гасить попередню', () => {
+    const r = rig();
+    for (let i = 0; i < 60; i++) r.press('write', i * 33);
+    expect(r.log.length).toBeLessThanOrEqual(31);
+    const e = rig();
+    e.press('write', 0); e.press('erase', 60);
+    expect(e.log.map((v) => v.name.slice(0, 5))).toEqual(['quill', 'erase']);
+    expect(e.log[0].off).toBe(60);
+    for (let i = 0; i < 100; i++) e.press('erase', 60 + i * 30);
+    expect(e.log.length).toBeLessThan(16);
+  });
+  it('проміжок, розділовий знак і новий рядок звучать по-своєму', () => {
+    expect([['insertText', 'а'], ['insertText', ' '], ['insertText', ','], ['insertParagraph', null], ['insertFromPaste', 'x']].map(([inputType, data]) => markOf({ inputType, data } as any))).toEqual(['letter', 'space', 'dot', 'line', 'line']);
+    const r = rig();
+    (['letter', 'space', 'dot', 'line'] as Mark[]).forEach((m, i) => r.press('write', i * 300, m));
+    expect(r.log.slice(1).map((v) => v.name)).toEqual(['quillSpace', 'quillDot', 'quillLine']);
+  });
+  it('пера різняться: сталеве яскравіше за стерте', () => {
+    const tone = (p: 'quill' | 'steel' | 'soft') => LETTERS.reduce((s, n) => s + above(render(n, R, p), 3000), 0);
+    expect(tone('steel')).toBeGreaterThan(tone('quill'));
+    expect(tone('quill')).toBeGreaterThan(tone('soft') * 1.3);
   });
 });

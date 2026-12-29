@@ -7,13 +7,13 @@ export const FEATURES = Object.freeze({
   externalModules: false,
   /** Каталог, з якого доповнення завантажуються. */
   moduleCatalog: false,
-  /** Вхід через сервер. */
-  onlineAccounts: false,
-  /** Обмін записами й налаштуваннями через сервер. */
-  onlineSync: false,
-  /** Запрошення до всесвіту через мережу. */
-  onlineInvites: false,
-  /** Одночасна робота кількох людей. */
+  /** Вхід через сервер групи (з 1.5.0). */
+  onlineAccounts: true,
+  /** Обмін записами й налаштуваннями через сервер (з 1.5.0). */
+  onlineSync: true,
+  /** Запрошення до сервера та всесвітів (з 1.5.0). */
+  onlineInvites: true,
+  /** Жива спільна правка: курсори інших людей, той самий абзац одночасно. */
   coediting: false,
 });
 export type Feature = keyof typeof FEATURES;

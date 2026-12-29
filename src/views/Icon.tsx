@@ -5,6 +5,7 @@ import {
   Archive, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Blocks, BookMarked, BookOpen, BookText, Building2, CalendarRange, Castle, ChevronsLeft, ChevronsRight, CircleUser, Clock,
   Cloud, CloudAlert, CloudCheck, CloudOff, CloudUpload, Compass, Crown, Database, Download, FileText, Gem, GitBranch, Globe, GripVertical, HardDrive, House, Hourglass, Info, Languages,
   Flame, History, Landmark, Library, LogOut, Map, Menu, Monitor, Music, NotebookPen, Palette, PawPrint, Pencil, Plus, Redo2, RefreshCw, RotateCcw, Save, SaveOff, Scroll, ScrollText, Search, Settings, Shield, Sparkles, Star,
+  Server, MessageCircle, UserPlus, Laptop, KeyRound, Copy,
   Swords, Trash2, TreePine, TriangleAlert, Undo2, Users, Volume2, Waypoints, Wind, X, Link, type LucideIcon,
 } from 'lucide-react';
 
@@ -15,7 +16,7 @@ const ICONS = {
   term: Languages, lexicon: Library, own: NotebookPen, record: FileText,
   realm: Landmark, persons: Users, myth: Flame, history: History, library: BookOpen,
   // програма
-  look: Palette, sound: Volume2, motion: Wind, nav: Compass, data: Database, sync: Cloud, obsidian: BookText, account: CircleUser, update: RefreshCw, system: Monitor, world: Globe, module: Blocks,
+  look: Palette, sound: Volume2, motion: Wind, nav: Compass, data: Database, sync: Cloud, obsidian: BookText, account: CircleUser, update: RefreshCw, system: Monitor, world: Globe, module: Blocks, server: Server, discord: MessageCircle, invite: UserPlus, laptop: Laptop, key: KeyRound, copy: Copy,
   menu: House, gear: Settings, note: Music, search: Search, more: Menu, narrow: ChevronsLeft, widen: ChevronsRight, grip: GripVertical, relation: Waypoints, link: Link,
   // стани
   saved: Save, unsaved: SaveOff, disk: HardDrive, cloudOk: CloudCheck, cloudWait: CloudUpload, cloudBad: CloudAlert, cloudOff: CloudOff, warn: TriangleAlert, info: Info, clock: Clock,

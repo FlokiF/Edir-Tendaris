@@ -1012,3 +1012,13 @@ h2.with-icon { display: flex; } h2.with-icon .icon { color: var(--gold); }
 /* Доповнення */
 .card.module { display: flex; flex-direction: column; gap: 6px; cursor: default; }
 .menu-panel .card .name { display: inline-flex; align-items: center; gap: 8px; }
+
+/* ---------- Сервер, обмін, Discord ---------- */
+.sync-state { display: flex; align-items: baseline; gap: 10px; margin: 0; }
+.sync-state > i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--st-off); }
+.sync-state.ok > i { background: var(--st-ok); } .sync-state.waiting > i { background: var(--st-wait); } .sync-state.error > i { background: var(--st-bad); }
+.secret { font-size: 1.08em; letter-spacing: .06em; user-select: all; }
+.letter { white-space: pre-wrap; font: inherit; margin: 0 0 8px; user-select: text; }
+.cat-body details > :not(summary) { margin-top: 8px; }
+.presence { display: flex; flex-direction: column; gap: 2px; align-self: flex-start; min-width: 260px; max-width: 100%; padding: 10px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); overflow-wrap: anywhere; }
+.set-note > p { margin: 0 0 8px; } .set-note > p:last-child { margin-bottom: 0; } .set-note .row .btn { margin-left: 0; }

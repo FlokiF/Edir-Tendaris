@@ -41,3 +41,33 @@ export function mergeOne(local: Entity | undefined, remote: Entity): Merge {
   if (order === 'older') return { action: 'keep' };
   return { action: 'conflict', remote };
 }
+
+/* ---------- Об’єднання різних полів ---------- */
+/** Зв’язки й дані доповнень мають зміст лише цілими: частина від одного, частина від іншого дала б неправду. */
+const WHOLE = new Set(['kin', 'reign', 'holding', 'possession', 'rel', 'link', 'mod']);
+/** Поля, які міняються разом. */
+const TOGETHER = [['portraitId', 'portraitSourceId', 'portraitCrop'], ['capital', 'capitalId'], ['stateId', 'stateIds'], ['start', 'end'], ['dateStart', 'dateEnd'], ['born', 'died']];
+const texts = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
+
+/** base — спільний предок. null — змінювали те саме, і вибирати має людина. */
+export function mergeFields(base: Entity, mine: Entity, theirs: Entity): Entity | null {
+  if (WHOLE.has(mine.kind) || base.purged || mine.purged || theirs.purged || !!mine.del !== !!theirs.del) return null;
+  const same = (a: unknown, b: unknown) => stable(a) === stable(b);
+  const keys = [...new Set([base, mine, theirs].flatMap((e) => Object.keys(e)))].filter((k) => !['id', 'kind', 'u', 'c', 'vv', 'del'].includes(k));
+  const group = (k: string) => TOGETHER.find((g) => g.includes(k)) || [k];
+  const changed = (e: Entity, k: string) => group(k).some((f) => !same(e[f], base[f]));
+  const out: Entity = { ...mine, vv: maxVV(mine.vv, theirs.vv) };
+  for (const k of keys) {
+    if (same(mine[k], theirs[k]) || !changed(theirs, k)) continue;
+    if (!changed(mine, k)) { if (theirs[k] === undefined) delete out[k]; else out[k] = theirs[k]; continue; }
+    // Переліки посилань: додане й прибране кожним діє разом.
+    if (group(k).length === 1 && texts(mine[k]) && texts(theirs[k]) && texts(base[k] ?? [])) {
+      const was = new Set<string>(base[k] ?? []), their = new Set<string>(theirs[k]);
+      const kept = mine[k].filter((x: string) => their.has(x) || !was.has(x));
+      out[k] = [...kept, ...theirs[k].filter((x: string) => !was.has(x) && !kept.includes(x))];
+      continue;
+    }
+    return null;
+  }
+  return out;
+}

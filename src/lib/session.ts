@@ -13,6 +13,9 @@ import { upgrade111, upgrade130, upgrade140 } from './upgrade';
 import { loadRegistry, prepareModules, register } from './modules/registry';
 import { BUILTIN } from '../modules';
 import { CHANGELOG } from '../changelog';
+import { loadOnline, online } from './online/online';
+import { LINK_KEY, newLink, startServerSync, world } from './online/world';
+import type { Role } from './roles';
 
 export type Phase = 'loading' | 'auth' | 'menu' | 'ready' | 'error';
 export const session = {
@@ -23,7 +26,7 @@ export const session = {
   universes: [] as Universe[],
   error: '',
   /** Що відомо про всесвіти без відкривання їхніх баз: коли заходив цей акаунт і короткий опис. */
-  notes: {} as Record<string, { opened?: number; about?: string }>,
+  notes: {} as Record<string, { opened?: number; about?: string; online?: { uid: string; server: string; role: Role } | null }>,
 };
 
 const subs = new Set<() => void>();
@@ -51,6 +54,7 @@ export async function start() {
     BUILTIN.forEach((p) => register(p));
     await loadRegistry(CHANGELOG[0].version);
     session.notes = readNotes(all);
+    await loadOnline(all);
     // Відкритий всесвіт лишається відкритим після перезавантаження вікна; новий запуск — за вибором акаунта.
     const last = !menuAsked() && has('pref:start') === '"last"' ? has('lastUniverse') : '';
     const wanted = auth.opened || last;
@@ -78,6 +82,7 @@ export async function start() {
     onChange(() => void followName());
     followAbout();
     onChange(followAbout);
+    startServerSync();
     session.phase = 'ready';
   } catch (e) {
     session.error = String(e);
@@ -95,7 +100,7 @@ export function applyScale() {
 function readNotes(all: [string, string][]) {
   const out: typeof session.notes = {};
   for (const [k, v] of all) {
-    const m = /^(opened|about):(.+)$/.exec(k);
+    const m = /^(opened|about|online):(.+)$/.exec(k);
     if (!m) continue;
     try { (out[m[2]] ??= {})[m[1] as 'opened'] = JSON.parse(v); } catch { /* пропустити */ }
   }
@@ -137,7 +142,7 @@ async function followName() {
 /** Дочекатися синхронізації та записати все незбережене. */
 export async function settle() {
   const end = Date.now() + 30000;
-  while (syncState.running && Date.now() < end) await new Promise((r) => setTimeout(r, 200));
+  while ((syncState.running || world.running) && Date.now() < end) await new Promise((r) => setTimeout(r, 200));
   await flush();
   if (status.error) throw new Error(status.error);
 }
@@ -238,5 +243,15 @@ export async function joinShared(folder: string, shared: Shared) {
   const u = await backend.library.create(shared.name, shared.uid, shared.layout);
   await backend.settings.set(accountKey('syncFolder', u.uid), JSON.stringify(folder));
   await switchUniverse(u.id);
+}
+/** Завантажити спільний усесвіт із сервера: створюється локальна копія, записи приходять першим обміном. */
+export async function joinOnline(uid: string, name: string, role: Role) {
+  await settle();
+  const taken = session.universes.some((u) => u.uid === uid);
+  const u = await backend.library.create(name, taken ? `w${Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join('')}` : uid, 'v2');
+  await backend.library.open(u.id);
+  await backend.dataFor(u.id).metaSet(LINK_KEY, JSON.stringify(newLink(uid, role)));
+  await backend.settings.set(`online:${u.id}`, JSON.stringify({ uid, server: online.serverId, role }));
+  await reload();
 }
 export { findShared };

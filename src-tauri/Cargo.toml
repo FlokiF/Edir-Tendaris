@@ -1,6 +1,6 @@
 [package]
 name = "edir-tendaris"
-version = "1.4.0"
+version = "1.5.0-rc.1"
 edition = "2021"
 
 [lib]
@@ -26,6 +26,15 @@ argon2 = { version = "0.5", features = ["std"] }
 rand_core = { version = "0.6", features = ["getrandom"] }
 tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls", "zip"] }
 url = "2"
+reqwest = { version = "0.13", default-features = false, features = ["native-tls"] }
+tokio = { version = "1", features = ["net", "sync", "fs", "io-util", "time"] }
+sha2 = "0.11"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Credentials"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt", "io-util", "net"] }
 
 [features]
 default = ["custom-protocol"]

@@ -3,8 +3,8 @@
 import React, { useEffect } from 'react';
 import { usePref } from '../ui';
 
-export default function Fold({ id, initial = false, onOpen, summary, summaryClass, children, className, anchor }: {
-  id: string; initial?: boolean; onOpen?: () => void; summary: React.ReactNode; summaryClass?: string; children: React.ReactNode; className?: string; anchor?: string;
+export default function Fold({ id, initial = false, onOpen, summary, summaryClass, children, className, anchor, lazy = false }: {
+  id: string; initial?: boolean; onOpen?: () => void; summary: React.ReactNode; summaryClass?: string; children: React.ReactNode; className?: string; anchor?: string; /** Вміст створюється лише відкритим: наприклад, щоб не питати сервер дарма. */ lazy?: boolean;
 }) {
   const [open, setOpen] = usePref<boolean>(`fold:${id}`, initial);
   useEffect(() => { if (open) onOpen?.(); }, [open]);
@@ -12,7 +12,7 @@ export default function Fold({ id, initial = false, onOpen, summary, summaryClas
     <details className={className} id={anchor} data-fold={id} open={open}
       onToggle={(e) => { if (e.target === e.currentTarget && e.currentTarget.open !== open) setOpen(e.currentTarget.open); }}>
       <summary className={summaryClass}>{summary}</summary>
-      {children}
+      {(!lazy || open) && children}
     </details>
   );
 }

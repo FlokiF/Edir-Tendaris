@@ -41,6 +41,12 @@ export function touchPrefs(keys: string[]) {
   for (const k of keys) changedAt[k] = at;
   void backend.settings.set('prefsAt', JSON.stringify(changedAt)).catch(() => {});
 }
+/** Прийняти параметри з іншого комп’ютера разом із їхнім часом: інакше вони щоразу виглядали б щойно зміненими. */
+export async function takePrefs(items: [string, { value: string; at: number }][]) {
+  for (const [k, v] of items) { await backend.settings.set(k, v.value); changedAt[k] = v.at; try { values.set(k, JSON.parse(v.value)); } catch { /* типове */ } }
+  await backend.settings.set('prefsAt', JSON.stringify(changedAt));
+  subs.forEach((f) => f());
+}
 export const onPrefs = (f: () => void) => { subs.add(f); return () => void subs.delete(f); };
 
 /** Параметри 1.0.0 лежали у сховищі вікна; переносимо їх власникові старих даних один раз. */

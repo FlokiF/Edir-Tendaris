@@ -8,7 +8,7 @@ Unicode true
 !include "LogicLib.nsh"
 !define APPNAME "Едір - Тендаріс"
 !ifndef VERSION
-  !define VERSION "1.4.0"
+  !define VERSION "1.5.0-rc.1"
 !endif
 ; Тека зі зібраною програмою. Для збірки у Windows: makensis /DREL=..\src-tauri\target\release edir.nsi
 !ifndef REL
@@ -23,7 +23,9 @@ InstallDir "$LOCALAPPDATA\Programs\Edir-Tendaris"
 InstallDirRegKey HKCU "${UNKEY}" "InstallLocation"
 SetCompressor /SOLID lzma
 
-VIProductVersion "${VERSION}.0"
+; Windows приймає тут лише числа, тому «1.5.0-rc.1» стає «1.5.0».
+!searchparse /noerrors "${VERSION}-" "" NUMBERS "-"
+VIProductVersion "${NUMBERS}.0"
 VIAddVersionKey /LANG=1058 "ProductName" "${APPNAME}"
 VIAddVersionKey /LANG=1058 "FileDescription" "Встановлення ${APPNAME}"
 VIAddVersionKey /LANG=1058 "FileVersion" "${VERSION}"

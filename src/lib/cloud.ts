@@ -1,8 +1,9 @@
-// Стан обміну для індикатора у верхній панелі. Інтерфейс знає лише CloudProvider: сьогодні це спільна папка,
-// а серверна синхронізація 2.0 стане другим провайдером без змін у панелі. Стан ніколи не прикрашаємо:
+// Стан обміну для індикатора у верхній панелі. Інтерфейс знає лише CloudProvider: сервер групи
+// або спільна папка як запасний шлях. Стан ніколи не прикрашаємо:
 // «зелено» означає лише те, що справді перевірено, і підказка каже, що саме.
 import { allRaw, canEdit, settings } from './store';
 import { syncNow, syncState } from './sync';
+import { serverStatus, syncServer, world } from './online/world';
 
 export type CloudState = 'off' | 'waiting' | 'ok' | 'error';
 export interface CloudProvider { id: string; status(): { state: CloudState; text: string }; sync(): Promise<unknown> }
@@ -25,4 +26,6 @@ export const folderProvider: CloudProvider = {
   },
   sync: syncNow,
 };
-export const cloud = (): CloudProvider => folderProvider;
+export const serverProvider: CloudProvider = { id: 'server', status: serverStatus, sync: syncServer };
+/** Сервер — головний шлях; папка показує свій стан, лише якщо спільного всесвіту на сервері немає. */
+export const cloud = (): CloudProvider => (world.link || !settings.syncFolder ? serverProvider : folderProvider);

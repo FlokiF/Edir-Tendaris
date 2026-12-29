@@ -55,7 +55,7 @@ function Footer() {
 
 export default function MainMenu() {
   const route = useRoute().split('-')[0];
-  const sub = route === 'options' || route === 'account' || route === 'updates' ? <SettingsPage focus={route === 'options' ? '' : route} /> : null;
+  const sub = ['options', 'account', 'updates', 'server', 'discord'].includes(route) ? <SettingsPage focus={route === 'options' ? '' : route} /> : null;
   return (
     <div className="menu-screen">
       {!sub && <React.Fragment><Shelves side="left" /><Shelves side="right" /></React.Fragment>}

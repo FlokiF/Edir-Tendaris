@@ -25,14 +25,15 @@ export const killApp = () => { try { execFileSync(windows ? 'taskkill' : 'pkill'
 const xvfb = windows ? null : spawn('Xvfb', [':99', '-screen', '0', '1440x900x24'], { stdio: 'ignore' });
 await sleep(800);
 
-let port = 9300;
+let port = 9300, wd = 4444;
 /** Запускає програму й повертає драйвер, команди та спосіб усе закрити. */
 async function launch(data, app, env) {
   const full = { ...process.env, DISPLAY: ':99', EDIR_DATA_DIR: data, XDG_DATA_HOME: dir('xdg'), NO_AT_BRIDGE: '1', ...env };
   if (!windows) {
-    const driver = spawn(path.join(os.homedir(), '.cargo', 'bin', 'tauri-driver'), [], { env: full, stdio: 'ignore', detached: true });
+    const at = wd; wd += 2;
+    const driver = spawn(path.join(os.homedir(), '.cargo', 'bin', 'tauri-driver'), ['--port', String(at), '--native-port', String(at + 1)], { env: full, stdio: 'ignore', detached: true });
     await sleep(800);
-    return { capabilities: { 'tauri:options': { application: app } }, stop: () => process.kill(-driver.pid) };
+    return { capabilities: { 'tauri:options': { application: app } }, wd: at, stop: () => process.kill(-driver.pid) };
   }
   killApp();
   await sleep(500);
@@ -55,7 +56,7 @@ async function launch(data, app, env) {
 export async function session(data, app, env = {}) {
   const host = await launch(data, app, env);
   const call = async (method, url, body) => {
-    const r = await fetch(`http://127.0.0.1:4444${url}`, { method, body: body ? JSON.stringify(body) : undefined, headers: { 'content-type': 'application/json' } });
+    const r = await fetch(`http://127.0.0.1:${host.wd || 4444}${url}`, { method, body: body ? JSON.stringify(body) : undefined, headers: { 'content-type': 'application/json' } });
     const j = await r.json();
     if (j.value?.error) throw new Error(`${j.value.error}: ${j.value.message}`);
     return j.value;

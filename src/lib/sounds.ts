@@ -1,10 +1,12 @@
 // Єдине місце, де програма щось відтворює. Решта коду лише каже play('…') або кличе ambient.
 import { getPref, setPref, onPrefs, prefsLoaded } from './prefs';
-import { SOUNDS, render, type Group, type SoundName } from './synth';
+import { PENS, SOUNDS, render, type Group, type PenKind, type SoundName } from './synth';
 import { buildAmbient, type Ambient } from './ambient';
 import type { Area, Scene } from './sections';
 
-export { SOUNDS, type Group, type SoundName };
+export { PENS, SOUNDS, type Group, type PenKind, type SoundName };
+export const pen = () => getPref<PenKind>('snd-pen', 'quill');
+let inked: PenKind = 'quill';
 export const GROUP_PREF: Record<Group, string> = { buttons: 'snd-buttons', interface: 'snd-interface', saves: 'snd-saves', typing: 'snd-typing', erasing: 'snd-erasing' };
 export const VOLUME_PREF: Record<Group, string> = { buttons: 'snd-vol-buttons', interface: 'snd-vol-interface', saves: 'snd-vol-saves', typing: 'snd-vol-typing', erasing: 'snd-vol-erasing' };
 export const DEFAULT_GROUP_VOLUME: Record<Group, number> = { buttons: 0.8, interface: 0.8, saves: 0.8, typing: 0.6, erasing: 0.6 };
@@ -48,20 +50,26 @@ export function allowed(name: SoundName): boolean {
   return prefsLoaded() && getPref('snd', true) && groupOn(SOUNDS[name].group) && getPref('snd-volume', DEFAULT_VOLUME) > 0 && groupVolume(SOUNDS[name].group) > 0;
 }
 
-interface Voice { stop(seconds: number): void }
-function sound(name: SoundName, rate = 1): Voice | null {
-  const c = audio();
-  if (!c || !master) return null;
+function bufferOf(name: SoundName, c: AudioContext): AudioBuffer {
+  if (inked !== pen()) { inked = pen(); for (const n of buffers.keys()) if (SOUNDS[n].group === 'typing') buffers.delete(n); }
   let buffer = buffers.get(name);
   if (!buffer) {
-    const data = render(name, c.sampleRate);
+    const data = render(name, c.sampleRate, inked);
     buffer = c.createBuffer(1, data.length, c.sampleRate);
     buffer.getChannelData(0).set(data);
     buffers.set(name, buffer);
   }
+  return buffer;
+}
+interface Voice { stop(seconds: number): void }
+function sound(name: SoundName, rate = 1, gain = 1): Voice | null {
+  const c = audio();
+  if (!c || !master) return null;
+  const buffer = bufferOf(name, c);
   const source = c.createBufferSource(), level = c.createGain();
   source.buffer = buffer;
   source.playbackRate.value = rate;
+  level.gain.value = gain;
   source.connect(level).connect(groups.get(SOUNDS[name].group)!);
   playing++;
   source.onended = () => { source.disconnect(); level.disconnect(); playing--; if (!playing) rest(); };
@@ -82,42 +90,89 @@ export function play(name: SoundName) {
 }
 /* ---------- Перо й стирання ---------- */
 export type Hand = 'write' | 'erase';
-const STROKES: Record<Hand, SoundName[]> = { write: ['quill1', 'quill2', 'quill3', 'quill4', 'quill5'], erase: ['erase1', 'erase2', 'erase3'] };
+/** Що саме пише рука: літеру, проміжок, розділовий знак, новий рядок (або вставлений блок). */
+export type Mark = 'letter' | 'space' | 'dot' | 'line';
+const LETTERS: SoundName[] = ['quill1', 'quill2', 'quill3', 'quill4', 'quill5', 'quill6', 'quill7', 'quill8', 'quill9'];
+const MARKS: Record<Exclude<Mark, 'letter'>, SoundName> = { space: 'quillSpace', dot: 'quillDot', line: 'quillLine' };
+const ERASE: SoundName[] = ['erase1', 'erase2', 'erase3'];
+type Start = (name: SoundName, rate: number, gain: number) => Voice | null;
 /**
- * Рука одна: пише або стирає. Натискання клавіш не запускають звук щоразу, а лише підтримують рух:
- * новий штрих починається, коли попередній майже стих. Тож одночасно чути щонайбільше два, що перетікають один в одного.
+ * Рука одна: пише або стирає. Кожна літера — окрема завершена риска, і нова м’яко гасить хвіст попередньої,
+ * тож шум не накопичується. Що швидше людина пише, то легша рука: гучність тримається рівною.
+ * Стирання — довший рух, який натискання лише підтримують.
  */
 export class Scribe {
   private doing: Hand | null = null;
   private until = -Infinity;
-  private last = '';
-  constructor(private start: (name: SoundName, rate: number) => Voice | null, private random = Math.random) {}
+  private last: SoundName[] = [];
+  private pressed = -Infinity;
+  private pace = 260;
+  private wordStart = true;
   private voice: Voice | null = null;
-  /** Повертає назву штриха або null, якщо рука ще рухається. now — у мілісекундах. */
-  move(hand: Hand, now: number): SoundName | null {
-    const same = this.doing === hand;
+  constructor(private start: Start, private random = Math.random) {}
+  /** Повертає назву звуку або null, якщо його не потрібно. now — у мілісекундах. */
+  move(hand: Hand, now: number, mark: Mark = 'letter'): SoundName | null { return hand === 'write' ? this.write(now, mark) : this.erase(now); }
+
+  private pick(pool: SoundName[], memory: number): SoundName {
+    const fresh = pool.filter((n) => !this.last.includes(n)), name = fresh[Math.floor(this.random() * fresh.length)];
+    this.last = [name, ...this.last].slice(0, memory);
+    return name;
+  }
+  private write(now: number, mark: Mark): SoundName | null {
+    const gap = now - this.pressed;
+    // Утримана клавіша й два пальці майже разом: рука не встигла б зробити ще одну риску.
+    if (this.doing === 'write' && gap < 62) return null;
+    this.pace += (Math.min(260, gap) - this.pace) * 0.35;
+    if (gap > 700) this.pace = 260;
+    this.voice?.stop(this.doing === 'write' ? 0.045 : 0.12);
+    const name = mark === 'letter' ? this.pick(LETTERS, 4) : MARKS[mark];
+    // 0 — повільно, 1 — дуже швидко.
+    const haste = Math.min(1, Math.max(0, (240 - this.pace) / 160));
+    const accent = mark === 'letter' && (this.wordStart || gap > 420) ? 1.12 : 1;
+    this.voice = this.start(name, 0.94 + this.random() * 0.12 + haste * 0.04, (1 - 0.42 * haste) * accent * (0.84 + this.random() * 0.26));
+    this.wordStart = mark !== 'letter';
+    this.doing = 'write'; this.pressed = now; this.until = now + SOUNDS[name].length * 1000;
+    return name;
+  }
+  private erase(now: number): SoundName | null {
+    const same = this.doing === 'erase';
     if (same && now < this.until) return null;
-    // Інша дія: попередній рух м'яко стихає під новим.
     if (!same && now < this.until) this.voice?.stop(0.12);
-    const pool = STROKES[hand].filter((n) => n !== this.last);
-    const name = pool[Math.floor(this.random() * pool.length)];
-    const rate = 0.94 + this.random() * 0.12;
-    this.last = name;
-    this.doing = hand;
-    // Від невеликого накладання до короткої паузи, коли перо відривається від аркуша.
+    const name = this.pick(ERASE, 1), rate = 0.94 + this.random() * 0.12;
+    this.doing = 'erase'; this.wordStart = true;
     this.until = now + (SOUNDS[name].length / rate) * 1000 - 170 + this.random() * 150;
-    this.voice = this.start(name, rate);
+    this.voice = this.start(name, rate, 1);
     return name;
   }
 }
 // Після події введення: набір ніколи не чекає на звук.
-const scribe = new Scribe((name, rate) => { const box: { v: Voice | null } = { v: null }; setTimeout(() => { box.v = sound(name, rate); }, 0); return { stop: (s) => box.v?.stop(s) }; });
-export function hand(what: Hand, now = performance.now()) {
+const later: Start = (name, rate, gain) => { const box: { v: Voice | null } = { v: null }; setTimeout(() => { box.v = sound(name, rate, gain); }, 0); return { stop: (s) => box.v?.stop(s) }; };
+const scribe = new Scribe(later);
+export function hand(what: Hand, mark: Mark = 'letter', now = performance.now()) {
   if (!allowed(what === 'write' ? 'quill1' : 'erase1') || document.visibilityState === 'hidden') return;
-  scribe.move(what, now);
+  scribe.move(what, now, mark);
+}
+/** Як звучить справжній набір: одна літера, кілька слів спокійно, речення швидко. Проміжки в мілісекундах. */
+export const REHEARSAL: [number, Mark][] = [[0, 'letter'], [900, 'letter'],
+  ...[190, 170, 210, 180].map((g): [number, Mark] => [g, 'letter']), [200, 'space'], ...[240, 165, 185, 200, 170].map((g): [number, Mark] => [g, 'letter']), [190, 'dot'], [420, 'line'],
+  ...[300, 95, 88, 104, 92, 110].map((g): [number, Mark] => [g, 'letter']), [90, 'space'], ...[100, 84, 96, 90, 86, 102, 94].map((g): [number, Mark] => [g, 'letter']), [92, 'space'], ...[98, 88, 92, 86].map((g): [number, Mark] => [g, 'letter']), [120, 'dot']];
+let rehearsal: ReturnType<typeof setTimeout>[] = [];
+export function previewTyping() {
+  if (!(getPref('snd-volume', DEFAULT_VOLUME) > 0)) return;
+  rehearsal.forEach(clearTimeout);
+  const s = new Scribe(sound);
+  let at = 60;
+  audio();
+  rehearsal = REHEARSAL.map(([gap, mark]) => { at += gap; const t = at; return setTimeout(() => s.move('write', t, mark), t); });
 }
 /** Поле з текстом отримало фокус: розбудити звук заздалегідь, щоб перший штрих не втратив початку. */
-export function wakeForTyping() { if (allowed('quill1') || allowed('erase1')) { audio(); rest(); } }
+export function wakeForTyping() {
+  if (!allowed('quill1') && !allowed('erase1')) return;
+  audio(); rest();
+  // Риски малюються наперед, поки людина ще не пише: перша літера не чекає на обчислення.
+  if (!inkwell) inkwell = setTimeout(() => { inkwell = undefined; if (ctx) for (const n of [...LETTERS, ...Object.values(MARKS)]) bufferOf(n, ctx); }, 30);
+}
+let inkwell: ReturnType<typeof setTimeout> | undefined;
 /** Прослухати в налаштуваннях: працює, навіть якщо групу вимкнено. */
 export function preview(name: SoundName) { if (getPref('snd-volume', DEFAULT_VOLUME) > 0) { queued = null; sound(name); } }
 
@@ -213,7 +268,7 @@ export async function hush(ms = 260) {
 
 /** Усі параметри звуку й атмосфери — до типових. */
 export function resetSounds() {
-  const defaults: Record<string, unknown> = { snd: true, 'snd-volume': DEFAULT_VOLUME, amb: false, 'amb-volume': DEFAULT_AMBIENT_VOLUME, 'amb-auto': true, 'amb-away': 'pause', 'amb-context': true, 'amb-scenes': {} };
+  const defaults: Record<string, unknown> = { snd: true, 'snd-pen': 'quill', 'snd-volume': DEFAULT_VOLUME, amb: false, 'amb-volume': DEFAULT_AMBIENT_VOLUME, 'amb-auto': true, 'amb-away': 'pause', 'amb-context': true, 'amb-scenes': {} };
   for (const g of GROUPS) { defaults[GROUP_PREF[g]] = true; defaults[VOLUME_PREF[g]] = DEFAULT_GROUP_VOLUME[g]; }
   stopPreview();
   for (const [k, v] of Object.entries(defaults)) setPref(k, v);

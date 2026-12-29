@@ -1,7 +1,10 @@
 mod core;
 mod db;
 mod files;
+mod presence;
+mod server;
 mod updates;
+mod vault;
 
 use crate::core::{Account, Core, Deleted, Member, Role, Universe};
 use db::{Attachment, HistoryRow, Item, Snapshot};
@@ -273,6 +276,8 @@ pub fn run() {
                 core.app_set("updatedAt", &db::now_ms().to_string())?;
             }
             app.manage(Store(Mutex::new(core)));
+            app.manage(server::Online::default());
+            app.manage(presence::Presence::start());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -283,6 +288,8 @@ pub fn run() {
             member_list, member_set, member_remove,
             db_load, db_save, meta_set, history_list, attach_put, attach_get, attach_ids,
             snapshot_create, snapshot_list, snapshot_read, fs_list, fs_read, fs_write, fs_put_file, save_as,
+            server::server_probe, server::server_enter, server::server_recover, server::server_call, server::server_leave, server::server_saved,
+            server::server_copies, server::server_copy_pull, server::server_copy_restore, presence::presence_set, presence::presence_status,
             updates::update_info, updates::update_check, updates::update_install
         ])
         .run(tauri::generate_context!())

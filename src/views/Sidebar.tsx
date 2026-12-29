@@ -6,7 +6,7 @@ import { GROUPS, SECTIONS } from '../lib/sections';
 import { layoutOf, moveItem, moveGroup, type NavLayout } from '../lib/nav';
 import { play } from '../lib/sounds';
 import { go, oops, usePref } from '../ui';
-import { ROLE_LABEL } from './UniversesPage';
+import { ROLE_LABEL } from '../lib/roles';
 import Fold from './Fold';
 import { ModuleNav } from './Modules';
 import Icon, { type IconName } from './Icon';

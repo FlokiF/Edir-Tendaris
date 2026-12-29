@@ -1,13 +1,21 @@
 // Звуки програми. Синтезуються з формул просто тут: жодних чужих записів, файлів і ліцензій.
 // Характер: дерево, папір, перо, сургуч. Коротко, м’яко, без різких верхів.
 export type Group = 'buttons' | 'interface' | 'saves' | 'typing' | 'erasing';
-export interface Sound { group: Group; label: string; /** Що важливіше, коли кілька звуків збіглися. */ rank: number; level: number; make: (s: Sheet) => void; length: number }
+export interface Sound { group: Group; label: string; /** Що важливіше, коли кілька звуків збіглися. */ rank: number; level: number; make: (s: Sheet, pen: Pen) => void; length: number }
+
+/** Чим пишемо: той самий рух, інший кінчик. */
+export type PenKind = 'quill' | 'steel' | 'soft';
+interface Pen { label: string; body: number; bright: number; rasp: number; tip: number; level: number }
+export const PENS: Record<PenKind, Pen> = {
+  quill: { label: 'гусяче перо', body: 1, bright: 1, rasp: 1, tip: 1, level: 1 },
+  steel: { label: 'сталеве перо, гостріше', body: 1.22, bright: 1.24, rasp: 1.2, tip: 1.25, level: 0.92 },
+  soft: { label: 'стерте перо, м’якше', body: 0.84, bright: 0.72, rasp: 0.8, tip: 0.6, level: 0.9 },
+};
 
 /** Чернетка звуку: масив відліків і прості інструменти. */
 export class Sheet {
   readonly data: Float32Array;
-  private seed = 7;
-  constructor(readonly rate: number, seconds: number) { this.data = new Float32Array(Math.ceil(rate * seconds)); }
+  constructor(readonly rate: number, seconds: number, private seed = 7) { this.data = new Float32Array(Math.ceil(rate * seconds)); }
   private random() { this.seed = (this.seed * 16807) % 2147483647; return (this.seed / 1073741823.5) - 1; }
 
   /** Тон, що згасає: удар по дереву чи дзвін залежно від частоти й часу згасання. */
@@ -72,6 +80,44 @@ export class Sheet {
     }
   }
 
+  /**
+   * Одна риска пера на одну літеру: кінчик торкається аркуша, дряпає волокна й відривається.
+   * Дряпання — не рівний шум, а сотні дрібних зачеплень за волокна (перо то застрягає, то зривається),
+   * тому чути шаркання, а не шипіння. Наприкінці коротко відгукується стіл під папером.
+   */
+  nib(o: { touch: number; seconds: number; from: number; to: number; rasp: number; push: number; lift?: number }, pen: Pen) {
+    const { rate, data } = this;
+    // Дотик: глухий удар по столу крізь папір і сам кінчик. Без металевого «клац».
+    this.tone(0, 172 * pen.body, 0.013, o.touch * 0.85, 0.8);
+    this.tone(0, 415 * pen.body, 0.007, o.touch * 0.65, 0.85);
+    this.rustle(0, 0.011, o.touch * 1.5 * pen.tip, 1500 * pen.bright, 2600 * pen.bright);
+    const from = Math.round(rate * 0.004), n = Math.round(o.seconds * rate), tail = Math.round(rate * 0.17);
+    let a = 0, b = 0, c = 0, d = 0, e = 0, lp = 0, lp2 = 0, catching = 0, jolt = 0;
+    const cut = 1 - Math.exp((-2 * Math.PI * 5200 * pen.bright) / rate), fade = Math.exp(-1 / (rate * 0.0042)), hold = Math.exp(-1 / (rate * 0.0009));
+    for (let i = 0; i < n + tail && from + i < data.length; i++) {
+      const x = Math.min(1, i / n), t = i / rate;
+      // Швидкість руки: стрімкий початок, нерівна середина, відрив.
+      const rise = Math.min(1, t / 0.006), speed = rise * Math.pow(1 - x, 0.75) * (1 + o.push * Math.sin(Math.PI * Math.min(1, x * 1.4)) ** 2);
+      // Зачеплення: що швидше рух, то частіше перо зривається з волокна.
+      if (Math.abs(this.random()) < ((150 + 420 * speed) * o.rasp) / rate) jolt = 0.45 + 0.55 * Math.abs(this.random());
+      catching = Math.max(catching * fade, jolt); jolt *= hold; if (jolt < 0.02) jolt = 0;
+      const white = this.random(), centre = o.from * Math.pow(o.to / o.from, x) * pen.bright * (0.9 + 0.2 * catching);
+      const f = 2 * Math.sin((Math.PI * Math.min(centre, rate / 7)) / rate);
+      a += f * b; b += f * (white - a - 0.75 * b);
+      const g = 2 * Math.sin((Math.PI * 760 * pen.body) / rate);
+      c += g * d; d += g * (white - c - 0.8 * d);
+      const scratch = (b * 1.15 + d * 0.55 * pen.body) * speed * (0.2 + 1.05 * catching * pen.rasp);
+      // Відгук паперу: тихий, темніший, стихає сам.
+      e += (scratch * 0.5 - e) * 0.16;
+      const ring = i > n * 0.35 ? (d * 0.1 + b * 0.035) * Math.exp(-(i - n * 0.35) / (rate * 0.042)) * Math.min(1, (i - n * 0.35) / (rate * 0.01)) : 0;
+      lp += (scratch + e * 0.4 + ring - lp) * cut;
+      lp2 += (lp - lp2) * cut;
+      data[from + i] += lp2 * 1.5;
+    }
+    // Легкий дотик під час відриву: чути, що риска закінчилася, а не обірвалася.
+    if (o.lift) this.tone(0.004 + o.seconds * 0.96, 330 * pen.body, 0.005, o.lift * 0.5, 0.9);
+  }
+
   /** Тепло невеликої кімнати, рівень піку та м’який кінець без клацання. */
   finish(level: number) {
     const { data, rate } = this;
@@ -100,7 +146,8 @@ const bell = (s: Sheet, at: number, freq: number, amp: number, decay = 0.17) => 
   s.tone(at, freq * 3.02, decay * 0.25, amp * 0.07);
 };
 type Humps = [number, number, number][];
-const pen = (seconds: number, humps: Humps, low = 1600) => (s: Sheet) => s.stroke({ seconds, humps, low, high: low * 2.1, body: 620, grain: 0.3, attack: 0.05, release: 0.13, floor: 0.2 });
+type Nib = Parameters<Sheet['nib']>[0];
+const nib = (o: Nib) => (s: Sheet, pen: Pen) => s.nib(o, pen);
 const scrape = (seconds: number, humps: Humps) => (s: Sheet) => s.stroke({ seconds, humps, low: 520, high: 1250, body: 330, grain: 0.42, attack: 0.07, release: 0.17, floor: 0.12 });
 /** Новий запис: шелест сторінки й тиха квінта. */
 const born = (root: number) => (s: Sheet) => {
@@ -128,12 +175,19 @@ export const SOUNDS = {
   createPlace: { group: 'saves', label: 'Нове місце', rank: 9, level: 0.17, length: 1.1, make: born(349.2) },
   remove: { group: 'saves', label: 'Видалення чи архів', rank: 9, level: 0.18, length: 0.45, make: (s) => { s.rustle(0, 0.24, 0.9, 1500, 330, 0.85); s.tone(0.17, 110, 0.045, 0.9, 0.7); } },
   error: { group: 'saves', label: 'Помилка', rank: 10, level: 0.2, length: 0.42, make: (s) => { s.tone(0, 196, 0.045, 1, 0.92); s.tone(0.12, 155.6, 0.06, 1, 0.9); wood(s, 0, 0.6, 0.35); wood(s, 0.12, 0.5, 0.35); } },
-  // Перо по пергаменту: цілі штрихи, а не клацання на літеру. Кожен починається й стихає плавно.
-  quill1: { group: 'typing', label: 'Перо, рядок', rank: 0, level: 0.115, length: 0.46, make: pen(0.38, [[0.26, 0.26, 0.7], [0.68, 0.3, 0.55]]) },
-  quill2: { group: 'typing', label: 'Перо, коротке слово', rank: 0, level: 0.11, length: 0.36, make: pen(0.28, [[0.42, 0.42, 0.75]]) },
-  quill3: { group: 'typing', label: 'Перо, м’який вигин', rank: 0, level: 0.105, length: 0.5, make: pen(0.42, [[0.2, 0.2, 0.5], [0.5, 0.24, 0.72], [0.82, 0.18, 0.4]], 1500) },
-  quill4: { group: 'typing', label: 'Перо, низхідний штрих', rank: 0, level: 0.11, length: 0.4, make: pen(0.32, [[0.34, 0.32, 0.8], [0.76, 0.22, 0.35]], 1350) },
-  quill5: { group: 'typing', label: 'Перо, петля', rank: 0, level: 0.105, length: 0.44, make: pen(0.36, [[0.24, 0.22, 0.6], [0.6, 0.32, 0.7]], 1700) },
+  // Перо по пергаменту: одна літера — одна завершена риска. Дванадцять різних, щоб набір не звучав механічно.
+  quill1: { group: 'typing', label: 'Риска вниз', rank: 0, level: 0.3, length: 0.26, make: nib({ touch: 0.62, seconds: 0.082, from: 2900, to: 1750, rasp: 1, push: 0.35 }) },
+  quill2: { group: 'typing', label: 'Риска вгору', rank: 0, level: 0.27, length: 0.24, make: nib({ touch: 0.44, seconds: 0.068, from: 2100, to: 3300, rasp: 1.1, push: 0.6 }) },
+  quill3: { group: 'typing', label: 'Коротка риска', rank: 0, level: 0.29, length: 0.21, make: nib({ touch: 0.55, seconds: 0.05, from: 2700, to: 2000, rasp: 0.9, push: 0.2 }) },
+  quill4: { group: 'typing', label: 'Петля', rank: 0, level: 0.28, length: 0.29, make: nib({ touch: 0.5, seconds: 0.112, from: 2300, to: 2700, rasp: 0.85, push: 0.95 }) },
+  quill5: { group: 'typing', label: 'Гачок', rank: 0, level: 0.28, length: 0.25, make: nib({ touch: 0.55, seconds: 0.074, from: 3200, to: 2200, rasp: 1.25, push: 0.1, lift: 0.3 }) },
+  quill6: { group: 'typing', label: 'Натиск', rank: 0, level: 0.31, length: 0.28, make: nib({ touch: 0.8, seconds: 0.094, from: 2200, to: 1500, rasp: 0.8, push: 0.5 }) },
+  quill7: { group: 'typing', label: 'Легкий розчерк', rank: 0, level: 0.25, length: 0.26, make: nib({ touch: 0.32, seconds: 0.09, from: 2600, to: 3400, rasp: 1.3, push: 0.75 }) },
+  quill8: { group: 'typing', label: 'Злам риски', rank: 0, level: 0.29, length: 0.25, make: nib({ touch: 0.6, seconds: 0.06, from: 3400, to: 1900, rasp: 1.05, push: 0, lift: 0.45 }) },
+  quill9: { group: 'typing', label: 'Дуга', rank: 0, level: 0.27, length: 0.28, make: nib({ touch: 0.46, seconds: 0.1, from: 2000, to: 2500, rasp: 1, push: 0.8 }) },
+  quillDot: { group: 'typing', label: 'Крапка', rank: 0, level: 0.27, length: 0.18, make: nib({ touch: 0.75, seconds: 0.034, from: 2500, to: 1700, rasp: 1, push: 0 }) },
+  quillSpace: { group: 'typing', label: 'Між словами', rank: 0, level: 0.13, length: 0.2, make: nib({ touch: 0.5, seconds: 0.04, from: 1700, to: 1300, rasp: 0.55, push: 0 }) },
+  quillLine: { group: 'typing', label: 'Новий рядок', rank: 0, level: 0.29, length: 0.36, make: nib({ touch: 0.6, seconds: 0.17, from: 1900, to: 3200, rasp: 1.05, push: 1.1, lift: 0.35 }) },
   // Стирання: ширший, глухіший рух туди й назад, як ножем чи пемзою по чорнилу.
   erase1: { group: 'erasing', label: 'Стирання, рух туди й назад', rank: 0, level: 0.115, length: 0.52, make: scrape(0.44, [[0.27, 0.27, 0.75], [0.72, 0.27, 0.6]]) },
   erase2: { group: 'erasing', label: 'Стирання, один рух', rank: 0, level: 0.11, length: 0.42, make: scrape(0.34, [[0.45, 0.45, 0.8]]) },
@@ -141,11 +195,12 @@ export const SOUNDS = {
 } satisfies Record<string, Sound>;
 export type SoundName = keyof typeof SOUNDS;
 
-export function render(name: SoundName, rate: number): Float32Array {
-  const def: Sound = SOUNDS[name];
-  const sheet = new Sheet(rate, def.length);
-  def.make(sheet);
-  return sheet.finish(def.level);
+export function render(name: SoundName, rate: number, pen: PenKind = 'quill'): Float32Array {
+  const def: Sound = SOUNDS[name], kind = PENS[pen] || PENS.quill;
+  // Кожна риска має власний малюнок волокон.
+  const sheet = new Sheet(rate, def.length, [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 2147483646, 7) + 1);
+  def.make(sheet, kind);
+  return sheet.finish(def.level * (def.group === 'typing' ? kind.level : 1));
 }
 
 /** Сторінка, що перегортається далеко в залі: для фону. variant — інша тривалість і нерівність. */

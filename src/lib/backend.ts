@@ -10,6 +10,8 @@ export interface Snapshot { name: string; size: number; at: number }
 import { localAuthProvider, type Account, type AuthProvider } from './auth';
 export type { Account, AuthProvider, AuthState } from './auth';
 import type { Role } from './roles';
+import type { Call } from './online/client';
+import { ApiError, type ApiErrorCode, type ServerInfo, type ServerUser } from './online/contracts';
 export type { Role };
 export interface Universe { id: string; uid: string; name: string; layout: 'legacy' | 'v2'; role: Role; archived: boolean; pending_name: boolean; created: number }
 export interface Member { id: string; nickname: string; role: Role }
@@ -55,6 +57,26 @@ export interface Updates {
   set(key: 'autoUpdate' | 'updateEndpoint' | 'updateChecked', value: string): Promise<void>;
 }
 
+/** Копія сервера на цьому комп’ютері. */
+export interface ServerCopy { name: string; size: number; path: string }
+export type EnterKind = 'setup' | 'register' | 'login';
+/** Зв’язок із сервером групи. Жетони лишаються в Rust і сюди не потрапляють; помилки мають коди з контракту. */
+export interface ServerLink {
+  probe(address: string): Promise<{ address: string; info: ServerInfo }>;
+  enter(address: string, kind: EnterKind, body: { login: string; password: string; code?: string; invite?: string }, deviceName: string): Promise<{ address: string; user: ServerUser; recovery: string | null }>;
+  recover(address: string, login: string, code: string, password: string): Promise<{ recovery: string }>;
+  call: Call;
+  leave(): Promise<void>;
+  saved(): Promise<boolean>;
+  copies(): Promise<ServerCopy[]>;
+  copyPull(name: string): Promise<ServerCopy[]>;
+  copyRestore(address: string, code: string, name: string): Promise<unknown>;
+}
+/** Що показувати в Discord: уже відфільтроване. null — нічого. */
+export interface DiscordActivity { details?: string; state?: string; start?: number; largeImage?: string; largeText?: string; smallImage?: string; smallText?: string }
+export interface DiscordStatus { state: 'off' | 'waiting' | 'shown' | 'error'; message: string }
+export interface DiscordLink { set(client: string, activity: DiscordActivity | null): Promise<void>; status(): Promise<DiscordStatus> }
+
 /** Дані одного всесвіту. */
 export interface Data {
   load(): Promise<{ entities: string[]; meta: [string, string][]; data_dir: string }>;
@@ -80,6 +102,8 @@ export interface Backend extends Data {
   settings: AccountSettings;
   shared: SharedSettings;
   updates: Updates;
+  server: ServerLink;
+  discord: DiscordLink;
   setZoom(scale: number): Promise<void>;
   fsList(root: string, ext: string): Promise<string[]>;
   fsRead(root: string, rel: string): Promise<string | null>;
@@ -96,6 +120,9 @@ export function toBase64(bytes: Uint8Array): string {
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(s);
 }
+
+/** Помилка з Rust: { code, message } → ApiError. */
+const online = <T,>(cmd: string, args?: Record<string, unknown>): Promise<T> => invoke<T>(cmd, args).catch((e) => { throw new ApiError((e?.code || 'unavailable') as ApiErrorCode, String(e?.message || e)); });
 
 /* ---------- Програма ---------- */
 function tauriBackend(): Backend {
@@ -157,6 +184,18 @@ function tauriBackend(): Backend {
       },
       set: (key, value) => invoke('app_setting_set', { key, value }),
     },
+    server: {
+      probe: (address) => online('server_probe', { address }),
+      enter: (address, kind, body, deviceName) => online('server_enter', { address, kind, body, deviceName }),
+      recover: (address, login, code, password) => online('server_recover', { address, login, code, password }),
+      call: (method, path, body) => online('server_call', { method, path, body: body ?? null }),
+      leave: () => online('server_leave'),
+      saved: () => online('server_saved'),
+      copies: () => online('server_copies'),
+      copyPull: (name) => online('server_copy_pull', { name }),
+      copyRestore: (address, code, name) => online('server_copy_restore', { address, code, name }),
+    },
+    discord: { set: (client, activity) => invoke('presence_set', { client, activity }), status: () => invoke('presence_status') },
     async setZoom(scale) {
       const { getCurrentWebview } = await import('@tauri-apps/api/webview');
       await getCurrentWebview().setZoom(scale);
@@ -243,6 +282,8 @@ function memory(): Backend {
       async info() { return { version: 'dev', endpoint: '', built_in: '', updated_at: '', auto: false, checked_at: '' }; },
       check: unavailable, install: unavailable, async set() {},
     },
+    server: { probe: unavailable, enter: unavailable, recover: unavailable, call: unavailable, async leave() {}, async saved() { return false; }, async copies() { return []; }, copyPull: unavailable, copyRestore: unavailable },
+    discord: { async set() {}, async status() { return { state: 'off', message: '' }; } },
     async setZoom() {},
     async fsList(root, ext) { return Object.keys(read<Record<string, string>>('fs', {})).filter((p) => p.startsWith(`${root}/`) && p.endsWith(ext)).map((p) => p.slice(root.length + 1)).sort(); },
     async fsRead(root, rel) { return read<Record<string, string>>('fs', {})[`${root}/${rel}`] ?? null; },

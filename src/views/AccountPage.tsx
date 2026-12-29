@@ -43,7 +43,7 @@ export function Account() {
         <label className="field grow-x"><span>Нікнейм</span><input value={nick} onChange={(e) => setNick(e.target.value)} /></label>
         <button className="btn" type="submit" disabled={!nick.trim() || nick === me.nickname}>Змінити нікнейм</button>
       </form>
-      <p className="hint">Локальний акаунт цього комп’ютера. Входу через сервер у програмі поки немає, тому на іншому комп’ютері створіть акаунт окремо й підключіть спільну папку у головному меню.</p>
+      <p className="hint">Локальний акаунт цього комп’ютера: він відкриває програму й без інтернету. Вхід на сервер групи окремий, у категорії «Сервер і учасники».</p>
       <div className="row">
         <button className="btn" onClick={() => void signOut().catch(fail)}>Вийти / змінити акаунт</button>
         <span className="muted">Акаунтів на цьому комп’ютері: {session.accounts.length}</span>

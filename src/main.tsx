@@ -15,9 +15,11 @@ import './styles.css';
 import App from './app';
 import { flush, onChange, status, loadAttachment, list, canEdit, onDenied } from './lib/store';
 import { startAutoSync } from './lib/sync';
+import { startKeeper } from './lib/online/keeper';
+import { installPresence } from './lib/doing';
 import { backend } from './lib/backend';
 import { KIN_KINDS } from './lib/model';
-import { start, session } from './lib/session';
+import { applyScale, start, session } from './lib/session';
 import { autoCheck } from './lib/updater';
 import { confirmBox, toast, go } from './ui';
 import { bootLook, introWanted } from './lib/look';
@@ -51,6 +53,8 @@ async function main() {
     setPref('motion-asked', true);
     toast('У Windows вимкнено «Ефекти анімації», тому програма теж не показує рухів.', { label: 'Увімкнути в програмі', run: () => setPref('motion', 'on') });
   }
+
+  if (session.phase === 'ready' || session.phase === 'menu') { startKeeper(applyScale); if (backend.native) installPresence(); }
 
   // Тиха перевірка оновлень: лише повідомлення, без завантаження.
   if (backend.native) {

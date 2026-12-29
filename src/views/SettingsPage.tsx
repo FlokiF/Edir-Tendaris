@@ -5,7 +5,7 @@ import { trash, project, projectName, setProject, newId, everything, status, set
 import { applyScale, session, toMenu } from '../lib/session';
 import { Field, confirmBox, toast, oops, go, usePref } from '../ui';
 import type { Era } from '../lib/dates';
-import { SOUNDS, GROUP_PREF, VOLUME_PREF, DEFAULT_GROUP_VOLUME, DEFAULT_VOLUME, DEFAULT_AMBIENT_VOLUME, DEFAULT_SCENES, preview, previewAmbient, setAmbient, resetSounds, ambientState, ambientScene, onAmbient, type Group, type SoundName } from '../lib/sounds';
+import { SOUNDS, GROUP_PREF, VOLUME_PREF, DEFAULT_GROUP_VOLUME, DEFAULT_VOLUME, DEFAULT_AMBIENT_VOLUME, DEFAULT_SCENES, preview, previewAmbient, setAmbient, resetSounds, previewTyping, PENS, type PenKind, ambientState, ambientScene, onAmbient, type Group, type SoundName } from '../lib/sounds';
 import { SCENE_LABEL } from '../lib/ambient';
 import { GROUPS as GROUP_LIST, HIDEABLE, type Area, type Scene } from '../lib/sections';
 import { stepItem, stepGroup } from '../lib/nav';
@@ -13,6 +13,9 @@ import { updateState } from '../lib/updater';
 import { moving, systemReduced, type Motion } from '../lib/motion';
 import { onPrefs, setPref } from '../lib/prefs';
 import Select from './Select';
+import { Row, Choice, Switch, Volume } from './SettingRows';
+import ServerPage from './ServerPage';
+import DiscordPage from './DiscordPage';
 import Fold from './Fold';
 import Icon, { type IconName } from './Icon';
 import { Account, SettingsTransfer } from './AccountPage';
@@ -23,40 +26,6 @@ import { ModulesSettings, hasModules, useModules } from './Modules';
 import ObsidianPage from './ObsidianPage';
 import { Categories } from './Library';
 import { useNav } from './Sidebar';
-
-/* ---------- Рядки налаштувань ---------- */
-function Row({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }) {
-  return <div className="set-row"><div className="set-text"><span>{label}</span>{hint && <small>{hint}</small>}</div><div className="set-control">{children}</div></div>;
-}
-function Choice<T>({ label, hint, pref, initial, options, after }: { label: string; hint?: React.ReactNode; pref: string; initial: T; options: [T, string][]; after?: () => void }) {
-  const [value, set] = usePref<T>(pref, initial);
-  return (
-    <Row label={label} hint={hint}>
-      <Select aria-label={label} value={JSON.stringify(value)} onChange={(e) => { set(JSON.parse(e.target.value)); after?.(); }}>
-        {options.map(([v, t]) => <option key={t} value={JSON.stringify(v)}>{t}</option>)}
-      </Select>
-    </Row>
-  );
-}
-function Switch({ label, hint, pref, initial, disabled, after }: { label: string; hint?: React.ReactNode; pref: string; initial: boolean; disabled?: boolean; after?: (v: boolean) => void }) {
-  const [value, set] = usePref<boolean>(pref, initial);
-  return (
-    <label className={`set-row${disabled ? ' dim' : ''}`}>
-      <span className="set-text"><span>{label}</span>{hint && <small>{hint}</small>}</span>
-      <input type="checkbox" role="switch" className="switch" aria-label={label} checked={value} disabled={disabled} onChange={(e) => { set(e.target.checked); after?.(e.target.checked); }} />
-    </label>
-  );
-}
-function Volume({ label, pref, initial, disabled, after }: { label: string; pref: string; initial: number; disabled?: boolean; after?: () => void }) {
-  const [value, set] = usePref<number>(pref, initial);
-  return (
-    <Row label={label}>
-      <input type="range" min="0" max="100" step="5" aria-label={label} value={Math.round(value * 100)} disabled={disabled}
-        onChange={(e) => set(Number(e.target.value) / 100)} onPointerUp={after} onKeyUp={after} />
-      <span className="num">{Math.round(value * 100)}%</span>
-    </Row>
-  );
-}
 
 /* ---------- Категорії ---------- */
 function Look() {
@@ -79,7 +48,7 @@ const GROUPS: [Group, string, string][] = [
   ['buttons', 'Звуки кнопок', 'Кнопки, вибір зі списку, перемикачі.'],
   ['interface', 'Звуки інтерфейсу', 'Меню, вікна, перехід між розділами, переміщення вкладок.'],
   ['saves', 'Звуки збереження та підтвердження', 'Новий запис, збережений текст, видалення, помилка.'],
-  ['typing', 'Звук написання', 'Перо по пергаменту, поки ви пишете. Вставлений блок тексту — один штрих.'],
+  ['typing', 'Звук написання', 'Кожна літера — риска пера: дотик, шаркання, затухання. Під час швидкого набору рука легшає, і гучність лишається рівною.'],
   ['erasing', 'Звук стирання', 'М’яке зішкрібання чорнила, коли ви видаляєте текст.'],
 ];
 const AREAS: [Area, string][] = [['menu', 'Головне меню'], ['realm', 'Державотворення й персонажі'], ['trees', 'Дерева родоводів'], ['myth', 'Міфологія та сутності'], ['history', 'Літопис та історія'], ['library', 'Бібліотека знань']];
@@ -99,6 +68,12 @@ function Sounds() {
         <div className="set-group" key={g}>
           <Switch label={label} hint={hint} pref={GROUP_PREF[g]} initial={g === 'erasing' ? typing : true} disabled={!on} />
           <Volume label={`Гучність: ${label.toLocaleLowerCase('uk')}`} pref={VOLUME_PREF[g]} initial={DEFAULT_GROUP_VOLUME[g]} disabled={!on} after={() => preview(g === 'typing' ? 'quill1' : g === 'erasing' ? 'erase1' : g === 'saves' ? 'confirm' : g === 'interface' ? 'tab' : 'tap')} />
+          {g === 'typing' && (
+            <React.Fragment>
+              <Choice<PenKind> label="Перо" pref="snd-pen" initial="quill" options={(Object.keys(PENS) as PenKind[]).map((k) => [k, PENS[k].label])} after={() => setTimeout(previewTyping, 80)} />
+              <Row label="Як звучить набір" hint="Одна літера, кілька слів спокійно, речення швидко."><span data-silent><button className="btn small" onClick={previewTyping}><Icon name="sound" size={14} /> Прослухати</button></span></Row>
+            </React.Fragment>
+          )}
           <div className="samples" data-silent aria-label={`Прослухати: ${label}`}>
             {(Object.keys(SOUNDS) as SoundName[]).filter((n) => SOUNDS[n].group === g).map((n) => <button key={n} className="chip toggle" onClick={() => preview(n)}><Icon name="sound" size={13} /> {SOUNDS[n].label}</button>)}
           </div>
@@ -251,9 +226,11 @@ const CATEGORIES: { id: string; icon: IconName; title: string; about: string; op
   { id: 'nav', icon: 'nav', title: 'Навігація', about: 'Порядок вкладок і груп, бічна панель, що відкривати після входу.', body: Navigation },
   { id: 'world', icon: 'world', title: 'Цей всесвіт', about: 'Назва, опис, літочислення, розділи, власні категорії.', needsWorld: true, body: World },
   { id: 'data', icon: 'data', title: 'Дані та збереження', about: 'Стан збереження, резервні копії, відновлення, кошик, журнал змін.', body: Data },
-  { id: 'sync', icon: 'sync', title: 'Синхронізація', about: 'Папка обміну, стан, конфлікти.', body: ({ world }) => (world ? <SyncPage /> : <Closed />) },
+  { id: 'server', icon: 'server', title: 'Сервер і учасники', about: 'Вхід на сервер, спільні всесвіти, ролі, запрошення, пристрої, копії.', body: ServerPage },
+  { id: 'sync', icon: 'sync', title: 'Синхронізація', about: 'Стан цього всесвіту, зміни, що чекають, конфлікти, хто й що змінив.', body: ({ world }) => (world ? <SyncPage /> : <Closed />) },
   { id: 'obsidian', icon: 'obsidian', title: 'Obsidian', about: 'Підключення Vault, експорт, імпорт.', body: ({ world }) => (world ? <ObsidianPage /> : <Closed />) },
   { id: 'modules', icon: 'module', title: 'Доповнення', about: 'Встановлені доповнення, їхні дозволи та дані.', when: hasModules, body: () => <ModulesSettings /> },
+  { id: 'discord', icon: 'discord', title: 'Активність у Discord', about: 'Що друзі бачать у вашому профілі, поки ви тут.', body: DiscordPage },
   { id: 'account', icon: 'account', title: 'Акаунт', about: 'Нікнейм, пароль, хмарні папки, вихід.', body: () => <Account /> },
   { id: 'updates', icon: 'update', title: 'Оновлення програми', about: 'Версія, перевірка оновлень, історія версій.', body: () => <Updates /> },
   { id: 'system', icon: 'system', title: 'Система', about: 'Мова, пристрій, відомості про програму.', body: System },
@@ -269,7 +246,7 @@ function Category({ id, icon, title, about, open = false, world, body: Body }: (
   );
 }
 
-/** focus — категорія, яку треба розгорнути й показати (старі адреси: sync, backups, obsidian, account, updates). */
+/** focus — категорія, яку треба розгорнути й показати (старі адреси: sync, backups, obsidian, account, updates, server, discord). */
 export default function SettingsPage({ focus = '' }: { focus?: string }) {
   const world = session.phase === 'ready';
   useModules();

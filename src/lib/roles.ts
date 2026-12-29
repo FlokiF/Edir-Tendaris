@@ -20,3 +20,4 @@ export function canInSystem(role: Role, systems: SystemRoles | undefined, system
   if (role === 'owner' || role === 'admin') return true;
   return can(systems?.[system] ?? role, action);
 }
+export const ROLE_LABEL: Record<Role, string> = { owner: 'власник', admin: 'адміністратор', editor: 'редактор', viewer: 'лише перегляд' };
