@@ -132,12 +132,15 @@ export function notePact(id: string, s: Step): Done | null {
   if (!p || !(s.reason || '').trim()) return null;
   return { id, sound: null, undo: undoOf(step(p, 'note', p.type, '', { ...s, event: false }), () => {}) };
 }
-/** Виправити дату: у відносинах і в кроці історії, який її записав, — разом. */
+/** Виправити дату: у відносинах, у кроці історії й у події хронології, якщо її дату людина не міняла окремо. */
 export function setPactDate(id: string, which: 'start' | 'end', date: string) {
   const p = get(id);
   if (!p) return;
   const l = logOf(id).filter((x) => x.act === which).at(which === 'start' ? 0 : -1);
-  patchMany([[id, { [which]: date }], ...(l ? [[l.id, { date }] as [string, Record<string, unknown>]] : [])]);
+  const ev = l && get(l.eventId), pairs: [string, Record<string, unknown>][] = [[id, { [which]: date }]];
+  if (l) pairs.push([l.id, { date }]);
+  if (ev && ev.dateStart === l.date) pairs.push([ev.id, { dateStart: date }]);
+  patchMany(pairs);
 }
 export function removePact(id: string): () => void { trash(id); return () => restore(id); }
 

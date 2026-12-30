@@ -134,6 +134,11 @@ describe('відносини держав', () => {
     trash(own); expect(typeOf(own).name).toBe('Шлюбна угода'); expect(typeOf('немає').name).toBe('Інші відносини');
     void id;
   });
+  it('виправлена дата доходить і до події в хронології, але чужої правки не затирає', () => {
+    const a = state('Дата1'), b = state('Дата2'), id = startPact(a, b, 'ally', { date: '70', event: true })!.id, ev = logOf(id)[0].eventId;
+    setPactDate(id, 'start', '71'); expect(get(ev)!.dateStart).toBe('71');
+    patch(ev, { dateStart: 'весна 71' }); setPactDate(id, 'start', '72'); expect(get(ev)!.dateStart).toBe('весна 71');
+  });
   it('події стають у хронологію за роком, а не в кінець', () => {
     const a = state('Літопис'), b = state('Сусід');
     const e1 = create('event', { stateId: a, title: 'Рання', dateStart: '100', order: 1e6 }), e2 = create('event', { stateId: a, title: 'Пізня', dateStart: '300', order: 1e6 + 1000 });
