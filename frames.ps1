@@ -33,7 +33,7 @@ foreach ($v in 'v1.5.1', 'v1.6.0') {
   $out = Record $v; $out[0]; $out[1]
   if ($v -eq 'v1.6.0') {
     New-Item -ItemType Directory -Force "data-windowed" | Out-Null; Copy-Item "data-$v\*" "data-windowed" -Recurse -Force
-    python -c "import sqlite3; c=sqlite3.connect(r'data-windowed/app.db'); print([r[0] for r in c.execute('select name from sqlite_master')]); c.execute(\"insert or replace into settings(scope,key,value) values('','window','window')\"); c.commit()"
+    python alter.py
     $out = Record 'windowed'; $out[0]; $out[1]
   }
 }
