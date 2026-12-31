@@ -2,7 +2,7 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $app = "$env:LOCALAPPDATA\Programs\Edir-Tendaris\edir-tendaris.exe"
 function Record($name) {
-  $env:EDIR_DATA_DIR = "$pwd\data-$name"
+  Start-Sleep 3; $env:EDIR_DATA_DIR = "$pwd\data-$name"
   $frames = New-Object System.Collections.ArrayList
   $clock = [Diagnostics.Stopwatch]::StartNew()
   $p = Start-Process $app -PassThru
@@ -29,6 +29,11 @@ function Record($name) {
 foreach ($v in 'v1.5.1', 'v1.6.0') {
   gh release download $v -R $env:GITHUB_REPOSITORY -p "*.exe" -D $v
   Start-Process (Get-ChildItem $v\*.exe).FullName -ArgumentList '/S' -Wait
-  Record "warm-$v" | Select-Object -First 1
-  Record $v
+  $out = Record "warm-$v"; $out[0]
+  $out = Record $v; $out[0]; $out[1]
+  if ($v -eq 'v1.6.0') {
+    New-Item -ItemType Directory -Force "data-windowed" | Out-Null; Copy-Item "data-$v\*" "data-windowed" -Recurse -Force
+    python -c "import sqlite3; c=sqlite3.connect(r'data-windowed/app.db'); print([r[0] for r in c.execute('select name from sqlite_master')]); c.execute(\"insert or replace into app_settings(key,value) values('window','window')\"); c.commit()"
+    $out = Record 'windowed'; $out[0]; $out[1]
+  }
 }
