@@ -1,0 +1,17 @@
+# Тимчасова діагностика заставки: кадри екрана з моменту запуску. Нічого не публікує.
+name: Intro frames
+on:
+  push:
+    branches: ['diag/**']
+permissions:
+  contents: read
+jobs:
+  frames:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .\frames.ps1
