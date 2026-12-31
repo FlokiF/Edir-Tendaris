@@ -8,10 +8,18 @@ export default function MigrationNotice() {
   const report = settings.migration110;
   const open = canEdit() ? unresolvedRoles() : [];
   const showFixed = !!report && !report.seen && report.fixed.length > 0;
-  if (!showFixed && !open.length) return null;
+  const texts = settings.upgrade170 && !settings.upgrade170.seen ? settings.upgrade170 : null;
+  if (!showFixed && !open.length && !texts) return null;
   const person = (id: string) => <button className="linklike" onClick={() => go(`chars-${id}`)}>{nameOf(get(id))}</button>;
   return (
     <div className="card notice">
+      {texts && (
+        <React.Fragment>
+          <h4>Назви, що стали посиланнями: {texts.linked}</h4>
+          <p className="hint">Боги й засновники релігій, періоди та сторони воєн тепер ведуть до своїх записів. Змінено лише те, що збігалося однозначно; решта лишилася текстом, і в картці поруч є кнопка, щоб пов’язати. Перед цим зроблено знімок бази.</p>
+          <div className="row"><button className="btn small" onClick={() => void setSetting('upgrade170', { ...texts, seen: true })}>Зрозуміло</button></div>
+        </React.Fragment>
+      )}
       {showFixed && (
         <React.Fragment>
           <h4>Ролі батьків виправлено за статтю: {report!.fixed.length}</h4>

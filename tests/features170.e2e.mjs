@@ -49,6 +49,7 @@ await run(async (start) => {
   check('і нікуди не веде', (await a.js('return location.hash')) === hash && await a.has('//main[contains(@class,"menu-body")]'));
 
   await enter(a, 'Зерра'); await a.watchErrors(); await sleep(1500);
+  check('перехід пояснено, повідомлення можна прибрати', (await a.text()).includes('Назви, що стали посиланнями: 5')); await a.button('Зрозуміло'); check('і воно зникає', !(await a.text()).includes('Назви, що стали посиланнями'));
   check('знімок перед переходом зроблено', fs.readdirSync(path.join(folder, 'backups')).some((f) => f.includes('before-migration-1-7-0')));
   const g = one('god', 'Азар').id, r = one('religion', 'Попіл'), c = one('conflict', 'Річкова війна');
   check('боги й засновник стали посиланнями', rows('rel').filter((x) => [x.a, x.b].includes(r.id)).length === 2 && r.founderIds.join() === g && r.deities === '' && r.founder === '', JSON.stringify([r.deities, r.founder, r.founderIds]));
