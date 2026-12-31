@@ -80,7 +80,12 @@ export async function session(data, app, env = {}) {
     js, find,
     invoke: (cmd, args) => js('return window.__TAURI_INTERNALS__.invoke(arguments[0], arguments[1])', cmd, args || {}),
     has: async (xpath, timeout = 1500) => find(xpath, timeout).then(() => true, () => false),
-    click: async (xpath) => { await call('POST', `${s}/element/${await find(xpath)}/click`, {}); await sleep(250); },
+    // Елемент може бути під сповіщенням унизу вікна: людина прокрутила б сторінку, робимо так само.
+    click: async (xpath) => {
+      const press = async () => call('POST', `${s}/element/${await find(xpath)}/click`, {});
+      await press().catch(async (e) => { if (!/intercepted/.test(e.message)) throw e; await js('document.evaluate(arguments[0], document, null, 9, null).singleNodeValue.scrollIntoView({ block: "center" })', xpath); await sleep(400); await press(); });
+      await sleep(250);
+    },
     button: (text) => api.click(`//button[normalize-space(.)="${text}"]`),
     type: async (xpath, text) => { const el = await find(xpath); await call('POST', `${s}/element/${el}/value`, { text }); await sleep(100); },
     field: (label, text) => api.type(`//div[contains(@class,"field")][label[normalize-space(.)="${label}"]]//*[self::input or self::textarea or contains(@class,"rt-body")]`, text),

@@ -2,6 +2,7 @@
 // Старий текст лишається; неоднозначні випадки не чіпаються.
 import { backend } from './backend';
 import { flush, canEdit, settings, setSetting, everything } from './store';
+import { adoptTexts, adoptRefs } from './textLinks';
 import { capitalMatches, setCapital } from './geo';
 
 export async function upgrade111() {
@@ -30,4 +31,18 @@ export async function upgrade160() {
   if (!canEdit() || settings.upgrade160) return;
   if (everything().length) await backend.snapshotCreate('before-migration-1-6-0');
   await setSetting('upgrade160', Date.now());
+}
+/**
+ * Перше відкриття у 1.7.0: назви богів, засновників, періодів і сторін війни, вписані текстом, стають посиланнями,
+ * якщо кожна однозначно відповідає одному запису. Спершу знімок. Невдача не заважає відкрити всесвіт:
+ * посилання додається раніше, ніж прибирається текст, тож перерваний перехід нічого не губить і повториться наступного разу.
+ */
+export async function upgrade170() {
+  if (!canEdit() || settings.upgrade170) return;
+  try {
+    if (everything().length) await backend.snapshotCreate('before-migration-1-7-0');
+    const linked = adoptTexts() + adoptRefs();
+    await flush();
+    await setSetting('upgrade170', { at: Date.now(), linked, seen: !linked });
+  } catch (e) { console.error('Перехід на 1.7.0 не завершено:', e); }
 }

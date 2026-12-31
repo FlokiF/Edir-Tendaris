@@ -1,6 +1,7 @@
 // Політика: відносини держав, їхня історія та ставлення знаті. Лише дані й правила, без інтерфейсу:
 // цим самим шляхом до них дістаються політична мапа, картка держави, експорт і доповнення (modules/host.ts).
 // Держави тут не копіюються: усе посилається на їхні сталі ідентифікатори.
+import { statesIn, opponents } from './textLinks';
 import { alive, create, createWithId, get, list, nameOf, newId, patch, patchMany, project, purge, raw, restore, trash } from './store';
 import type { Entity } from './model';
 import { parseYear } from './dates';
@@ -224,7 +225,7 @@ export function politicsOf(s: Entity): Politics {
   const wars: Politics['wars'] = now.filter((p) => typeOf(p.type).tone === 'war').map((pact) => ({ pact, conflict: get(pact.conflictId), others: [otherSide(pact, s.id)] }));
   // Війни, описані в «Війнах та конфліктах» без кінця: теж поточні, якщо їх іще не враховано вище.
   const linked = new Set(pacts().map((p) => p.conflictId).filter(Boolean));
-  for (const c of list('conflict')) if (c.stateIds.includes(s.id) && !String(c.end).trim() && !String(c.endYear).trim() && !linked.has(c.id)) wars.push({ pact: null, conflict: c, others: alive(c.stateIds.filter((x: string) => x !== s.id)) });
+  for (const c of list('conflict')) if (statesIn(c).includes(s.id) && !String(c.end).trim() && !String(c.endYear).trim() && !linked.has(c.id)) wars.push({ pact: null, conflict: c, others: opponents(c, s.id) });
   const by = Object.fromEntries(TONES.filter(([t]) => t !== 'war').map(([t]) => [t, now.filter((p) => typeOf(p.type).tone === t).map((pact) => ({ pact, other: otherSide(pact, s.id), role: roleIn(pact, s.id) }))])) as Politics['by'];
   const { hostile, tense, truce, ally } = by;
   const [standing, tone]: [string, Tone] = wars.length ? [wars.length > 1 ? `воює на ${wars.length} фронтах` : 'у стані війни', 'war'] : hostile.length ? ['ворожнеча без війни', 'hostile'] : tense.length ? ['напружене становище', 'tense']

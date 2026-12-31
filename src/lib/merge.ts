@@ -54,7 +54,7 @@ export function mergeOne(local: Entity | undefined, remote: Entity): Merge {
 /** Зв’язки й дані доповнень мають зміст лише цілими: частина від одного, частина від іншого дала б неправду. */
 const WHOLE = new Set(['kin', 'reign', 'holding', 'possession', 'rel', 'link', 'mod', 'bond', 'pact', 'pactlog', 'mood']);
 /** Поля, які міняються разом. */
-const TOGETHER = [['portraitId', 'portraitSourceId', 'portraitCrop'], ['capital', 'capitalId'], ['stateId', 'stateIds'], ['start', 'end'], ['dateStart', 'dateEnd'], ['born', 'died'], ['levelId', 'order'], ['zoom', 'px', 'py']];
+const TOGETHER = [['portraitId', 'portraitSourceId', 'portraitCrop'], ['capital', 'capitalId'], ['period', 'periodId'], ['fPeriod', 'fPeriodId'], ['stateId', 'stateIds'], ['start', 'end'], ['dateStart', 'dateEnd'], ['born', 'died'], ['levelId', 'order'], ['zoom', 'px', 'py']];
 const texts = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
 
 /** base — спільний предок. null — змінювали те саме, і вибирати має людина. */

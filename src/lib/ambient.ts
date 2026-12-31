@@ -2,6 +2,7 @@
 // що складаються наживо, тож файлів, шва циклу й гучних подій немає. Одночасно звучить одна сцена;
 // перехід між ними — плавне згасання старої під новою.
 import { loopNoise, farPage, ember, thud } from './synth';
+import { blip } from './synthTech';
 import { crowd, CROWD_RATE } from './crowd';
 import type { Scene } from './sections';
 
@@ -18,7 +19,7 @@ interface Recipe {
   wind?: number; leaves?: number; room?: number;
   tones?: [hz: number, pan: number, gain: number, sway: number][];
   /** Рідкісні тихі події: [від, до] секунд між ними та гучність. */
-  pages?: [number, number, number]; embers?: [number, number, number]; thuds?: [number, number, number];
+  pages?: [number, number, number]; embers?: [number, number, number]; thuds?: [number, number, number]; blips?: [number, number, number];
   /** Гул голосів у сусідній залі. */
   crowd?: number;
 }
@@ -31,10 +32,16 @@ const SCENES: Record<Scene, Recipe> = {
   mystic: { wind: 0.22, room: 0.35, tones: [[110, -0.3, 0.013, 0.019], [165.2, 0.3, 0.011, 0.027], [220.4, -0.1, 0.008, 0.015], [277.6, 0.45, 0.0045, 0.033], [330.7, -0.45, 0.004, 0.022], [659.8, 0.1, 0.0011, 0.041]] },
   library: { room: 0.9, tones: [[98.1, 0, 0.007, 0.012]], pages: [16, 40, 0.035] },
   crowd: { room: 0.8, crowd: 1, tones: [[73.4, 0, 0.006, 0.011]], thuds: [3.5, 11, 0.055] },
+  // Аметистова тема: без вітру, паперу й вогню. Глибоке поле, повільні чисті тони, далекі сигнали.
+  core: { room: 0.55, tones: [[55, 0, 0.02, 0.013], [82.6, -0.25, 0.012, 0.019], [110.3, 0.25, 0.008, 0.027], [164.9, -0.4, 0.004, 0.034], [246.9, 0.4, 0.0022, 0.021]], blips: [18, 46, 0.012] },
+  orbit: { room: 0.25, tones: [[98, 0, 0.012, 0.011], [146.9, -0.35, 0.011, 0.017], [220.2, 0.35, 0.008, 0.023], [329.8, -0.5, 0.0045, 0.029], [440.6, 0.5, 0.003, 0.019], [659.6, 0.15, 0.0012, 0.037]] },
+  signal: { room: 0.4, tones: [[73.4, 0, 0.013, 0.012], [110.2, 0.2, 0.007, 0.022], [220.6, -0.3, 0.003, 0.031]], blips: [5, 14, 0.03] },
 };
 /** Вирівнювання: усі сцени приблизно однаково гучні, тож перехід не змінює рівня. */
-const TRIM: Record<Scene, number> = { forest: 0.8, castle: 1.45, parchment: 1.8, pages: 1.8, mystic: 1.9, library: 1.6, crowd: 1.45 };
-export const SCENE_LABEL: Record<Scene, string> = { forest: 'ліс і легкий вітер', castle: 'зала старого замку', parchment: 'шелест пергаменту', pages: 'перегортання сторінок', mystic: 'містична тиша', library: 'спокій бібліотеки', crowd: 'голоси в сусідній залі' };
+const TRIM: Record<Scene, number> = { forest: 0.8, castle: 1.45, parchment: 1.8, pages: 1.8, mystic: 1.9, library: 1.6, crowd: 1.45, core: 2.3, orbit: 2.9, signal: 2.8 };
+/** Фони аметистової теми. Перелік інших тем їх не показує, і навпаки. */
+export const TECH_SCENES = { core: 'спокійне поле', orbit: 'повільна орбіта', signal: 'далекі сигнали' } as const;
+export const SCENE_LABEL: Record<Exclude<Scene, keyof typeof TECH_SCENES>, string> = { forest: 'ліс і легкий вітер', castle: 'зала старого замку', parchment: 'шелест пергаменту', pages: 'перегортання сторінок', mystic: 'містична тиша', library: 'спокій бібліотеки', crowd: 'голоси в сусідній залі' };
 
 export function buildAmbient(ctx: BaseAudioContext, scene: Scene, level: number, fadeIn: number): Ambient {
   const recipe = SCENES[scene];
@@ -136,6 +143,7 @@ export function buildAmbient(ctx: BaseAudioContext, scene: Scene, level: number,
   if (recipe.pages) scatter(recipe.pages, farPage);
   if (recipe.embers) scatter(recipe.embers, ember);
   if (recipe.thuds) scatter(recipe.thuds, thud);
+  if (recipe.blips) scatter(recipe.blips, blip);
 
   let stopped: Promise<void> | null = null;
   // Голоси рахуються частинами й підходять плавно, щойно готові; якщо сцену вже змінили, вони не потрібні.

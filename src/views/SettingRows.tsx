@@ -25,10 +25,10 @@ export function Switch({ label, hint, pref, initial, disabled, after }: { label:
     </label>
   );
 }
-export function Volume({ label, pref, initial, disabled, after }: { label: string; pref: string; initial: number; disabled?: boolean; after?: () => void }) {
+export function Volume({ label, hint, pref, initial, disabled, after }: { label: string; hint?: React.ReactNode; pref: string; initial: number; disabled?: boolean; after?: () => void }) {
   const [value, set] = usePref<number>(pref, initial);
   return (
-    <Row label={label}>
+    <Row label={label} hint={hint}>
       <input type="range" min="0" max="100" step="5" aria-label={label} value={Math.round(value * 100)} disabled={disabled}
         onChange={(e) => set(Number(e.target.value) / 100)} onPointerUp={after} onKeyUp={after} />
       <span className="num">{Math.round(value * 100)}%</span>

@@ -1,4 +1,5 @@
 // Бібліотека знань і літопис: зведені сторінки поверх тих самих записів. Нічого не копіюють і не зберігають.
+import { statesIn } from '../lib/textLinks';
 import React, { useState } from 'react';
 import { list, get, create, patch, trash, restore, nameOf, newId, KIND_LABEL, CARD_KINDS, type Entity, type Kind } from '../lib/store';
 import { cards, yearsOf } from '../lib/refs';
@@ -74,7 +75,7 @@ export function AnnalsPage() {
   const [limit, setLimit] = useState(PAGE);
   const states = list('state');
   const all = [...list('event'), ...list('conflict'), ...list('period')];
-  const ofState = (e: Entity) => !state || e.stateId === state || (e.stateIds as string[]).includes(state);
+  const ofState = (e: Entity) => !state || e.stateId === state || statesIn(e).includes(state);
   const rows = all.filter((e) => ofState(e) && (!kind || e.kind === kind)).map((e) => ({ e, y: yearsOf(e) }));
   const dated = rows.filter((r) => r.y).sort((a, b) => a.y![0] - b.y![0] || (a.e.order || 0) - (b.e.order || 0));
   const undated = rows.filter((r) => !r.y);
@@ -83,7 +84,7 @@ export function AnnalsPage() {
       <span className="date">{(e.kind === 'event' ? dateLabel(e) : [e.start, e.end].filter((x: string) => x?.trim()).join(' — ')) || (y ? String(y[0]) : 'без дати')}</span>
       <Icon name={iconOf(e.kind) as IconName} size={17} />
       <span className="annal-body"><span className="lex-name">{nameOf(e)}</span>
-        <span className="muted">{[e.kind === 'event' ? e.type : KIND_LABEL[e.kind], [e.stateId, ...(e.stateIds as string[])].map((s) => get(s) && nameOf(get(s))).filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</span>
+        <span className="muted">{[e.kind === 'event' ? e.type : KIND_LABEL[e.kind], [e.stateId, ...statesIn(e)].map((s) => get(s) && nameOf(get(s))).filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</span>
         {excerpt(e) && <span className="lex-text">{excerpt(e)}</span>}</span>
     </button>
   );

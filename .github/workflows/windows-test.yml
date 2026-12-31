@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 env:
-  PREVIOUS: v1.5.1
+  PREVIOUS: v1.6.0
 
 jobs:
   windows:
@@ -114,6 +114,35 @@ jobs:
           $net = Get-NetTCPConnection -State Established -ErrorAction SilentlyContinue | Where-Object { $_.OwningProcess -eq $p.Id -and $_.RemoteAddress -notmatch '^(127\.|::1)' }
           "Зовнішніх з'єднань програми: $(@($net).Count)"
           Stop-Process -Id $p.Id -Force
+      - name: Заставка розгортається до кінця
+        shell: pwsh
+        run: |
+          # Кадри екрана під час запуску. У 1.6.0 обкладинка зникала на півоберті: ліва сторінка лишалася темною.
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $env:EDIR_DATA_DIR = "$pwd\smoke"
+          $frames = New-Object System.Collections.ArrayList
+          $clock = [Diagnostics.Stopwatch]::StartNew()
+          $p = Start-Process $env:EDIR_APP -PassThru
+          while ($clock.ElapsedMilliseconds -lt 9000) {
+            $t = $clock.ElapsedMilliseconds
+            $m = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($m); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $g.Dispose()
+            $s = New-Object System.Drawing.Bitmap $m, 205, 154; $m.Dispose()
+            [void]$frames.Add(@($t, $s)); Start-Sleep -Milliseconds 40
+          }
+          Stop-Process -Id $p.Id -Force
+          # Пергамент праворуч і ліворуч від корінця (середина екрана) у кожному кадрі.
+          $light = { param($f, $x) $c = $f[1].GetPixel($x, 77); ($c.R -gt 150 -and $c.R -gt $c.B + 20 -and $c.R -lt 250) }
+          $right = $frames | Where-Object { & $light $_ 130 } | Select-Object -First 1
+          $left = $frames | Where-Object { & $light $_ 88 } | Select-Object -First 1
+          if (-not $right -or -not $left) { throw "Книга не розгорнулася" }
+          "Права сторінка з $($right[0]) мс, внутрішній бік обкладинки з $($left[0]) мс"
+          $take = $frames | Where-Object { $_[0] -ge $right[0] - 500 } | Select-Object -First 28
+          $sheet = New-Object System.Drawing.Bitmap (205 * 7), (154 * 4); $g = [System.Drawing.Graphics]::FromImage($sheet); $i = 0
+          foreach ($f in $take) { $g.DrawImage($f[1], 205 * ($i % 7), 154 * [Math]::Floor($i / 7)); $i++ }
+          $o = New-Object System.IO.MemoryStream; $sheet.Save($o, [System.Drawing.Imaging.ImageFormat]::Jpeg); "SHOT:" + [Convert]::ToBase64String($o.ToArray())
+          if ($left[0] - $right[0] -gt 420) { throw "Обкладинка зникає під час розгортання" }
       # Сценарії з клацанням (tests/*.e2e.mjs) тут не запускаються: WebView2 158 не приймає --remote-debugging-port
       # від змінної середовища, тож керувати вікном нічим. Вони виконуються на Linux.
       - uses: actions/upload-artifact@v4

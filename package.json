@@ -1,6 +1,6 @@
 {
   "name": "edir-tendaris",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -17,6 +17,8 @@
     "@fontsource/alegreya-sc": "^6.0.0",
     "@fontsource/cormorant-garamond": "^6.0.0",
     "@fontsource/cormorant-sc": "^6.0.0",
+    "@fontsource/exo-2": "^6.0.2",
+    "@fontsource/manrope": "^6.0.0",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "jszip": "^3.10.1",

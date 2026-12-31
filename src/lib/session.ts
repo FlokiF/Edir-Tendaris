@@ -9,7 +9,8 @@ import { areaOf } from './sections';
 import { syncState, findShared, type Shared } from './sync';
 import { migrate110 } from './migrate';
 import { adoptLegacy } from './geo';
-import { upgrade111, upgrade130, upgrade140, upgrade160 } from './upgrade';
+import { adoptRefs } from './textLinks';
+import { upgrade111, upgrade130, upgrade140, upgrade160, upgrade170 } from './upgrade';
 import { loadRegistry, prepareModules, register } from './modules/registry';
 import { BUILTIN } from '../modules';
 import { CHANGELOG } from '../changelog';
@@ -75,10 +76,11 @@ export async function start() {
     await upgrade130();
     await upgrade140();
     await upgrade160();
+    await upgrade170();
     await prepareModules();
     // Записи зі старих копій чи пристроїв з’являються й пізніше (синхронізація, імпорт).
     let timer: ReturnType<typeof setTimeout> | undefined;
-    onChange(() => { clearTimeout(timer); timer = setTimeout(() => adoptLegacy(), 500); });
+    onChange(() => { clearTimeout(timer); timer = setTimeout(() => { adoptLegacy(); adoptRefs(); }, 500); });
     await followName();
     onChange(() => void followName());
     followAbout();

@@ -5,6 +5,7 @@ import { settings, setSetting, list, get, create, patch, nameOf, flush } from '.
 import { addParent, addPartner, familyOf } from './kin';
 import { hold, ownerIds, matchCapital, setCapital } from './geo';
 import { relate, relatedTo } from './relations';
+import { adoptTexts } from './textLinks';
 import type { Note } from './markdown';
 import type { Entity, Kind } from './model';
 
@@ -246,6 +247,12 @@ export async function importNotes(choices: Choice[]) {
         } else if (label === 'представники' && me.kind === 'dynasty') {
           const p = person();
           if (p) add(me, 'memberIds', p.id);
+        } else if (label === 'засновник' && me.kind === 'religion') {
+          const p = findByName(name, 'character') || findByName(name, 'god');
+          if (p) add(me, 'founderIds', p.id);
+        } else if (label === 'засновник' && me.kind === 'state') {
+          const p = person();
+          if (p) add(me, 'fFounderIds', p.id);
         } else if (label === 'засновник' && me.kind === 'dynasty') {
           const p = person();
           if (p && !get(id)!.founderId) { patch(id, { founderId: p.id }); linked++; }
@@ -261,6 +268,8 @@ export async function importNotes(choices: Choice[]) {
       }
     }
   }
+  // Періоди, сторони війни, божества: у нотатці це посилання, тож і в програмі мають бути посиланнями.
+  linked += adoptTexts(done.map((d) => get(d.id)!).filter(Boolean));
   await flush();
   return { created, updated, linked };
 }

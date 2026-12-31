@@ -30,7 +30,7 @@ export const SCHEMA: Record<Kind, Record<string, unknown>> = {
   project: { name: '', about: '', eras: [], hidden: [] },
   state: {
     name: '', altNames: '', nameOrigin: '', type: '', peopleIds: [], capital: '', capitalId: '', territory: '', summary: '', status: '',
-    fDate: '', fPeriod: '', fFounders: '', fFounderIds: [], fOrigin: '', fReason: '', fCircumstances: '',
+    fDate: '', fPeriod: '', fPeriodId: '', fFounders: '', fFounderIds: [], fOrigin: '', fReason: '', fCircumstances: '',
     fTerritories: '', fSystem: '', fReligionIds: [], fNotes: '',
     government: '', succession: '', dynastyIds: [], institutions: '', divisions: '', polFeatures: '',
     religions: [], history: '', notes: '',
@@ -38,7 +38,7 @@ export const SCHEMA: Record<Kind, Record<string, unknown>> = {
     portraitId: '', portraitSourceId: '', portraitCrop: '', rulerId: '',
   },
   event: {
-    stateId: '', order: 0, title: '', dateStart: '', dateEnd: '', period: '', type: '', sortYear: '', line: '',
+    stateId: '', order: 0, title: '', dateStart: '', dateEnd: '', period: '', periodId: '', type: '', sortYear: '', line: '',
     desc: '', causes: '', effects: '', participants: '', characterIds: [], stateIds: [], dynastyIds: [],
     placeIds: [], orgIds: [], conflictIds: [], notes: '',
   },
@@ -51,12 +51,12 @@ export const SCHEMA: Record<Kind, Record<string, unknown>> = {
     name: '', altNames: '', founderId: '', start: '', end: '', memberIds: [], stateIds: [], parentId: '',
     branchFromId: '', successorId: '', endReason: '', history: '', notes: '',
   },
-  religion: { name: '', altNames: '', founder: '', origin: '', deities: '', beliefs: '', spread: '', notes: '' },
+  religion: { name: '', altNames: '', founder: '', founderIds: [], origin: '', deities: '', beliefs: '', spread: '', notes: '' },
   people: { name: '', altNames: '', origin: '', desc: '', notes: '' },
   period: { name: '', altNames: '', start: '', end: '', startYear: '', endYear: '', stateIds: [], placeIds: [], desc: '', notes: '' },
   place: { name: '', altNames: '', type: '', parentId: '', stateIds: [], desc: '', notes: '' },
   conflict: {
-    name: '', altNames: '', type: '', start: '', end: '', startYear: '', endYear: '', sideA: '', sideB: '',
+    name: '', altNames: '', type: '', start: '', end: '', startYear: '', endYear: '', sideA: '', sideB: '', sideAIds: [], sideBIds: [],
     stateIds: [], characterIds: [], placeIds: [], causes: '', course: '', outcome: '', notes: '',
   },
   org: { name: '', altNames: '', type: '', founded: '', dissolved: '', leaderIds: [], memberIds: [], stateIds: [], placeIds: [], desc: '', notes: '' },
@@ -107,6 +107,21 @@ export const SCHEMA: Record<Kind, Record<string, unknown>> = {
   // Місце в династичній послідовності.
   reign: { dynastyId: '', characterId: '', stateId: '', role: '', title: '', start: '', end: '', order: 0, prevId: '', withId: '', notes: '' },
 };
+
+/**
+ * Поля, де раніше назву іншого запису вписували текстом. Тепер джерело правди — посилання, а текст лишається
+ * лише для того, чого серед записів немає. field — поле з посиланням; rel — універсальний зв'язок (запис rel).
+ */
+export interface TextLink { kind: Kind; text: string; field?: string; rel?: true; many: boolean; targets: Kind[] }
+export const TEXT_LINKS: TextLink[] = [
+  { kind: 'religion', text: 'deities', rel: true, many: true, targets: ['god'] },
+  { kind: 'religion', text: 'founder', field: 'founderIds', many: true, targets: ['character', 'god'] },
+  { kind: 'state', text: 'fFounders', field: 'fFounderIds', many: true, targets: ['character'] },
+  { kind: 'state', text: 'fPeriod', field: 'fPeriodId', many: false, targets: ['period'] },
+  { kind: 'event', text: 'period', field: 'periodId', many: false, targets: ['period'] },
+  { kind: 'conflict', text: 'sideA', field: 'sideAIds', many: true, targets: ['state', 'org', 'dynasty', 'people', 'character'] },
+  { kind: 'conflict', text: 'sideB', field: 'sideBIds', many: true, targets: ['state', 'org', 'dynasty', 'people', 'character'] },
+];
 
 export const LINK_TYPES = ['Розпад', 'Відокремлення', 'Незалежність', 'Об’єднання', 'Завоювання', 'Поглинання', 'Відновлення', 'Спадкоємність'];
 export const PARENT_NATURE = ['Біологічне', 'Усиновлення', 'Прийомне', 'Спірне', 'Невстановлене'];

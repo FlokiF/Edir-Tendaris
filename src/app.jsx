@@ -137,7 +137,7 @@ function Shell() {
   else if (p0 === 'politics') page = <PoliticsPage id={p1} />;
   else if (p0 === 'history') page = <Atlas onClose={() => go(back.current)} />;
   else if (p0 === 'search') page = <SearchPage />;
-  else if (p0 in SETTINGS) page = <SettingsPage focus={SETTINGS[p0]} />;
+  else if (p0 in SETTINGS) page = <SettingsPage focus={SETTINGS[p0] || p1 || ''} />;
   else if (p0 === 'gtree') page = <FamilyTree key={`g${p1 || ''}`} rootId={p1} kind="god" />;
   else if (p0 === 'annals') page = <AnnalsPage />;
   else if (p0 === 'chronicles') page = <ChroniclesPage />;

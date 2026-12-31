@@ -3,10 +3,18 @@ import { getPref, setPref, onPrefs, prefsLoaded } from './prefs';
 import { PENS, SOUNDS, render, type Cue, type Group, type PenKind, type Sound, type SoundName } from './synth';
 import { buildAmbient, type Ambient } from './ambient';
 import type { Area, Scene } from './sections';
+import { TECH, renderTech } from './synthTech';
+import { AMETHYST, amethyst, kitOf, type Kit } from './theme';
 
 export { PENS, SOUNDS, type Cue, type Group, type PenKind, type SoundName };
 export const pen = () => getPref<PenKind>('snd-pen', 'quill');
-let inked: PenKind = 'quill';
+/** Чим зараз «пишемо»: перо або клавіші — і з якого набору решта звуків. */
+const voice = () => (kitOf() === 'tech' ? `tech:${amethyst('am-keys')}` : `classic:${pen()}`);
+let inked = '', kit: Kit = 'classic';
+export const labelOf = (name: SoundName) => (kitOf() === 'tech' && TECH[name].label) || SOUNDS[name].label;
+const lengthOf = (name: SoundName) => (kitOf() === 'tech' ? TECH[name].length : SOUNDS[name].length);
+/** Гучність теми діє поверх загальної. */
+const loud = () => curve(getPref('snd-volume', DEFAULT_VOLUME)) * 3.2 * (kitOf() === 'tech' ? curve(amethyst('am-volume')) / 0.64 : 1);
 export const GROUP_PREF: Record<Group, string> = { buttons: 'snd-buttons', interface: 'snd-interface', saves: 'snd-saves', politics: 'snd-politics', typing: 'snd-typing', erasing: 'snd-erasing' };
 export const VOLUME_PREF: Record<Group, string> = { buttons: 'snd-vol-buttons', interface: 'snd-vol-interface', saves: 'snd-vol-saves', politics: 'snd-vol-politics', typing: 'snd-vol-typing', erasing: 'snd-vol-erasing' };
 export const DEFAULT_GROUP_VOLUME: Record<Group, number> = { buttons: 0.8, interface: 0.8, saves: 0.8, politics: 0.8, typing: 0.6, erasing: 0.6 };
@@ -33,7 +41,7 @@ function audio(): AudioContext | null {
     if (typeof AudioContext === 'undefined') return null;
     try { ctx = new AudioContext({ latencyHint: 'interactive' }); } catch { return null; }
     master = ctx.createGain();
-    master.gain.value = curve(getPref('snd-volume', DEFAULT_VOLUME)) * 3.2;
+    master.gain.value = loud();
     master.connect(ctx.destination);
     for (const g of GROUPS) { const node = ctx.createGain(); node.gain.value = curve(groupVolume(g)) / 0.64; node.connect(master); groups.set(g, node); }
   }
@@ -56,10 +64,12 @@ export function allowed(name: SoundName): boolean {
 }
 
 function bufferOf(name: SoundName, c: AudioContext): AudioBuffer {
-  if (inked !== pen()) { inked = pen(); for (const n of buffers.keys()) if (SOUNDS[n].group === 'typing') buffers.delete(n); }
+  // Інша тема — інший набір; інше перо чи клавіші — лише звуки письма.
+  const now = voice();
+  if (inked !== now) { const next = kitOf(); for (const n of [...buffers.keys()]) if (next !== kit || SOUNDS[n].group === 'typing') buffers.delete(n); inked = now; kit = next; }
   let buffer = buffers.get(name);
   if (!buffer) {
-    const data = render(name, c.sampleRate, inked);
+    const data = kit === 'tech' ? renderTech(name, c.sampleRate, amethyst('am-keys')) : render(name, c.sampleRate, pen());
     buffer = c.createBuffer(1, data.length, c.sampleRate);
     buffer.getChannelData(0).set(data);
     buffers.set(name, buffer);
@@ -136,7 +146,7 @@ export class Scribe {
     const accent = mark === 'letter' && (this.wordStart || gap > 420) ? 1.12 : 1;
     this.voice = this.start(name, 0.94 + this.random() * 0.12 + haste * 0.04, (1 - 0.42 * haste) * accent * (0.84 + this.random() * 0.26));
     this.wordStart = mark !== 'letter';
-    this.doing = 'write'; this.pressed = now; this.until = now + SOUNDS[name].length * 1000;
+    this.doing = 'write'; this.pressed = now; this.until = now + lengthOf(name) * 1000;
     return name;
   }
   private erase(now: number): SoundName | null {
@@ -145,7 +155,7 @@ export class Scribe {
     if (!same && now < this.until) this.voice?.stop(0.12);
     const name = this.pick(ERASE, 1), rate = 0.94 + this.random() * 0.12;
     this.doing = 'erase'; this.wordStart = true;
-    this.until = now + (SOUNDS[name].length / rate) * 1000 - 170 + this.random() * 150;
+    this.until = now + (lengthOf(name) / rate) * 1000 - 170 + this.random() * 150;
     this.voice = this.start(name, rate, 1);
     return name;
   }
@@ -230,6 +240,8 @@ export function setArea(next: Area | null) {
 /** Початкова область, ще до запуску фону. */
 export const openArea = (a: Area) => { clearTimeout(areaTimer); area = a; };
 export function sceneFor(a: Area): Scene | 'off' {
+  // Аметистова тема має власний фон на всі розділи, якщо людина не попросила «як в інших темах».
+  if (kitOf() === 'tech' && amethyst('am-scene') !== 'areas') return amethyst('am-scene') as Scene | 'off';
   if (!getPref('amb-context', true)) return getPref<Scene | 'off'>('amb-scene', 'forest');
   return getPref<Partial<Record<Area, Scene | 'off'>>>('amb-scenes', {})[a] ?? DEFAULT_SCENES[a];
 }
@@ -273,7 +285,7 @@ export async function hush(ms = 260) {
 
 /** Усі параметри звуку й атмосфери — до типових. */
 export function resetSounds() {
-  const defaults: Record<string, unknown> = { snd: true, 'snd-pen': 'quill', 'snd-volume': DEFAULT_VOLUME, amb: false, 'amb-volume': DEFAULT_AMBIENT_VOLUME, 'amb-auto': true, 'amb-away': 'pause', 'amb-context': true, 'amb-scenes': {}, 'amb-scene': 'forest', 'snd-politics-off': [] };
+  const defaults: Record<string, unknown> = { snd: true, 'snd-pen': 'quill', 'snd-volume': DEFAULT_VOLUME, amb: false, 'amb-volume': DEFAULT_AMBIENT_VOLUME, 'amb-auto': true, 'amb-away': 'pause', 'amb-context': true, 'amb-scenes': {}, 'amb-scene': 'forest', 'snd-politics-off': [], 'am-volume': AMETHYST['am-volume'], 'am-keys': AMETHYST['am-keys'], 'am-scene': AMETHYST['am-scene'] };
   for (const g of GROUPS) { defaults[GROUP_PREF[g]] = true; defaults[VOLUME_PREF[g]] = DEFAULT_GROUP_VOLUME[g]; }
   stopPreview();
   for (const [k, v] of Object.entries(defaults)) setPref(k, v);
@@ -285,7 +297,7 @@ export function installSounds() {
   installed = true;
   onPrefs(() => {
     if (ctx && master) {
-      master.gain.setTargetAtTime(curve(getPref('snd-volume', DEFAULT_VOLUME)) * 3.2, ctx.currentTime, 0.03);
+      master.gain.setTargetAtTime(loud(), ctx.currentTime, 0.03);
       for (const [g, node] of groups) node.gain.setTargetAtTime(curve(groupVolume(g)) / 0.64, ctx.currentTime, 0.03);
     }
     sync();

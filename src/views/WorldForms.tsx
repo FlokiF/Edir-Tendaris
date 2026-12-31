@@ -1,43 +1,21 @@
 // Форми нових розділів: божества, сутності, артефакти, терміни. Жодне поле не обов'язкове.
-import React, { useId, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { get, list, patch, create, trash, restore, nameOf, KIND_LABEL, type Entity, type Kind } from '../lib/store';
 import { journeyOf, currentOwner, ownerName } from '../lib/relations';
 import { TYPE_LISTS, type TypedKind } from '../lib/typeLists';
 import { lookalikes } from '../lib/terms';
-import { Field, go, hrefFor, toast } from '../ui';
+import { Field, Picker, go, hrefFor, toast } from '../ui';
+import { TypeRow } from './TypeRow';
 import { RelatedField } from './Related';
 import KinPanel from './KinPanel';
 import Portrait from './Portrait';
 import PickModal from './PickModal';
-import TypeField from './TypeField';
 import Select from './Select';
 import Fold from './Fold';
 import Icon from './Icon';
 
 const text = (e: Entity) => (k: string, label: string, extra: Record<string, unknown> = {}) => <Field label={label} value={e[k]} onChange={(v: string) => patch(e.id, { [k]: v })} {...extra} />;
 const LONG = { long: true, rows: 3 };
-
-export function TypeRow({ e, label = 'Тип', word }: { e: Entity; label?: string; word?: string }) {
-  const id = useId().replace(/:/g, '');
-  return <div className="field"><label htmlFor={id}>{label}</label><TypeField kind={e.kind as TypedKind} word={word} id={id} exceptId={e.id} value={e.type} onChange={(v) => patch(e.id, { type: v })} /></div>;
-}
-
-/** Посилання на один чи кілька записів, що зберігаються в самому записі (творець, місце). */
-function RefField({ e, field, label, kinds, single }: { e: Entity; field: string; label: string; kinds: Kind[]; single?: boolean }) {
-  const [open, setOpen] = useState(false);
-  const ids = (single ? [e[field]] : e[field] as string[]).filter((x) => get(x)) as string[];
-  const set = (next: string[]) => patch(e.id, { [field]: single ? next[0] || '' : next });
-  return (
-    <div className="field picker">
-      <span className="lbl">{label}</span>
-      <div className="chips">
-        {ids.map((id) => <span className="chip" key={id}><button type="button" className="chip-name" onClick={() => go(hrefFor(get(id)!))}>{nameOf(get(id))}</button><button type="button" className="chip-x" aria-label={`Прибрати: ${nameOf(get(id))}`} onClick={() => set(ids.filter((x) => x !== id))}><Icon name="close" size={13} /></button></span>)}
-        <button type="button" className="btn small picker-open" aria-label={`${label}: обрати`} onClick={() => setOpen(true)}>{single && ids.length ? 'Змінити…' : 'Обрати…'}</button>
-      </div>
-      {open && <PickModal kind={kinds.length === 1 ? kinds[0] : kinds} title={label} selected={ids} exclude={[e.id]} single={single} replaces={single} onAdd={(id) => set(single ? [id] : [...new Set([...(get(e.id)![field] as string[]), id])])} onRemove={(id) => set((single ? [] : get(e.id)![field] as string[]).filter((x: string) => x !== id))} onClose={() => setOpen(false)} />}
-    </div>
-  );
-}
 
 /* ---------- Божество ---------- */
 export const GOD_LINKS: Kind[] = ['religion', 'people', 'place', 'artifact', 'god'];
@@ -145,9 +123,9 @@ export function ArtifactForm({ e }: { e: Entity }) {
       {f('name', 'Назва')}{f('altNames', 'Інші назви')}
       <Portrait c={e} word="зображення" />
       <TypeRow e={e} />{f('material', 'Матеріал')}
-      <RefField e={e} field="creatorIds" label="Творець" kinds={['character', 'god', 'people', 'org', 'creature']} />{f('start', 'Час створення')}
-      <RefField e={e} field="originPlaceId" label="Місце створення" kinds={['place']} single />
-      <RefField e={e} field="placeId" label="Де зараз" kinds={['place']} single />
+      <Picker label="Творець" kind={['character', 'god', 'people', 'org', 'creature']} ids={e.creatorIds} exclude={[e.id]} onChange={(v: string[]) => patch(e.id, { creatorIds: v })} />{f('start', 'Час створення')}
+      <Picker label="Місце створення" kind="place" single ids={e.originPlaceId ? [e.originPlaceId] : []} onChange={(v: string[]) => patch(e.id, { originPlaceId: v[0] || '' })} />
+      <Picker label="Де зараз" kind="place" single ids={e.placeId ? [e.placeId] : []} onChange={(v: string[]) => patch(e.id, { placeId: v[0] || '' })} />
       {f('whereabouts', 'Місцезнаходження (уточнення)', { long: true, rows: 1 })}
       <Journey e={e} />
       {f('origin', 'Походження', LONG)}

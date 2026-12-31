@@ -1,7 +1,7 @@
 // Стан програми в пам'яті + запис у локальну базу. Інтерфейс працює лише через ці функції.
 import { useSyncExternalStore } from 'react';
 import { backend, type Attachment, type Universe } from './backend';
-import { Entity, Kind, SCHEMA, normalize, migrateLegacy, nameOf, okId, KIND_LABEL } from './model';
+import { Entity, Kind, SCHEMA, TEXT_LINKS, normalize, migrateLegacy, nameOf, okId, KIND_LABEL } from './model';
 import { mergeOne, maxVV, compareVV } from './merge';
 
 export { nameOf, KIND_LABEL };
@@ -16,6 +16,8 @@ export interface DeviceSettings {
   upgrade130: number;
   upgrade140: number;
   upgrade160: number;
+  /** Перше відкриття у 1.7.0: коли й скільки записаних текстом назв стали посиланнями. */
+  upgrade170: { at: number; linked: number; seen: boolean } | null;
   /** Звіт про перенесення ролей батьків (один раз на всесвіт). */
   /** Коли всесвіт уперше відкрили у 1.1.1 і скільки столиць зіставлено. */
   upgrade111: { at: number; capitals: number } | null;
@@ -28,7 +30,7 @@ const subs = new Set<() => void>();
 const dirty = new Set<string>();
 
 export const settings: DeviceSettings = {
-  deviceId: '', deviceName: '', syncFolder: '', syncAuto: true, syncSkip: [], lastSync: 0, vault: '', obsFiles: {}, conflicts: {}, migration110: null, upgrade111: null, upgrade130: 0, upgrade140: 0, upgrade160: 0,
+  deviceId: '', deviceName: '', syncFolder: '', syncAuto: true, syncSkip: [], lastSync: 0, vault: '', obsFiles: {}, conflicts: {}, migration110: null, upgrade111: null, upgrade130: 0, upgrade140: 0, upgrade160: 0, upgrade170: null,
 };
 export const status = { saving: false, error: '', dataDir: '', ready: false, loadError: '' };
 
@@ -182,6 +184,15 @@ export function purge(id: string) {
   // Історія артефакту не губить власника, якого стерто назавжди: лишається його ім'я.
   live.filter((x) => x.kind === 'possession' && x.artifactId !== id && (x.ownerId === id || x.placeId === id))
     .forEach((x) => commit({ ...x, ...(x.ownerId === id ? { ownerId: '', ownerText: String(x.ownerText || '').trim() || nameOf(e) } : {}), ...(x.placeId === id ? { placeId: '' } : {}), u: stamp(x) }));
+  // Так само назва не зникає з полів, які посилалися на стертий запис: лишається текстом.
+  for (const t of TEXT_LINKS) {
+    if (!t.targets.includes(e.kind)) continue;
+    const had = (x: Entity) => (t.rel ? live.some((r) => r.kind === 'rel' && !r.del && ((r.a === id && r.b === x.id) || (r.b === id && r.a === x.id))) : t.many ? (x[t.field!] as string[]).includes(id) : x[t.field!] === id);
+    live.filter((x) => x.kind === t.kind && x.id !== id && had(x)).forEach((x) => {
+      const now = ents[x.id], text = String(now[t.text] || '').trim();
+      commit({ ...now, ...(t.rel ? {} : { [t.field!]: t.many ? (now[t.field!] as string[]).filter((i) => i !== id) : '' }), [t.text]: [text, nameOf(e)].filter(Boolean).join(', '), u: stamp(now) });
+    });
+  }
   const pacts = new Set(live.filter((x) => x.kind === 'pact' && (x.a === id || x.b === id)).map((x) => x.id));
   live.filter((x) => (x.kind === 'link' && (x.from === id || x.to === id)) || (x.kind === 'kin' && (x.a === id || x.b === id))
     || (x.kind === 'reign' && (x.characterId === id || x.dynastyId === id)) || (x.kind === 'record' && x.categoryId === id)
@@ -255,7 +266,7 @@ export async function boot(open?: Pick<Universe, 'id' | 'uid' | 'layout' | 'role
 /* ---------- Резервна копія ---------- */
 /** Версія формату файлів копій і обміну. 4 — столиця як зв’язок і зображення всередині описів. */
 export const FILE_SCHEMA = 4;
-const NEW_FIELDS: Partial<Record<Kind, string[]>> = { character: ['placeIds', 'portraitSourceId', 'portraitCrop'], org: ['placeIds'], period: ['placeIds'], state: ['capitalId', 'portraitId', 'portraitSourceId', 'portraitCrop', 'rulerId'], project: ['about'], kin: ['twin'] };
+const NEW_FIELDS: Partial<Record<Kind, string[]>> = { character: ['placeIds', 'portraitSourceId', 'portraitCrop'], org: ['placeIds'], period: ['placeIds'], state: ['capitalId', 'portraitId', 'portraitSourceId', 'portraitCrop', 'rulerId', 'fPeriodId'], project: ['about'], kin: ['twin'], religion: ['founderIds'], event: ['periodId'], conflict: ['sideAIds', 'sideBIds'] };
 /** Файл старої програми не знає нових полів: не даємо йому стерти те, що вже є тут. */
 export function keepNewFields(raw: any): any {
   const local = ents[raw?.id];

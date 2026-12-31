@@ -12,7 +12,7 @@ import { when, ACTION_LABEL, revert } from './Extras';
 const SNAP_LABEL: Record<string, string> = {
   daily: 'щоденний', manual: 'створений вами', 'before-import': 'перед імпортом', 'before-sync': 'перед синхронізацією', 'before-server': 'перед обміном із сервером',
   'before-obsidian-import': 'перед імпортом нотаток', 'before-restore': 'перед відновленням', 'before-migration': 'перед оновленням бази',
-  'before-migration-1-1-0': 'стан версії 1.0.0', 'before-migration-110': 'перед виправленням ролей батьків', 'before-1-1-1': 'перед переходом на 1.1.1', 'before-1-3-0': 'перед переходом на 1.3.0', 'before-1-4-0': 'перед переходом на 1.4.0', 'before-migration-1-6-0': 'перед переходом на 1.6.0', 'before-update': 'перед оновленням програми', 'before-delete': 'перед видаленням',
+  'before-migration-1-1-0': 'стан версії 1.0.0', 'before-migration-110': 'перед виправленням ролей батьків', 'before-1-1-1': 'перед переходом на 1.1.1', 'before-1-3-0': 'перед переходом на 1.3.0', 'before-1-4-0': 'перед переходом на 1.4.0', 'before-migration-1-6-0': 'перед переходом на 1.6.0', 'before-migration-1-7-0': 'перед переходом на 1.7.0', 'before-update': 'перед оновленням програми', 'before-delete': 'перед видаленням',
 };
 const snapLabel = (name: string) => SNAP_LABEL[name.replace(/^edir-\d+-/, '').replace(/\.db$/, '')] || name;
 

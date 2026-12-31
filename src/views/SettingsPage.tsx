@@ -1,12 +1,14 @@
-// Налаштування: категорії з описом, що згортаються й пам’ятають свій стан. Працює і в головному меню
-// (без відкритого всесвіту), і в робочому просторі.
-import React, { useEffect, useState, useSyncExternalStore } from 'react';
+// Налаштування: ліворуч категорії, праворуч лише вибрана з них, як у меню ігор. Працює і в головному меню
+// (без відкритого всесвіту), і в робочому просторі. Адреса категорії — options-<id>.
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { trash, project, projectName, setProject, newId, everything, status, settings } from '../lib/store';
 import { applyScale, session, toMenu } from '../lib/session';
 import { Field, confirmBox, toast, oops, go, usePref } from '../ui';
 import type { Era } from '../lib/dates';
-import { SOUNDS, CUES, type Cue, GROUP_PREF, VOLUME_PREF, DEFAULT_GROUP_VOLUME, DEFAULT_VOLUME, DEFAULT_AMBIENT_VOLUME, DEFAULT_SCENES, preview, previewAmbient, setAmbient, resetSounds, previewTyping, PENS, type PenKind, ambientState, ambientScene, onAmbient, type Group, type SoundName } from '../lib/sounds';
-import { SCENE_LABEL } from '../lib/ambient';
+import { SOUNDS, CUES, labelOf, type Cue, GROUP_PREF, VOLUME_PREF, DEFAULT_GROUP_VOLUME, DEFAULT_VOLUME, DEFAULT_AMBIENT_VOLUME, DEFAULT_SCENES, preview, previewAmbient, setAmbient, resetSounds, previewTyping, PENS, type PenKind, ambientState, ambientScene, onAmbient, type Group, type SoundName } from '../lib/sounds';
+import { SCENE_LABEL, TECH_SCENES } from '../lib/ambient';
+import { AMETHYST, THEMES, type Theme } from '../lib/theme';
+import { KEYS, type Keys } from '../lib/synthTech';
 import { GROUPS as GROUP_LIST, HIDEABLE, type Area, type Scene } from '../lib/sections';
 import { stepItem, stepGroup } from '../lib/nav';
 import { updateState } from '../lib/updater';
@@ -16,7 +18,6 @@ import Select from './Select';
 import { Row, Choice, Switch, Volume } from './SettingRows';
 import ServerPage from './ServerPage';
 import DiscordPage from './DiscordPage';
-import Fold from './Fold';
 import Icon, { type IconName } from './Icon';
 import { Account, SettingsTransfer } from './AccountPage';
 import { Updates } from './UpdatesPage';
@@ -41,14 +42,43 @@ function StartWindow() {
     </Row>
   );
 }
+/** Тему видно ще до вибору: три мініатюри замість списку. */
+function ThemePick() {
+  const [theme, set] = usePref<Theme>('theme', 'dark');
+  return (
+    <div className="theme-pick" role="radiogroup" aria-label="Тема">
+      {THEMES.map(([id, name]) => (
+        <button key={id} role="radio" aria-checked={theme === id} className="theme-card" data-look={id} onClick={() => set(id)}>
+          <span className="theme-view" aria-hidden="true"><i /><b /><em /></span><span>{name}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+/** Власні параметри аметистової теми. В інших темах вони не діють, тому й не показуються. */
+function AmethystLook() {
+  const reset = () => (Object.keys(AMETHYST) as (keyof typeof AMETHYST)[]).filter((k) => !['am-volume', 'am-keys', 'am-scene'].includes(k)).forEach((k) => setPref(k, AMETHYST[k]));
+  return (
+    <div className="set-group" data-amethyst>
+      <h4>Параметри аметистової теми</h4>
+      <Volume label="Фіолетове підсвічування" pref="am-glow" initial={AMETHYST['am-glow']} />
+      <Volume label="Світлові контури" pref="am-light" initial={AMETHYST['am-light']} />
+      <Volume label="Прозорість панелей" pref="am-glass" initial={AMETHYST['am-glass']} hint="Навіть на 100% основа під текстом лишається темною." />
+      <Volume label="Декоративна геометрія" pref="am-deco" initial={AMETHYST['am-deco']} hint="Лінії й сітка на тлі. 0% — чисте тло." />
+      <Choice label="Рух світла" pref="am-motion" initial={AMETHYST['am-motion']} hint="Повільні рухи, властиві лише цій темі. Решта анімацій — нижче." options={[['full', 'виразний'], ['calm', 'спокійний'], ['off', 'без руху']]} />
+      <div className="row"><button className="btn small" onClick={reset}><Icon name="reset" size={14} /> Типові параметри теми</button><button className="btn small ghost" onClick={() => go('options-sounds')}><Icon name="sound" size={14} /> Звуки теми</button></div>
+    </div>
+  );
+}
 function Look() {
+  const [theme] = usePref<Theme>('theme', 'dark');
   return (
     <React.Fragment>
-      <Choice label="Тема" pref="theme" initial="dark" options={[['dark', 'темна'], ['parchment', 'пергаментна']]} />
-      <Choice label="Колір оздоблення" pref="accent" initial="gold" options={[['gold', 'золото'], ['copper', 'мідь'], ['silver', 'срібло'], ['emerald', 'смарагд'], ['azure', 'лазур']]} />
+      <ThemePick />
+      {theme === 'amethyst' ? <AmethystLook /> : <Choice label="Колір оздоблення" pref="accent" initial="gold" options={[['gold', 'золото'], ['copper', 'мідь'], ['silver', 'срібло'], ['emerald', 'смарагд'], ['azure', 'лазур']]} />}
       <Choice label="Масштаб інтерфейсу" pref="ui-scale" initial={1} after={applyScale} options={[[0.9, '90%'], [1, '100%'], [1.1, '110%'], [1.25, '125%']]} />
       {backend.native && <StartWindow />}
-      <Choice label="Сімейні дерева: фон" pref="tree-light" initial={true} options={[[true, 'пергамент'], [false, 'темний']]} />
+      {theme !== 'amethyst' && <Choice label="Сімейні дерева: фон" pref="tree-light" initial={true} options={[[true, 'пергамент'], [false, 'темний']]} />}
       <Choice label="Портрети в деревах" pref="tree-portraits" initial={true} options={[[true, 'показувати'], [false, 'сховати']]} />
       <Choice label="Хронологія держави" pref="dir" initial="v" options={[['v', 'вертикальна'], ['h', 'горизонтальна']]} />
       <Choice label="Атлас часу" pref="atlas-dir" initial="h" options={[['h', 'горизонтальний'], ['v', 'вертикальний']]} />
@@ -71,57 +101,79 @@ function Sounds() {
   const [on] = usePref('snd', true);
   const [typing] = usePref('snd-typing', true);
   const [off, setOff] = usePref<Cue[]>('snd-politics-off', []);
-  const [scene] = usePref<Scene | 'off'>('amb-scene', 'forest');
-  const [amb] = usePref('amb', false);
-  const [context] = usePref('amb-context', true);
-  const [scenes, setScenes] = usePref<Partial<Record<Area, Scene | 'off'>>>('amb-scenes', {});
-  const state = useSyncExternalStore(onAmbient, () => `${ambientState()}:${ambientScene() || ''}`);
+  const tech = usePref<Theme>('theme', 'dark')[0] === 'amethyst';
   const reset = async () => { if (await confirmBox({ title: 'Повернути типові звуки?', text: 'Гучність, групи звуків і атмосфера розділів стануть такими, як одразу після встановлення.', ok: 'Повернути', tone: 'primary' })) resetSounds(); };
   return (
     <React.Fragment>
       <Switch label="Звуки програми" hint="Вимикає всі короткі звуки одразу. Атмосфера керується окремо." pref="snd" initial={true} after={(v) => v && setTimeout(() => preview('on'), 60)} />
       <Volume label="Загальна гучність" pref="snd-volume" initial={DEFAULT_VOLUME} disabled={!on} after={() => preview('pick')} />
+      {tech && <Volume label="Гучність звуків аметистової теми" pref="am-volume" initial={AMETHYST['am-volume']} disabled={!on} hint="Ця тема має власний набір звуків. Ця гучність діє поверх загальної й лише в ній." after={() => preview('tab')} />}
       {GROUPS.map(([g, label, hint]) => (
         <div className="set-group" key={g}>
-          <Switch label={label} hint={hint} pref={GROUP_PREF[g]} initial={g === 'erasing' ? typing : true} disabled={!on} />
+          <Switch label={label} hint={tech && TECH_HINT[g] || hint} pref={GROUP_PREF[g]} initial={g === 'erasing' ? typing : true} disabled={!on} />
           <Volume label={`Гучність: ${label.toLocaleLowerCase('uk')}`} pref={VOLUME_PREF[g]} initial={DEFAULT_GROUP_VOLUME[g]} disabled={!on} after={() => preview(g === 'politics' ? 'polTreaty' : g === 'typing' ? 'quill1' : g === 'erasing' ? 'erase1' : g === 'saves' ? 'confirm' : g === 'interface' ? 'tab' : 'tap')} />
           {g === 'politics' && <Row label="Які події озвучувати"><div className="chips">{CUES.map(([k, name]) => <button key={k} className="chip toggle" aria-pressed={!off.includes(k)} disabled={!on} onClick={() => setOff(off.includes(k) ? off.filter((x) => x !== k) : [...off, k])}>{name}</button>)}</div></Row>}
           {g === 'typing' && (
             <React.Fragment>
-              <Choice<PenKind> label="Перо" pref="snd-pen" initial="quill" options={(Object.keys(PENS) as PenKind[]).map((k) => [k, PENS[k].label])} after={() => setTimeout(previewTyping, 80)} />
+              {tech ? <Choice<Keys> label="Дотик" pref="am-keys" initial="holo" options={(Object.keys(KEYS) as Keys[]).map((k) => [k, KEYS[k]])} after={() => setTimeout(previewTyping, 80)} /> : <Choice<PenKind> label="Перо" pref="snd-pen" initial="quill" options={(Object.keys(PENS) as PenKind[]).map((k) => [k, PENS[k].label])} after={() => setTimeout(previewTyping, 80)} />}
               <Row label="Як звучить набір" hint="Одна літера, кілька слів спокійно, речення швидко."><span data-silent><button className="btn small" onClick={previewTyping}><Icon name="sound" size={14} /> Прослухати</button></span></Row>
             </React.Fragment>
           )}
           <div className="samples" data-silent aria-label={`Прослухати: ${label}`}>
-            {(Object.keys(SOUNDS) as SoundName[]).filter((n) => SOUNDS[n].group === g).map((n) => <button key={n} className="chip toggle" onClick={() => preview(n)}><Icon name="sound" size={13} /> {SOUNDS[n].label}</button>)}
+            {(Object.keys(SOUNDS) as SoundName[]).filter((n) => SOUNDS[n].group === g).map((n) => <button key={n} className="chip toggle" onClick={() => preview(n)}><Icon name="sound" size={13} /> {labelOf(n)}</button>)}
           </div>
         </div>
       ))}
-      <h4>Фонова атмосфера</h4>
+      <div className="row"><button className="btn" onClick={() => void reset()}><Icon name="reset" size={15} /> Повернути типові звуки</button></div>
+    </React.Fragment>
+  );
+}
+
+function Atmosphere() {
+  const tech = usePref<Theme>('theme', 'dark')[0] === 'amethyst';
+  const [own] = usePref<keyof typeof TECH_SCENES | 'areas' | 'off'>('am-scene', 'core');
+  const [scene] = usePref<Scene | 'off'>('amb-scene', 'forest');
+  const [amb] = usePref('amb', false);
+  const [context] = usePref('amb-context', true);
+  const [scenes, setScenes] = usePref<Partial<Record<Area, Scene | 'off'>>>('amb-scenes', {});
+  const state = useSyncExternalStore(onAmbient, () => `${ambientState()}:${ambientScene() || ''}`);
+  const areas = !tech || own === 'areas';
+  return (
+    <React.Fragment>
       <Switch label="Фонова атмосфера" hint="Дуже тихе тло без мелодії, своє для кожного розділу." pref="amb" initial={false} after={(v) => setAmbient(v)} />
       <Volume label="Гучність атмосфери" pref="amb-volume" initial={DEFAULT_AMBIENT_VOLUME} />
+      {tech && <Row label="Фон аметистової теми" hint="Свій набір цієї теми. «Як в інших темах» повертає вибір за розділами.">
+        <AmethystScene /><span data-silent><button className="icon-btn" title="Прослухати 12 секунд" aria-label="Прослухати фон теми" disabled={own === 'off' || own === 'areas'} aria-pressed={state === `preview:${own}`} onClick={() => previewAmbient(own as Scene)}><Icon name="sound" size={16} /></button></span></Row>}
+      {areas && <React.Fragment>
       <Switch label="Змінювати за розділом" hint="Якщо вимкнути, усюди звучить одна атмосфера." pref="amb-context" initial={true} disabled={!amb} />
       {!context && <Row label="Одна для всіх розділів"><SceneSelect />
         <span data-silent><button className="icon-btn" title="Прослухати 12 секунд" aria-label="Прослухати атмосферу" disabled={scene === 'off'} aria-pressed={state === `preview:${scene}`} onClick={() => previewAmbient(scene as Scene)}><Icon name="sound" size={16} /></button></span></Row>}
       {context && AREAS.map(([a, label]) => (
         <Row key={a} label={label}>
           <Select aria-label={`Атмосфера: ${label}`} value={scenes[a] ?? DEFAULT_SCENES[a]} onChange={(e) => setScenes({ ...scenes, [a]: e.target.value as Scene | 'off' })}>
-            {(Object.keys(SCENE_LABEL) as Scene[]).map((s) => <option key={s} value={s}>{SCENE_LABEL[s]}</option>)}
+            {SCENE_LIST.map((s) => <option key={s} value={s}>{SCENE_LABEL[s]}</option>)}
             <option value="off">без звуку</option>
           </Select>
           <span data-silent><button className="icon-btn" title="Прослухати 12 секунд" aria-label={`Прослухати: ${label}`} disabled={(scenes[a] ?? DEFAULT_SCENES[a]) === 'off'} aria-pressed={state === `preview:${scenes[a] ?? DEFAULT_SCENES[a]}`} onClick={() => previewAmbient((scenes[a] ?? DEFAULT_SCENES[a]) as Scene)}><Icon name="sound" size={16} /></button></span>
         </Row>
       ))}
+      </React.Fragment>}
       <Switch label="Починати разом із програмою" hint="Якщо вимкнути, атмосфера сама не заграє: її вмикає кнопка з нотою вгорі." pref="amb-auto" initial={true} disabled={!amb} />
       <Choice label="Коли вікно згорнуте" pref="amb-away" initial="pause" options={[['pause', 'стихати'], ['play', 'грати далі']]} />
-      <div className="row"><button className="btn" onClick={() => void reset()}><Icon name="reset" size={15} /> Повернути типові звуки</button></div>
     </React.Fragment>
   );
 }
 
+const SCENE_LIST = Object.keys(SCENE_LABEL) as (keyof typeof SCENE_LABEL)[];
+/** Описи груп звуків, які в аметистовій темі звучать інакше. */
+const TECH_HINT: Partial<Record<Group, string>> = { typing: 'Кожна літера — короткий дотик до світляної поверхні.', erasing: 'Світло згасає під рукою, коли ви видаляєте текст.' };
+function AmethystScene() {
+  const [scene, set] = usePref<string>('am-scene', 'core');
+  return <Select aria-label="Фон аметистової теми" value={scene} onChange={(e) => set(e.target.value)}>{Object.entries(TECH_SCENES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}<option value="areas">як в інших темах</option><option value="off">без звуку</option></Select>;
+}
 function SceneSelect() {
   const [scene, set] = usePref<Scene | 'off'>('amb-scene', 'forest');
-  return <Select aria-label="Атмосфера для всіх розділів" value={scene} onChange={(e) => set(e.target.value as Scene | 'off')}>{(Object.keys(SCENE_LABEL) as Scene[]).map((s) => <option key={s} value={s}>{SCENE_LABEL[s]}</option>)}<option value="off">без звуку</option></Select>;
+  return <Select aria-label="Атмосфера для всіх розділів" value={scene} onChange={(e) => set(e.target.value as Scene | 'off')}>{SCENE_LIST.map((s) => <option key={s} value={s}>{SCENE_LABEL[s]}</option>)}<option value="off">без звуку</option></Select>;
 }
 function PantheonSettings() {
   return (
@@ -144,7 +196,7 @@ function PoliticsSettings({ world }: { world: boolean }) {
       <Switch label="Одразу записувати в хронологію" hint="Типовий стан прапорця «додати подію в хронології обох держав»." pref="pol-event" initial={true} />
       <h4>Свої види відносин</h4>
       {world ? <OwnTypes /> : <Closed />}
-      <p className="hint">Звуки політичних подій налаштовуються в категорії «Звуки та атмосфера».</p>
+      <p className="hint">Звуки політичних подій налаштовуються в категорії «Звуки».</p>
     </React.Fragment>
   );
 }
@@ -270,65 +322,67 @@ function World() {
   );
 }
 
-const CATEGORIES: { id: string; icon: IconName; title: string; about: string; open?: boolean; needsWorld?: boolean; when?: () => boolean; body: (p: { world: boolean }) => React.ReactElement }[] = [
-  { id: 'look', icon: 'look', title: 'Зовнішній вигляд', about: 'Тема, кольори, масштаб, анімації.', open: true, body: Look },
-  { id: 'sounds', icon: 'sound', title: 'Звуки та атмосфера', about: 'Гучність, групи звуків, перо й стирання, фон для розділів.', body: Sounds },
-  { id: 'pantheon', icon: 'hierarchy', title: 'Пантеон', about: 'Що показувати на схемах ієрархії богів.', body: PantheonSettings },
-  { id: 'politics', icon: 'politics', title: 'Політична мапа', about: 'Підписи, завершені відносини, хронологія, свої види відносин.', body: PoliticsSettings },
-  { id: 'nav', icon: 'nav', title: 'Навігація', about: 'Порядок вкладок і груп, бічна панель, що відкривати після входу.', body: Navigation },
-  { id: 'world', icon: 'world', title: 'Цей всесвіт', about: 'Назва, опис, літочислення, розділи, власні категорії.', needsWorld: true, body: World },
-  { id: 'data', icon: 'data', title: 'Дані та збереження', about: 'Стан збереження, резервні копії, відновлення, кошик, журнал змін.', body: Data },
-  { id: 'server', icon: 'server', title: 'Сервер і учасники', about: 'Вхід на сервер, спільні всесвіти, ролі, запрошення, пристрої, копії.', body: ServerPage },
-  { id: 'sync', icon: 'sync', title: 'Синхронізація', about: 'Стан цього всесвіту, зміни, що чекають, конфлікти, хто й що змінив.', body: ({ world }) => (world ? <SyncPage /> : <Closed />) },
-  { id: 'obsidian', icon: 'obsidian', title: 'Obsidian', about: 'Підключення Vault, експорт, імпорт.', body: ({ world }) => (world ? <ObsidianPage /> : <Closed />) },
-  { id: 'modules', icon: 'module', title: 'Доповнення', about: 'Встановлені доповнення, їхні дозволи та дані.', when: hasModules, body: () => <ModulesSettings /> },
-  { id: 'discord', icon: 'discord', title: 'Активність у Discord', about: 'Що друзі бачать у вашому профілі, поки ви тут.', body: DiscordPage },
-  { id: 'account', icon: 'account', title: 'Акаунт', about: 'Нікнейм, пароль, хмарні папки, вихід.', body: () => <Account /> },
-  { id: 'updates', icon: 'update', title: 'Оновлення програми', about: 'Версія, перевірка оновлень, історія версій.', body: () => <Updates /> },
-  { id: 'system', icon: 'system', title: 'Система', about: 'Мова, пристрій, відомості про програму.', body: System },
+interface Cat { id: string; group: string; icon: IconName; title: string; about: string; needsWorld?: boolean; when?: () => boolean; body: (p: { world: boolean }) => React.ReactElement }
+const CATEGORIES: Cat[] = [
+  { id: 'look', group: 'Вигляд і звук', icon: 'look', title: 'Зовнішній вигляд', about: 'Тема, кольори, масштаб, вікно, анімації.', body: Look },
+  { id: 'sounds', group: 'Вигляд і звук', icon: 'sound', title: 'Звуки', about: 'Гучність, групи звуків, набір тексту й стирання.', body: Sounds },
+  { id: 'ambient', group: 'Вигляд і звук', icon: 'note', title: 'Фонова атмосфера', about: 'Тихе тло для кожного розділу.', body: Atmosphere },
+  { id: 'nav', group: 'Розділи', icon: 'nav', title: 'Навігація', about: 'Порядок вкладок і груп, бічна панель, що відкривати після входу.', body: Navigation },
+  { id: 'pantheon', group: 'Розділи', icon: 'hierarchy', title: 'Пантеон', about: 'Що показувати на схемах ієрархії богів.', body: PantheonSettings },
+  { id: 'politics', group: 'Розділи', icon: 'politics', title: 'Політична мапа', about: 'Підписи, завершені відносини, хронологія, свої види відносин.', body: PoliticsSettings },
+  { id: 'world', group: 'Розділи', icon: 'world', title: 'Цей всесвіт', about: 'Назва, опис, літочислення, розділи, власні категорії.', needsWorld: true, body: World },
+  { id: 'data', group: 'Дані', icon: 'data', title: 'Дані та збереження', about: 'Стан збереження, резервні копії, відновлення, кошик, журнал змін.', body: Data },
+  { id: 'server', group: 'Дані', icon: 'server', title: 'Сервер і учасники', about: 'Вхід на сервер, спільні всесвіти, ролі, запрошення, пристрої, копії.', body: ServerPage },
+  { id: 'sync', group: 'Дані', icon: 'sync', title: 'Синхронізація', about: 'Стан цього всесвіту, зміни, що чекають, конфлікти, хто й що змінив.', body: ({ world }) => (world ? <SyncPage /> : <Closed />) },
+  { id: 'obsidian', group: 'Дані', icon: 'obsidian', title: 'Obsidian', about: 'Підключення Vault, експорт, імпорт.', body: ({ world }) => (world ? <ObsidianPage /> : <Closed />) },
+  { id: 'modules', group: 'Програма', icon: 'module', title: 'Доповнення', about: 'Встановлені доповнення, їхні дозволи та дані.', when: hasModules, body: () => <ModulesSettings /> },
+  { id: 'discord', group: 'Програма', icon: 'discord', title: 'Активність у Discord', about: 'Що друзі бачать у вашому профілі, поки ви тут.', body: DiscordPage },
+  { id: 'account', group: 'Програма', icon: 'account', title: 'Акаунт', about: 'Нікнейм, пароль, хмарні папки, вихід.', body: () => <Account /> },
+  { id: 'updates', group: 'Програма', icon: 'update', title: 'Оновлення програми', about: 'Версія, перевірка оновлень, історія версій.', body: () => <Updates /> },
+  { id: 'system', group: 'Програма', icon: 'system', title: 'Система', about: 'Мова, пристрій, відомості про програму.', body: System },
 ];
+/** Остання відкрита категорія: кнопка «Налаштування» повертає туди, де людина була. */
+let recent = 'look';
 
-function Category({ id, icon, title, about, open = false, world, body: Body }: (typeof CATEGORIES)[number] & { world: boolean }) {
-  const [shown] = usePref<boolean>(`fold:settings.${id}`, open);
-  return (
-    <Fold id={`settings.${id}`} initial={open} className="category" anchor={`set-${id}`}
-      summary={<React.Fragment><span className="cat-icon"><Icon name={icon} /></span><span className="cat-text"><strong>{title}</strong><small>{about}</small></span></React.Fragment>}>
-      <div className="cat-body">{shown && <Body world={world} />}</div>
-    </Fold>
-  );
-}
-
-/** focus — категорія, яку треба розгорнути й показати (старі адреси: sync, backups, obsidian, account, updates, server, discord). */
+/** focus — яку категорію показати. Старі адреси (sync, backups, account, updates, server, discord…) ведуть сюди ж. */
 export default function SettingsPage({ focus = '' }: { focus?: string }) {
   const world = session.phase === 'ready';
   useModules();
-  useEffect(() => {
-    if (!focus) return;
-    setPref(`fold:settings.${focus}`, true);
-    // Поки категорія розгортається, сторінка ще коротка: підводимо її ще раз, якщо людина сама не почала гортати.
-    const show = () => document.getElementById(`set-${focus}`)?.scrollIntoView({ block: 'start' });
-    const timers = [60, 260, 520].map((ms) => setTimeout(show, ms));
-    const stop = () => timers.forEach(clearTimeout);
-    const events = ['wheel', 'pointerdown', 'keydown'];
-    events.forEach((n) => window.addEventListener(n, stop, true));
-    return () => { stop(); events.forEach((n) => window.removeEventListener(n, stop, true)); };
-  }, [focus]);
+  const nav = useRef<HTMLElement>(null);
   const shown = CATEGORIES.filter((c) => (world || !c.needsWorld) && (!c.when || c.when()));
-  const jump = (id: string) => {
-    const el = document.getElementById(`set-${id}`) as HTMLDetailsElement | null;
-    if (!el) return;
-    el.open = true;
-    requestAnimationFrame(() => el.scrollIntoView({ behavior: moving() ? 'smooth' : 'auto', block: 'start' }));
+  const cur = shown.find((c) => c.id === (focus || recent)) || shown[0];
+  useEffect(() => {
+    recent = cur.id;
+    nav.current?.closest('.content, .menu-sub')?.scrollTo(0, 0);
+    nav.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [cur.id]);
+  const open = (id: string) => go(`options-${id}`);
+  const key = (e: React.KeyboardEvent) => {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const next = shown[(shown.indexOf(cur) + step + shown.length) % shown.length];
+    open(next.id);
+    nav.current?.querySelector<HTMLElement>(`[data-cat="${next.id}"]`)?.focus();
   };
+  const Body = cur.body;
   return (
     <div className="page settings">
       <h1>Налаштування</h1>
-      <p className="hint">{world ? 'Усе, крім категорії «Цей всесвіт», належить лише вашому акаунту.' : 'Параметри вашого акаунта: в інших акаунтів на цьому комп’ютері вони свої.'}</p>
       <div className="settings-grid">
-        <nav className="settings-nav" aria-label="Категорії налаштувань">
-          {shown.map((c) => <button key={c.id} onClick={() => jump(c.id)}><Icon name={c.icon} size={17} /> {c.title}</button>)}
+        <nav className="settings-nav" aria-label="Категорії налаштувань" ref={nav} onKeyDown={key}>
+          {[...new Set(shown.map((c) => c.group))].map((g) => (
+            <React.Fragment key={g}>
+              <span className="settings-group">{g}</span>
+              {shown.filter((c) => c.group === g).map((c) => <button key={c.id} data-cat={c.id} aria-current={c === cur ? 'page' : undefined} onClick={() => open(c.id)}><Icon name={c.icon} size={17} /> {c.title}</button>)}
+            </React.Fragment>
+          ))}
         </nav>
-        <div className="settings-list">{shown.map((c) => <Category key={c.id} {...c} world={world} />)}</div>
+        <section className="settings-panel" id={`set-${cur.id}`} key={cur.id} aria-label={cur.title}>
+          <header><span className="cat-icon"><Icon name={cur.icon} /></span><span className="cat-text"><h2>{cur.title}</h2><small>{cur.about}</small></span></header>
+          <div className="cat-body"><Body world={world} /></div>
+          <p className="hint settings-scope">{cur.id === 'world' ? 'Належить цьому всесвіту: зміни побачать усі його учасники.' : 'Належить лише вашому акаунту: в інших акаунтів на цьому комп’ютері свої параметри.'}</p>
+        </section>
       </div>
     </div>
   );

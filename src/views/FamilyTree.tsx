@@ -97,6 +97,8 @@ export default function FamilyTree({ rootId, kind = 'character' }: { rootId?: st
   const [zoom, setZoom] = usePref('tree-zoom', 1);
   const [byYear, setByYear] = usePref('tree-years', true);
   const [light, setLight] = usePref('tree-light', true);
+  // Аметистова тема має власне темне полотно: вибір тла в ній нічого не міняв би.
+  const glass = usePref('theme', 'dark')[0] === 'amethyst';
   const [portraits, setPortraits] = usePref('tree-portraits', true);
   const [showSibs, setShowSibs] = usePref('tree-sibs', true);
   const [legend, setLegend] = useState(false);
@@ -150,10 +152,10 @@ export default function FamilyTree({ rootId, kind = 'character' }: { rootId?: st
           {!gods && <label className="check"><input type="checkbox" checked={byYear} onChange={(e) => setByYear(e.target.checked)} /> за роками народження</label>}
           <label className="check"><input type="checkbox" checked={portraits} onChange={(e) => setPortraits(e.target.checked)} /> портрети</label>
           <label className="check" title="Дужки над іменами. Видно й тоді, коли батьків на дереві немає."><input type="checkbox" checked={showSibs} onChange={(e) => setShowSibs(e.target.checked)} /> брати й сестри</label>
-          <div className="seg" role="group" aria-label="Тло дерева">
+          {!glass && <div className="seg" role="group" aria-label="Тло дерева">
             <button aria-pressed={light} onClick={() => setLight(true)}>Пергамент</button>
             <button aria-pressed={!light} onClick={() => setLight(false)}>Темне</button>
-          </div>
+          </div>}
           <button className="btn ghost" aria-expanded={legend} onClick={() => setLegend(!legend)}><Icon name="info" size={15} /> Позначення</button>
           {collapsedList.length > 0 && <button className="btn ghost" onClick={() => setCollapsed([])}>Розгорнути все</button>}
         </div>

@@ -10,8 +10,9 @@ import Extras from './views/Extras';
 import Related from './views/Related';
 import Icon from './views/Icon';
 import Select from './views/Select';
-
-export const EVENT_TYPES = ['Заснування', 'Війна', 'Революція', 'Династична зміна', 'Релігійна реформа', 'Катастрофа', 'Відкриття', 'Розпад', 'Об’єднання', 'Угода'];
+import LinkField from './views/LinkField';
+import { TypeRow } from './views/TypeRow';
+import { periodOf } from './lib/textLinks';
 
 export const dateLabel = (ev) => [ev.dateStart.trim(), ev.dateEnd.trim()].filter(Boolean).join(' — ');
 export { allEvents };
@@ -59,7 +60,7 @@ export async function deleteEvent(ev) {
 export function searchEvents(query, events) {
   const q = query.trim().toLocaleLowerCase('uk');
   if (!q) return [];
-  return events.filter((e) => [e.title, e.dateStart, e.dateEnd, e.period].join(' \n ').toLocaleLowerCase('uk').includes(q));
+  return events.filter((e) => [e.title, e.dateStart, e.dateEnd, periodOf(e)].join(' \n ').toLocaleLowerCase('uk').includes(q));
 }
 
 export function EventSearch({ stateId }) {
@@ -190,7 +191,7 @@ export function Timeline({ state, eventId }) {
                         <span className="dot" />
                         <span className="body">
                           <span className="title">{nameOf(e)}</span>
-                          <span className="type">{[e.type, e.period, e.stateId !== sid && `подія держави «${nameOf(get(e.stateId))}»`].filter(Boolean).join(' · ')}</span>
+                          <span className="type">{[e.type, periodOf(e), e.stateId !== sid && `подія держави «${nameOf(get(e.stateId))}»`].filter(Boolean).join(' · ')}</span>
                           {e.desc && <span className="excerpt">{plainText(e.desc).slice(0, 220)}</span>}
                         </span>
                       </button>
@@ -235,15 +236,15 @@ export function EventDrawer({ stateId, event, onClose }) {
           <Field label="Назва події" value={e.title} onChange={set('title')} long rows={1} />
           <Field label="Дата початку" value={e.dateStart} onChange={set('dateStart')} placeholder="у вашому літочисленні" />
           <Field label="Дата завершення" value={e.dateEnd} onChange={set('dateEnd')} placeholder="необов’язково" />
-          <Field label="Історичний період" value={e.period} onChange={set('period')} />
-          <Field label="Тип події" value={e.type} onChange={set('type')} suggestions={EVENT_TYPES} />
+          <TypeRow e={e} label="Тип події" />
+          <LinkField e={e} text="period" label="Історичний період" />
           <Field label="Рік на осі (число)" value={e.sortYear} onChange={set('sortYear')} placeholder="якщо з дати не видно" />
           <Field label="Паралельна лінія" value={e.line} onChange={set('line')} placeholder="порожньо = головна" suggestions={[...new Set(events.map((x) => x.line).filter(Boolean))]} />
           <Picker label="Держава, якій належить подія" kind="state" single ids={e.stateId ? [e.stateId] : []} onChange={(v) => { patch(e.id, { stateId: v[0] || '' }); if (stateId) go(v[0] ? `s-${v[0]}-road-${e.id}` : `events-${e.id}`); }} />
           <Field label="Опис події" value={e.desc} onChange={set('desc')} long rows={6} />
           <Field label="Причини" value={e.causes} onChange={set('causes')} long />
           <Field label="Наслідки" value={e.effects} onChange={set('effects')} long />
-          <Field label="Учасники" value={e.participants} onChange={set('participants')} long rows={2} />
+          <Field label="Учасники, опис" value={e.participants} onChange={set('participants')} long rows={2} />
           <Picker label="Пов’язані персонажі" kind="character" ids={e.characterIds} onChange={set('characterIds')} />
           <Picker label="Пов’язані держави" kind="state" ids={e.stateIds} exclude={[e.stateId]} onChange={set('stateIds')} />
           <Picker label="Пов’язані династії" kind="dynasty" ids={e.dynastyIds} onChange={set('dynastyIds')} />

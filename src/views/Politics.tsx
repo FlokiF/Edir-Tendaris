@@ -266,8 +266,8 @@ export function StatePoliticsTab({ s }: { s: Entity }) {
   const p = view?.pact ? get(view.pact) : null;
   return (
     <div className="page narrow">
-      {view?.fresh ? <React.Fragment><button className="btn small ghost back" onClick={() => setView(null)}><Icon name="left" size={14} /> До політики держави</button><PactForm a={s.id} onDone={(id) => setView({ pact: id })} onCancel={() => setView(null)} /></React.Fragment>
-        : p ? <React.Fragment><button className="btn small ghost back" onClick={() => setView(null)}><Icon name="left" size={14} /> До політики держави</button><PactCard key={p.id} p={p} onGone={() => setView(null)} /></React.Fragment>
+      {view?.fresh ? <React.Fragment><button className="btn small ghost panel-back" onClick={() => setView(null)}><Icon name="left" size={14} /> До політики держави</button><PactForm a={s.id} onDone={(id) => setView({ pact: id })} onCancel={() => setView(null)} /></React.Fragment>
+        : p ? <React.Fragment><button className="btn small ghost panel-back" onClick={() => setView(null)}><Icon name="left" size={14} /> До політики держави</button><PactCard key={p.id} p={p} onGone={() => setView(null)} /></React.Fragment>
           : <React.Fragment><StatePolitics s={s} onPact={(id) => setView({ pact: id })} onNew={() => setView({ fresh: true })} onState={(id) => go(`s-${id}-pol`)} /><div className="row"><button className="btn" onClick={() => go(`politics-${s.id}`)}><Icon name="politics" size={15} /> Показати на політичній мапі</button></div></React.Fragment>}
     </div>
   );

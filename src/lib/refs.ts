@@ -3,6 +3,7 @@ import { plainText } from './richtext';
 import { everything, get, list, nameOf, project } from './store';
 import { ownerIds, holdingsOfPlace } from './geo';
 import { parseYear } from './dates';
+import { statesIn, periodOf } from './textLinks';
 import { CARD_KINDS, type Entity, type Kind } from './model';
 
 const SKIP = new Set(['id', 'kind', 'vv', 'u', 'c', 'del', 'name', 'title', 'categoryId']);
@@ -37,14 +38,14 @@ export function mentions(target: Entity): Entity[] {
 export interface Filters { q: string; kinds: Kind[]; stateId: string; dynastyId: string; periodId: string; from: string; to: string }
 
 const statesOf = (e: Entity): string[] => [
-  ...(e.kind === 'state' ? [e.id] : []), ...(e.kind === 'place' ? ownerIds(e.id) : e.stateIds || []), e.stateId || '',
+  ...(e.kind === 'state' ? [e.id] : []), ...(e.kind === 'place' ? ownerIds(e.id) : statesIn(e)), e.stateId || '',
   ...list('rel').flatMap((r) => { const o = r.a === e.id ? get(r.b) : r.b === e.id ? get(r.a) : null; return o?.kind === 'state' ? [o.id] : []; }),
   ...(e.kind === 'people' ? list('state').filter((s) => s.peopleIds.includes(e.id)).map((s) => s.id) : []),
   ...(e.kind === 'religion' ? list('state').filter((s) => s.religions.some((r: any) => r.id === e.id)).map((s) => s.id) : []),
   ...(e.kind === 'dynasty' ? list('state').filter((s) => s.dynastyIds.includes(e.id)).map((s) => s.id) : []),
 ];
 function inDynasty(e: Entity, d: Entity): boolean {
-  return e.id === d.id || d.memberIds.includes(e.id) || d.founderId === e.id || (e.dynastyIds || []).includes(d.id)
+  return e.id === d.id || (e.sideAIds || []).includes(d.id) || (e.sideBIds || []).includes(d.id) || d.memberIds.includes(e.id) || d.founderId === e.id || (e.dynastyIds || []).includes(d.id)
     || (e.kind === 'event' && e.characterIds.some((c: string) => d.memberIds.includes(c)));
 }
 /** Роки, які охоплює запис (якщо їх можна визначити). */
@@ -82,7 +83,7 @@ export function search(f: Filters): Entity[] {
       if (dynasty && !inDynasty(e, dynasty)) return false;
       if (from !== null || to !== null) {
         const y = yearsOf(e);
-        const periodName = period && e.period && e.period.trim().toLocaleLowerCase('uk') === nameOf(period).toLocaleLowerCase('uk');
+        const periodName = period && (e.kind === 'event' || e.kind === 'state') && periodOf(e).toLocaleLowerCase('uk') === nameOf(period).toLocaleLowerCase('uk');
         if (!periodName && (!y || (from !== null && y[1] < from) || (to !== null && y[0] > to))) return false;
       }
       return true;

@@ -1,11 +1,11 @@
 // Картки персонажів, династій, релігій, народів та інших сутностей.
 import React, { useState } from 'react';
-import { get, list, create, patch, trash, restore, nameOf, CARD_KINDS } from './lib/store';
+import { get, list, create, patch, trash, restore, nameOf } from './lib/store';
 import { dependents } from './lib/relations';
 import { plainText } from './lib/richtext';
 import { byAlphabet, letterOf } from './lib/terms';
 import { iconOf } from './lib/sections';
-import { GodForm, CreatureForm, ArtifactForm, TermForm, TypeRow, GOD_LINKS, CREATURE_LINKS, ARTIFACT_LINKS } from './views/WorldForms';
+import { GodForm, CreatureForm, ArtifactForm, TermForm, GOD_LINKS, CREATURE_LINKS, ARTIFACT_LINKS } from './views/WorldForms';
 import Related from './views/Related';
 import { Letters } from './views/Library';
 import Icon from './views/Icon';
@@ -17,6 +17,10 @@ import { PlacesField, PlaceLinks } from './views/Geo';
 import { pathOf, placeRefs, byTypeThenName } from './lib/geo';
 import Extras from './views/Extras';
 import Select, { Combo } from './views/Select';
+import LinkField from './views/LinkField';
+import { TypeRow } from './views/TypeRow';
+import PickModal from './views/PickModal';
+import { sideOf } from './lib/textLinks';
 
 const RELATIONS = ['Дід', 'Баба', 'Онук', 'Онука', 'Дядько', 'Тітка', 'Опікун', 'Наставник', 'Учень', 'Суперник'];
 
@@ -49,6 +53,23 @@ function StatesOf({ label, field, entity }) {
   );
 }
 
+/** Події запису: перелік із датами й вибір серед наявних. field — де подія зберігає посилання. */
+function EventsField({ entity, field: f }) {
+  const [open, setOpen] = useState(false);
+  const events = allEvents().filter((e) => e[f].includes(entity.id));
+  const set = (id, on) => { const ev = get(id); if (ev) patch(id, { [f]: on ? [...new Set([...ev[f], entity.id])] : ev[f].filter((x) => x !== entity.id) }); };
+  return (
+    <React.Fragment>
+      <EventList events={events} />
+      <div className="field wide picker">
+        {!events.length && <span className="lbl">Пов’язані події</span>}
+        <div><button type="button" className="btn small picker-open" aria-label="Пов’язані події: обрати" onClick={() => setOpen(true)}>Обрати події…</button></div>
+      </div>
+      {open && <PickModal kind="event" title="Пов’язані події" selected={events.map((e) => e.id)} onAdd={(id) => set(id, true)} onRemove={(id) => set(id, false)} onClose={() => setOpen(false)} />}
+    </React.Fragment>
+  );
+}
+
 function EventList({ events }) {
   if (!events.length) return null;
   return (
@@ -75,11 +96,11 @@ const single = (e) => (k, label, kind, extra) => <Picker label={label} kind={kin
 /* ---------- Персонаж ---------- */
 export function CharacterForm({ c, kinFirst }) {
   const f = field(c), p = picker(c);
-  const events = allEvents().filter((e) => e.characterIds.includes(c.id));
-  const others = list('character').filter((x) => x.id !== c.id);
   const setRel = (i, ch) => patch(c.id, { relations: c.relations.map((r, k) => (k === i ? { ...r, ...ch } : r)) });
   const dyns = list('dynasty').filter((d) => d.memberIds.includes(c.id)).map((d) => d.id);
-  const rest = allEvents().filter((e) => !e.characterIds.includes(c.id));
+  // Зв'язок записує хтось один, але видно його з обох боків.
+  const back = list('character').flatMap((x) => (x.id === c.id ? [] : x.relations.filter((r) => r.target === c.id).map((r) => ({ who: x, type: r.type }))));
+  const [aim, setAim] = useState(-1);
   const kin = <KinPanel c={c} />;
   return (
     <div className="form">
@@ -111,25 +132,16 @@ export function CharacterForm({ c, kinFirst }) {
         {c.relations.map((r, i) => (
           <div className="relation" key={i}>
             <Combo value={r.type} options={RELATIONS} placeholder="Ким доводиться" aria-label="Тип зв’язку" onChange={(v) => setRel(i, { type: v })} />
-            <Select value={r.target} aria-label="Персонаж" onChange={(e) => setRel(i, { target: e.target.value })}>
-              <option value="">Оберіть персонажа</option>
-              {others.map((o) => <option key={o.id} value={o.id}>{nameOf(o)}</option>)}
-            </Select>
+            {get(r.target) && <button type="button" className="rel-name" onClick={() => go(hrefFor(get(r.target)))}>{nameOf(get(r.target))}</button>}
+            <button type="button" className="btn small picker-open" aria-label="Персонаж: обрати" onClick={() => setAim(i)}>{get(r.target) ? 'Змінити…' : 'Обрати персонажа…'}</button>
             <button className="btn small ghost" aria-label="Прибрати зв’язок" onClick={() => patch(c.id, { relations: c.relations.filter((_, k) => k !== i) })}><Icon name="close" size={13} /></button>
           </div>
         ))}
+        {back.map(({ who, type }, i) => <p className="hint" key={`${who.id}${i}`}><button type="button" className="linklike" onClick={() => go(hrefFor(who))}>{nameOf(who)}</button> записує цього персонажа так: {type || 'зв’язок без назви'}</p>)}
         <div><button className="btn small" onClick={() => patch(c.id, { relations: [...c.relations, { type: '', target: '' }] })}>Додати інший зв’язок</button></div>
+        {aim >= 0 && <PickModal kind="character" title="З ким зв’язок" single replaces selected={get(c.relations[aim]?.target) ? [c.relations[aim].target] : []} exclude={[c.id]} onAdd={(id) => { setRel(aim, { target: id }); setAim(-1); }} onRemove={() => setRel(aim, { target: '' })} onClose={() => setAim(-1)} />}
       </div>
-      <EventList events={events} />
-      {rest.length > 0 && (
-        <div className="field wide">
-          <label htmlFor={`${c.id}ev`}>Додати участь у події</label>
-          <Select id={`${c.id}ev`} value="" onChange={(e) => { const ev = get(e.target.value); if (ev) patch(ev.id, { characterIds: [...ev.characterIds, c.id] }); }}>
-            <option value="">Оберіть подію…</option>
-            {rest.map((e) => <option key={e.id} value={e.id}>{[dateLabel(e), nameOf(e)].filter(Boolean).join(' — ')}</option>)}
-          </Select>
-        </div>
-      )}
+      <EventsField entity={c} field="characterIds" />
       {f('bio', 'Біографія', { long: true, rows: 8 })}
       {f('notes', 'Нотатки', { long: true })}
     </div>
@@ -154,7 +166,7 @@ function DynastyForm({ d }) {
       {d.parentId && get(d.parentId) && one('branchFromId', 'Відгалузилася від персонажа', 'character')}
       {one('successorId', 'Влада перейшла до династії', 'dynasty', { exclude: [d.id] })}
       {f('endReason', 'Чому припинилася лінія', { long: true, rows: 2 })}
-      <EventList events={allEvents().filter((e) => e.dynastyIds.includes(d.id))} />
+      <EventsField entity={d} field="dynastyIds" />
       {f('history', 'Історія династії', { long: true, rows: 8 })}
       {f('notes', 'Нотатки', { long: true })}
     </div>
@@ -169,9 +181,9 @@ function ReligionForm({ r }) {
     <div className="form">
       {f('name', 'Назва')}
       {f('altNames', 'Інші назви')}
-      {f('founder', 'Засновник (якщо є)')}
+      <LinkField e={r} text="founder" label="Засновники" hint="Персонаж або божество." />
       {f('origin', 'Час виникнення')}
-      {f('deities', 'Основні божества', { long: true, rows: 2 })}
+      <LinkField e={r} text="deities" label="Боги цієї релігії" hint="Записи з «Пантеону богів». Один бог може належати кільком релігіям." free="" />
       {f('beliefs', 'Основні вірування', { long: true, rows: 5 })}
       {f('spread', 'Поширення', { long: true })}
       {f('notes', 'Нотатки', { long: true })}
@@ -220,7 +232,8 @@ function PeriodForm({ x }) {
     <div className="form">
       {f('name', 'Назва')}{f('altNames', 'Інші назви')}
       {f('start', 'Початок')}{f('end', 'Кінець')}
-      {f('startYear', 'Рік початку на осі (число)', { placeholder: 'якщо з дати не видно' })}{f('endYear', 'Рік кінця на осі (число)')}
+      {f('startYear', 'Рік початку на осі (число)', { placeholder: 'якщо з дати не видно' })}{f('endYear', 'Рік кінця на осі (число)', { placeholder: 'якщо з дати не видно' })}
+      <EventList events={allEvents().filter((e) => e.periodId === x.id)} />
       {p('stateIds', 'Стосується держав (порожньо = всього світу)', 'state')}
       <PlacesField e={x} />
       {f('desc', 'Опис', { long: true, rows: 8 })}{f('notes', 'Нотатки', { long: true })}
@@ -241,7 +254,7 @@ function PlaceForm({ x }) {
       {f('name', 'Назва')}{f('altNames', 'Інші назви')}
       <TypeRow e={x} />
       <PlaceLinks x={x} />
-      <EventList events={refs.events} />
+      <EventsField entity={x} field="placeIds" />
       <Linked label="Війни та конфлікти" items={refs.conflicts} />
       <Linked label="Персонажі" items={refs.characters} />
       <Linked label="Організації" items={refs.orgs} />
@@ -252,17 +265,20 @@ function PlaceForm({ x }) {
 }
 
 function ConflictForm({ x }) {
+  const sided = new Set([...sideOf(x, 'A'), ...sideOf(x, 'B')].map((e) => e.id));
   const f = field(x), p = picker(x);
   return (
     <div className="form">
       {f('name', 'Назва')}{f('altNames', 'Інші назви')}
-      {f('type', 'Тип', { suggestions: ['Війна', 'Громадянська війна', 'Повстання', 'Облога', 'Битва', 'Релігійний конфлікт', 'Династична усобиця'] })}
+      <TypeRow e={x} />
       {f('start', 'Початок')}{f('end', 'Кінець')}
-      {f('startYear', 'Рік початку на осі (число)')}
-      {f('sideA', 'Одна сторона', { long: true, rows: 2 })}{f('sideB', 'Інша сторона', { long: true, rows: 2 })}
-      {p('stateIds', 'Держави-учасниці', 'state')}{p('characterIds', 'Персонажі', 'character')}<PlacesField e={x} />
+      {f('startYear', 'Рік початку на осі (число)', { placeholder: 'якщо з дати не видно' })}{f('endYear', 'Рік кінця на осі (число)', { placeholder: 'якщо з дати не видно' })}
+      <LinkField e={x} text="sideA" label="Одна сторона" hint="Держави, організації, династії, народи чи персонажі." />
+      <LinkField e={x} text="sideB" label="Інша сторона" />
+      <Picker label="Інші причетні держави" kind="state" ids={x.stateIds.filter((id) => !sided.has(id))} exclude={[...sided]} onChange={(v) => patch(x.id, { stateIds: v })} />
+      {p('characterIds', 'Персонажі', 'character')}<PlacesField e={x} />
       {f('causes', 'Причини', { long: true })}{f('course', 'Перебіг', { long: true, rows: 8 })}{f('outcome', 'Підсумок і наслідки', { long: true })}
-      <EventList events={allEvents().filter((e) => e.conflictIds.includes(x.id))} />
+      <EventsField entity={x} field="conflictIds" />
       {f('notes', 'Нотатки', { long: true })}
     </div>
   );
@@ -273,11 +289,11 @@ function OrgForm({ x }) {
   return (
     <div className="form">
       {f('name', 'Назва')}{f('altNames', 'Інші назви')}
-      {f('type', 'Тип', { suggestions: ['Орден', 'Гільдія', 'Фракція', 'Партія', 'Культ', 'Таємне товариство', 'Найманці'] })}
+      <TypeRow e={x} />
       {f('founded', 'Засновано')}{f('dissolved', 'Припинила існування')}
       {p('leaderIds', 'Очільники', 'character')}{p('memberIds', 'Члени', 'character')}{p('stateIds', 'Держави', 'state')}
       <PlacesField e={x} />
-      <EventList events={allEvents().filter((e) => e.orgIds.includes(x.id))} />
+      <EventsField entity={x} field="orgIds" />
       {f('desc', 'Опис', { long: true, rows: 8 })}{f('notes', 'Нотатки', { long: true })}
     </div>
   );
@@ -287,23 +303,10 @@ function OrgForm({ x }) {
 function RecordForm({ x }) {
   const f = field(x);
   const cat = get(x.categoryId);
-  const all = CARD_KINDS.flatMap((k) => list(k)).filter((e) => e.id !== x.id);
   return (
     <div className="form">
       {f('name', 'Назва')}{f('altNames', 'Інші назви')}
       {(cat?.fields || []).map((d) => <Field key={d.id} label={d.label || 'Поле без назви'} value={x.values[d.id] || ''} long={d.long} onChange={(v) => patch(x.id, { values: { ...x.values, [d.id]: v } })} />)}
-      <div className="field wide">
-        <span className="lbl">Пов’язані записи</span>
-        <div className="chips">
-          {x.refIds.map((id) => get(id)).filter(Boolean).map((e) => (
-            <span className="chip" key={e.id}><button className="chip-name" onClick={() => go(hrefFor(e))}>{nameOf(e)}</button><button className="chip-x" aria-label="Прибрати" onClick={() => patch(x.id, { refIds: x.refIds.filter((i) => i !== e.id) })}><Icon name="close" size={13} /></button></span>
-          ))}
-          <Select value="" aria-label="Пов’язати запис" onChange={(ev) => ev.target.value && patch(x.id, { refIds: [...x.refIds, ev.target.value] })}>
-            <option value="">Пов’язати…</option>
-            {all.filter((e) => !x.refIds.includes(e.id)).map((e) => <option key={e.id} value={e.id}>{nameOf(e)}</option>)}
-          </Select>
-        </div>
-      </div>
       {f('notes', 'Нотатки', { long: true, rows: 6 })}
     </div>
   );
@@ -325,7 +328,7 @@ export function EntityPage({ section, id, category }) {
   if (category && !cat) return <div className="page"><Empty title="Такої категорії немає" /></div>;
   const items = list(cfg.kind).filter((e) => !category || e.categoryId === category);
   const places = cfg.kind === 'place', terms = cfg.kind === 'term';
-  const typed = ['place', 'creature', 'artifact', 'term'].includes(cfg.kind);
+  const typed = ['place', 'creature', 'artifact', 'term', 'org', 'conflict'].includes(cfg.kind);
   const types = typed ? [...new Set(items.map((e) => e.type).filter(Boolean))].sort(byAlphabet) : [];
   // У словнику шукаємо й у визначеннях.
   const words = (e) => `${nameOf(e)} ${e.altNames || ''} ${e.nicknames || ''} ${terms ? plainText(e.definition) : ''}`.toLocaleLowerCase('uk');

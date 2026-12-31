@@ -7,7 +7,7 @@ import { docsOf, exportModuleData } from '../lib/modules/exchange';
 import { hostFor } from '../lib/modules/host';
 import { enabled } from '../lib/features';
 import { saveFile } from '../files';
-import { session, switchUniverse } from '../lib/session';
+import { session } from '../lib/session';
 import { confirmBox, go, oops, toast, Empty } from '../ui';
 import Icon, { iconOr } from './Icon';
 
@@ -16,26 +16,6 @@ export const useModules = () => useSyncExternalStore(onModules, modulesVersion);
 export const hasModules = () => enabled('modules') && (allPackages().length > 0 || orphans().length > 0);
 const routeTo = (id: string, view: string) => `mod-${id}-${view}`;
 const nameById = (id: string) => packageOf(id)?.manifest.name || id;
-
-/** Плитки доповнень у головному меню. Доповнення відкривається в останньому всесвіті. */
-export function ModuleShelf() {
-  useModules();
-  const active = activeModules().filter((p) => p.manifest.views.length);
-  if (!active.length) return null;
-  const last = session.universes.filter((u) => !u.archived).sort((a, b) => (session.notes[b.id]?.opened || 0) - (session.notes[a.id]?.opened || 0))[0];
-  return (
-    <section className="menu-panel" aria-label="Доповнення">
-      <h2>Доповнення</h2>
-      <div className="cards">
-        {active.map(({ manifest: m }) => (
-          <button key={m.id} className="card" disabled={!last} title={last ? `Відкрити у всесвіті «${last.name}»` : 'Спершу створіть усесвіт'} onClick={() => void switchUniverse(last.id, routeTo(m.id, m.views[0].id)).catch(oops)}>
-            <span className="name"><Icon name={iconOr(m.icon)} /> {m.name}</span><span className="muted">{m.description}</span>
-          </button>
-        ))}
-      </div>
-    </section>
-  );
-}
 
 export function ModuleNav({ route, icons, close }: { route: string; icons: boolean; close: () => void }) {
   useModules();

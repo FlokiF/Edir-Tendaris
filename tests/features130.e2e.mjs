@@ -86,8 +86,7 @@ await run(async (start) => {
   check('після обміну зелений і каже, що саме зроблено', /^ok\|Файл обміну записано у вашу папку/.test(await lamp(a, 'cloud')), await lamp(a, 'cloud'));
 
   // Навігація.
-  await a.go('options');
-  await a.click('//*[@data-fold="settings.nav"]/summary'); await sleep(400);
+  await a.go('options-nav'); await sleep(300);
   await a.click('//button[@aria-label="Нижче: Держави"]'); await a.click('//button[@aria-label="Групу нижче: Державотворення"]');
   check('порядок змінено', (await order(a, 'realm')).startsWith('politics,states,dyns'));
   check('помилок інтерфейсу немає', (await a.errors()).length === 0, (await a.errors()).join('; '));

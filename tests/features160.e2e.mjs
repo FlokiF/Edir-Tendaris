@@ -115,22 +115,22 @@ await run(async (start) => {
   check('ставлення знаті записано окремо від відносин', rows('mood').length === 1 && rows('mood')[0].value === -60 && rows('pact').length === 2 && (await a.text()).includes('сильне невдоволення'));
 
   /* Налаштування */
-  await a.go('options'); await a.js('for (const x of ["sounds", "pantheon", "politics", "discord"]) document.getElementById("set-" + x).open = true'); await sleep(700);
-  check('категорії «Пантеон» і «Політична мапа»', await a.has('//*[@id="set-pantheon"]//*[@aria-label="Титул під іменем"]') && await a.has('//*[@id="set-politics"]//*[@aria-label="Підписи відносин на мапі"]'));
+  await a.go('options-pantheon'); const pan = await a.has('//*[@id="set-pantheon"]//*[@aria-label="Титул під іменем"]'); await a.go('options-politics');
+  check('категорії «Пантеон» і «Політична мапа»', pan && await a.has('//*[@id="set-politics"]//*[@aria-label="Підписи відносин на мапі"]')); await a.go('options-sounds');
   check('звуки політики мають вимикач, гучність і категорії', await a.has('//*[@aria-label="Звуки політичних подій"]') && await a.has('//*[@aria-label="Гучність: звуки політичних подій"]') && await a.has('//button[@aria-pressed="true"][normalize-space(.)="Війна й мир"]'));
   await a.js('window.__snd = []'); await a.click('//button[normalize-space(.)="Оголошення війни"]'); await sleep(300);
   check('політичний звук можна прослухати', (await a.js('return window.__snd.join()')).includes('polWar'));
-  await a.js('document.querySelector("[aria-label=\'Атмосфера: Головне меню\']").scrollIntoView({ block: "center" })'); await sleep(900);
+  await a.go('options-ambient'); await a.js('document.querySelector("[aria-label=\'Атмосфера: Головне меню\']").scrollIntoView({ block: "center" })'); await sleep(900);
   await a.js('document.querySelector("[aria-label=\'Атмосфера: Головне меню\']").click()'); await sleep(250);
   check('нова атмосфера в переліку', await a.js('const o = [...document.querySelectorAll(".select-pop .opt")].find((x) => x.textContent.trim() === "голоси в сусідній залі"); o?.click(); return !!o'), await a.js('return document.querySelector(".select-pop")?.textContent || "переліку немає"')); await sleep(300);
   await a.click('//button[@aria-label="Прослухати: Головне меню"]'); await sleep(1800);
   check('голоси звучать', (await a.js('return document.documentElement.dataset.scene')) === 'crowd');
-  check('Discord типово вимкнено', !(await a.js('return document.querySelector("[aria-label=\'Дозволити Discord Rich Presence\']").checked')) && (await a.invoke('presence_status')).state === 'off');
+  await a.go('options-discord'); check('Discord типово вимкнено', !(await a.js('return document.querySelector("[aria-label=\'Дозволити Discord Rich Presence\']").checked')) && (await a.invoke('presence_status')).state === 'off');
   await a.js('document.querySelector("[aria-label=\'Дозволити Discord Rich Presence\']").click()'); await sleep(2500);
   const t = await a.text(); check('увімкнено без введення Application ID', !(await a.has('//span[normalize-space(.)="Application ID"]', 300)) && !t.includes('Потрібен Application ID') && (await a.invoke('presence_status')).state !== 'off', JSON.stringify(await a.invoke('presence_status')));
   await a.js('document.querySelector("[aria-label=\'Дозволити Discord Rich Presence\']").click()'); await sleep(1500);
   check('вимкнено одним перемикачем', (await a.invoke('presence_status')).state === 'off');
-  if (process.env.EDIR_WM) { await a.click('//button[@aria-label="Вікно під час запуску"]'); await a.click(opt('звичайне вікно')); await sleep(400); }
+  if (process.env.EDIR_WM) { await a.go('options-look'); await a.click('//button[@aria-label="Вікно під час запуску"]'); await a.click(opt('звичайне вікно')); await sleep(400); }
   check('помилок не було', !(await a.errors()).length, (await a.errors()).join('; '));
   await a.end();
 

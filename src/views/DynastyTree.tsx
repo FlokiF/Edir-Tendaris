@@ -123,7 +123,8 @@ export default function DynastyTree({ dynastyId }: { dynastyId?: string }) {
   const reach = sheets ? Math.max(0, ...mains.map((r) => boxOf(r).far)) : 0;
   const sideRight = Math.max(260, reach + 44);
   const sideReach = sheets ? Math.max(0, ...all.filter((r) => !isMain(r) && r.role !== 'Спірний претендент').map((r) => boxOf(r).far)) : 0;
-  const claimReach = sheets ? Math.max(0, ...all.filter((r) => r.role === 'Спірний претендент').map((r) => boxOf(r).far)) : 0;
+  // Довге ім'я претендента стоїть ліворуч від вузла: без цього відступу воно обрізалося б краєм полотна в будь-якій темі.
+  const claimReach = Math.max(0, ...all.filter((r) => r.role === 'Спірний претендент').map((r) => boxOf(r).far));
   const MAIN = Math.max(420, 250 + claimReach + 20);
 
   const at: Record<string, { x: number; y: number }> = {};

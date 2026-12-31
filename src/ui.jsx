@@ -2,10 +2,11 @@
 import React, { useState, useEffect, useRef, useId, useSyncExternalStore } from 'react';
 import { getPref, setPref, onPrefs } from './lib/prefs';
 import { get, list, create, nameOf, KIND_LABEL } from './lib/store';
-import Select, { Combo } from './views/Select';
+import { Combo } from './views/Select';
 import PickModal from './views/PickModal';
 import RichEditor from './views/RichEditor';
 import Icon from './views/Icon';
+import { iconOf } from './lib/sections';
 import { play } from './lib/sounds';
 import { useLeave } from './lib/motion';
 
@@ -159,25 +160,22 @@ export function Field({ label, value, onChange, long = false, suggestions = unde
   );
 }
 
-const ADD_WORD = { state: 'державу', character: 'персонажа', dynasty: 'династію', religion: 'релігію', people: 'народ', period: 'період', place: 'місце', conflict: 'конфлікт', org: 'організацію', event: 'подію' };
-
-// Вибір пов'язаних сутностей: чипи + список наявних + створення нової за введеною назвою.
-export function Picker({ label, kind, ids, onChange, onRemove = undefined, single = false, exclude = /** @type {string[]} */ ([]), canCreate = true }) {
-  const [draft, setDraft] = useState(null);
+/**
+ * Вибір пов'язаних записів. Один для всієї програми: чипи вибраних і вікно з пошуком, фільтром і створенням нового.
+ * kind — вид або кілька видів. onRemove може заборонити прибирання, повернувши false.
+ * @param {{ label: string, kind: import('./lib/model').Kind | import('./lib/model').Kind[], ids: string[], onChange: (ids: string[]) => void, onRemove?: (id: string) => unknown, single?: boolean, exclude?: string[], hint?: string, add?: string, note?: (e: import('./lib/model').Entity) => string }} p
+ */
+export function Picker({ label, kind, ids, onChange, onRemove = undefined, single = false, exclude = [], hint = '', add = 'Обрати…', note = undefined }) {
   const [open, setOpen] = useState(false);
+  // Вікно лишається відкритим між кількома виборами, тож зміни рахуємо від найсвіжішого переліку.
+  const latest = useRef(ids);
+  latest.current = ids;
+  const change = (next) => { latest.current = next; onChange(next); };
   const chosen = ids.map(get).filter(Boolean);
-  const options = list(kind).filter((e) => !ids.includes(e.id) && !exclude.includes(e.id));
-  const add = (id) => onChange(single ? [id] : [...ids, id]);
-  const submit = async () => {
-    const name = (draft || '').trim();
-    setDraft(null);
-    if (!name) return;
-    const id = await createNamed(kind, name);
-    if (id && !ids.includes(id)) add(id);
-  };
+  const many = Array.isArray(kind);
   const remove = async (id) => {
     if (onRemove && !(await onRemove(id))) return;
-    onChange(ids.filter((x) => x !== id));
+    change(latest.current.filter((x) => x !== id));
   };
   return (
     <div className="field wide picker">
@@ -185,28 +183,14 @@ export function Picker({ label, kind, ids, onChange, onRemove = undefined, singl
       <div className="chips">
         {chosen.map((e) => (
           <span className="chip" key={e.id}>
-            <button type="button" className="chip-name" onClick={() => go(hrefFor(e))}>{nameOf(e)}</button>
+            <button type="button" className="chip-name" title={KIND_LABEL[e.kind]} onClick={() => go(hrefFor(e))}>{many && <Icon name={iconOf(e.kind)} size={14} />}{nameOf(e)}{note?.(e) && <span className="muted"> · {note(e)}</span>}</button>
             <button type="button" className="chip-x" aria-label={`Прибрати зв’язок: ${nameOf(e)}`} onClick={() => remove(e.id)}><Icon name="close" size={13} /></button>
           </span>
         ))}
-        {kind === 'character' ? (
-          <button type="button" className="btn small picker-open" aria-label={`${label}: обрати`} onClick={() => setOpen(true)}>{single && chosen.length ? 'Замінити…' : 'Обрати…'}</button>
-        ) : draft === null ? (
-          <Select value="" aria-label={`${label}: додати`} onChange={(e) => { const v = e.target.value; if (v === '+') setDraft(''); else if (v) add(v); }}>
-            <option value="">{single && chosen.length ? 'Замінити…' : 'Додати…'}</option>
-            {options.map((e) => <option key={e.id} value={e.id}>{nameOf(e)}</option>)}
-            {canCreate && <option value="+">+ Створити {ADD_WORD[kind]}</option>}
-          </Select>
-        ) : (
-          <span className="inline-create">
-            <input autoFocus value={draft} aria-label="Назва нового запису" placeholder="Назва" onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') submit(); if (e.key === 'Escape') { e.stopPropagation(); setDraft(null); } }} />
-            <button type="button" className="btn small" onClick={submit}>Створити</button>
-            <button type="button" className="btn small ghost" onClick={() => setDraft(null)}>Ні</button>
-          </span>
-        )}
+        <button type="button" className="btn small picker-open" aria-label={`${label}: обрати`} onClick={() => setOpen(true)}>{single && chosen.length ? 'Змінити…' : add}</button>
       </div>
-      {open && <PickModal kind="character" title={label} selected={ids} exclude={exclude} single={single} replaces={single} onAdd={add} onRemove={remove} onClose={() => setOpen(false)} />}
+      {hint && <small className="hint">{hint}</small>}
+      {open && <PickModal kind={kind} title={label} selected={ids.filter(get)} exclude={exclude} single={single} replaces={single} onAdd={(id) => change(single ? [id] : [...new Set([...latest.current, id])])} onRemove={remove} onClose={() => setOpen(false)} />}
     </div>
   );
 }

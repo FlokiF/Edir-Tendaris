@@ -168,8 +168,7 @@ await run(async (start) => {
   check('другий пристрій отримав записи й портрет', true);
 
   // Закриття вікна одразу після набору тексту: правка має дописатися, а вікно закритися.
-  await a.go('options');
-  await a.click('//*[@data-fold="settings.world"]/summary');
+  await a.go('options-world');
   await sleep(400);
   await a.field('Назва вашого всесвіту', 'Закрито одразу');
   await a.js('window.__TAURI_INTERNALS__.invoke("plugin:window|close", { label: "main" })').catch(() => {});

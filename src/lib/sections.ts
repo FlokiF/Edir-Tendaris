@@ -5,7 +5,9 @@ import type { Kind } from './model';
 
 export type GroupId = 'realm' | 'persons' | 'myth' | 'history' | 'library';
 /** Фонова атмосфера розділу (див. ambient.ts). */
-export type Scene = 'forest' | 'castle' | 'parchment' | 'pages' | 'mystic' | 'library' | 'crowd';
+export type Scene = 'forest' | 'castle' | 'parchment' | 'pages' | 'mystic' | 'library' | 'crowd'
+  // аметистова тема
+  | 'core' | 'orbit' | 'signal';
 export type Area = 'menu' | 'realm' | 'trees' | 'myth' | 'history' | 'library';
 
 export interface Section {

@@ -31,7 +31,7 @@ export interface PickProps {
 }
 
 const lower = (s: string) => s.toLocaleLowerCase('uk');
-const NEW_LABEL: Partial<Record<Kind, string>> = { place: 'Нове місце', state: 'Нова держава', character: 'Новий персонаж', god: 'Нове божество', creature: 'Нова сутність', artifact: 'Новий артефакт', term: 'Новий термін', religion: 'Нова релігія', people: 'Новий народ', event: 'Нова подія' };
+const NEW_LABEL: Partial<Record<Kind, string>> = { place: 'Нове місце', state: 'Нова держава', character: 'Новий персонаж', god: 'Нове божество', creature: 'Нова сутність', artifact: 'Новий артефакт', term: 'Новий термін', religion: 'Нова релігія', people: 'Новий народ', event: 'Нова подія', dynasty: 'Нова династія', org: 'Нова організація', conflict: 'Нова війна чи конфлікт', period: 'Новий період' };
 const FACES: Kind[] = ['character', 'god', 'creature', 'artifact'];
 /** Запису власної категорії потрібна категорія, тож тут його не створюємо. */
 const CREATABLE = (k: Kind) => k !== 'record';

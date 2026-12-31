@@ -19,7 +19,7 @@ const FIELD: Record<string, string> = {
   born: 'Народження', died: 'Смерть', origin: 'Походження', titles: 'Титули', gender: 'Стать', type: 'Тип', status: 'Статус', summary: 'Короткий опис', capital: 'Столиця (напис)', capitalId: 'Столиця',
   territory: 'Територія', start: 'Початок', end: 'Кінець', dateStart: 'Дата', dateEnd: 'Дата завершення', del: 'Кошик', purged: 'Видалення',
   memberIds: 'Представники', founderId: 'Засновник', stateIds: 'Держави', characterIds: 'Персонажі', dynastyIds: 'Династії', religions: 'Релігії', order: 'Порядок',
-  godId: 'Божество', levelId: 'Рівень', levels: 'Рівні', form: 'Форма', bg: 'Тло', side: 'Бік', value: 'Значення', date: 'Дата', reason: 'Причина', ended: 'Завершено', a: 'Перша сторона', b: 'Друга сторона', conflictId: 'Війна чи конфлікт', rulerId: 'Правитель', portraitId: 'Зображення',
+  godId: 'Божество', levelId: 'Рівень', levels: 'Рівні', form: 'Форма', bg: 'Тло', side: 'Бік', value: 'Значення', date: 'Дата', reason: 'Причина', ended: 'Завершено', a: 'Перша сторона', b: 'Друга сторона', conflictId: 'Війна чи конфлікт', founderIds: 'Засновники', founder: 'Засновник (напис)', deities: 'Божества (напис)', period: 'Період (напис)', periodId: 'Історичний період', fPeriod: 'Період заснування (напис)', fPeriodId: 'Період заснування', fFounders: 'Засновники (напис)', fFounderIds: 'Засновники', sideA: 'Одна сторона (напис)', sideB: 'Інша сторона (напис)', sideAIds: 'Одна сторона', sideBIds: 'Інша сторона', refIds: 'Пов’язані записи', rulerId: 'Правитель', portraitId: 'Зображення',
 };
 const META = new Set(['id', 'kind', 'u', 'c', 'vv']);
 

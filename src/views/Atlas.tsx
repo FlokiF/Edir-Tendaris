@@ -64,6 +64,8 @@ export default function Atlas({ only, onClose }: { only?: string; onClose?: () =
   useStore();
   const [dir, setDir] = usePref<'h' | 'v'>('atlas-dir', 'h');
   const [light, setLight] = usePref('atlas-light', true);
+  // Аметистова тема має власне полотно, тож вибір між пергаментом і темним у ній нічого не міняв би.
+  const glass = usePref('theme', 'dark')[0] === 'amethyst';
   const [hidden, setHidden] = usePref<string[]>('atlas-hidden', []);
   const [filter, setFilter] = usePref<Filter>('atlas-filter', { types: [], world: true, periods: true });
   const [full, setFull] = useState(!only);
@@ -355,7 +357,7 @@ export default function Atlas({ only, onClose }: { only?: string; onClose?: () =
           </Select>
         )}
         <span className="spacer" />
-        <button className="btn small ghost" onClick={() => setLight(!light)}>{light ? 'Темний фон' : 'Пергамент'}</button>
+        {!glass && <button className="btn small ghost" onClick={() => setLight(!light)}>{light ? 'Темний фон' : 'Пергамент'}</button>}
         {full && !only && <React.Fragment>
           <button className="btn small ghost" onClick={() => go('periods')}>Періоди</button>
         </React.Fragment>}

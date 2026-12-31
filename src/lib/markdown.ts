@@ -5,6 +5,7 @@ import { familyOf, parentRole } from './kin';
 import { siblingInfo } from './siblings';
 import { ownerIds, placeIdsOf, holdingsOfPlace, capitalOf } from './geo';
 import { parseYear } from './dates';
+import { linkDef, linkedIds, periodOf, statesIn } from './textLinks';
 import { CARD_KINDS, type Entity, type Kind } from './model';
 import { relatedTo, journeyOf, ownerName } from './relations';
 import { active, attitudes, ABOUT, moodWord, otherSide, pactsOf, politicalHistory, roleIn, rulerOf, signed, typeOf } from './politics';
@@ -51,6 +52,10 @@ function writer(names: Record<string, string>) {
   return { link, links, has, item, block, join, body, sub };
 }
 type W = ReturnType<typeof writer>;
+
+/** Посилання разом із тим, що лишилося текстом. */
+const both = (e: Entity, text: string, w: W) => [w.links(linkedIds(e, linkDef(e.kind, text))), String(e[text] || '').trim()].filter(Boolean).join(', ');
+const period = (e: Entity, w: W) => { const p = get(e.kind === 'state' ? e.fPeriodId : e.periodId); return p ? w.link(p) : periodOf(e); };
 
 const siblingsText = (id: string, w: W) => familyOf(id).siblings.filter((s) => s.other).map((s) => {
   const info = siblingInfo(id, s.other!.id);
@@ -100,10 +105,10 @@ function religionBody(r: Entity, w: W, onlyState?: Entity) {
     .flatMap((s) => (s.religions as any[]).filter((x) => x.id === r.id).map((x) => ({ s, x })));
   const local = onlyState ? per[0]?.x : null;
   return w.body([
-    w.item('Інші назви', r.altNames), w.item('Статус', local?.status), w.item('Засновник', r.founder), w.item('Час виникнення', r.origin),
+    w.item('Інші назви', r.altNames), w.item('Статус', local?.status), w.item('Засновник', both(r, 'founder', w)), w.item('Час виникнення', r.origin),
     !onlyState && per.length ? w.item('Держави', per.map((p) => w.link(p.s)).join(', ')) : '',
   ], [
-    w.block('Божества', r.deities), w.block('Вірування', r.beliefs), w.block('Поширення', r.spread), w.block('Вплив на державу', local?.influence),
+    w.block('Божества', onlyState ? both(r, 'deities', w) : r.deities), w.block('Вірування', r.beliefs), w.block('Поширення', r.spread), w.block('Вплив на державу', local?.influence),
     ...(onlyState ? [] : per.map((p) => w.body([w.item(`Статус у ${w.link(p.s)}`, p.x.status)], [w.block(`Вплив на ${nameOf(p.s)}`, p.x.influence)]))),
     w.block('Нотатки', r.notes),
   ]);
@@ -112,7 +117,7 @@ function religionBody(r: Entity, w: W, onlyState?: Entity) {
 function eventBody(e: Entity, w: W, context?: Entity) {
   const owner = get(e.stateId);
   return w.body([
-    w.item('Дата', context ? '' : dateOf(e)), w.item('Тип', e.type), w.item('Історичний період', e.period),
+    w.item('Дата', context ? '' : dateOf(e)), w.item('Тип', e.type), w.item('Історичний період', period(e, w)),
     w.item(context ? 'Подія держави' : 'Держава', owner && owner.id !== context?.id ? w.link(owner) : ''),
     w.item('Пов’язані персонажі', w.links(e.characterIds)), w.item('Пов’язані держави', w.links(e.stateIds.filter((x: string) => x !== context?.id))),
     w.item('Пов’язані династії', w.links(e.dynastyIds)), w.item('Місця', w.links(e.placeIds)), w.item('Війни та конфлікти', w.links(e.conflictIds)),
@@ -158,7 +163,7 @@ function stateBody(s: Entity, w: W, details: boolean) {
       w.item('Столиця', capitalOf(s) ? w.link(capitalOf(s)!) : s.capital), w.item('Статус', s.status),
     ], [w.block('Походження назви', s.nameOrigin), w.block('Територія', s.territory), w.block('Короткий опис', s.summary)])],
     ['Заснування', w.body([
-      w.item('Дата', s.fDate), w.item('Історичний період', s.fPeriod), w.item('Засновник', [s.fFounders.trim(), w.links(s.fFounderIds)].filter(Boolean).join(', ')),
+      w.item('Дата', s.fDate), w.item('Історичний період', period(s, w)), w.item('Засновник', [s.fFounders.trim(), w.links(s.fFounderIds)].filter(Boolean).join(', ')),
       w.item('Початкова релігія', w.links(s.fReligionIds)),
     ], [
       w.block('Походження засновників', s.fOrigin), w.block('Причини', s.fReason), w.block('Обставини', s.fCircumstances),
@@ -208,8 +213,8 @@ export function entityNote(e: Entity, names = noteNames(), details = true): { te
       w.item('Раніше належало', w.links([...new Set<string>(holdingsOfPlace(e.id).filter((h) => h.ended).map((h) => h.stateId))]))],
       [w.block('Опис', e.desc), w.block('Нотатки', e.notes)]); break; }
     case 'conflict': body = w.body([w.item('Інші назви', e.altNames), w.item('Тип', e.type), w.item('Початок', e.start), w.item('Кінець', e.end),
-      w.item('Держави', w.links(e.stateIds)), w.item('Персонажі', w.links(e.characterIds)), w.item('Місця', w.links(e.placeIds))],
-      [w.block('Одна сторона', e.sideA), w.block('Інша сторона', e.sideB), w.block('Причини', e.causes), w.block('Перебіг', e.course), w.block('Підсумок', e.outcome), w.block('Нотатки', e.notes)]); break;
+      w.item('Держави', w.links(statesIn(e))), w.item('Персонажі', w.links(e.characterIds)), w.item('Місця', w.links(e.placeIds))],
+      [w.block('Одна сторона', both(e, 'sideA', w)), w.block('Інша сторона', both(e, 'sideB', w)), w.block('Причини', e.causes), w.block('Перебіг', e.course), w.block('Підсумок', e.outcome), w.block('Нотатки', e.notes)]); break;
     case 'org': body = w.body([w.item('Інші назви', e.altNames), w.item('Тип', e.type), w.item('Засновано', e.founded), w.item('Припинила існування', e.dissolved),
       w.item('Очільники', w.links(e.leaderIds)), w.item('Члени', w.links(e.memberIds)), w.item('Держави', w.links(e.stateIds)), w.item('Місця', w.links(e.placeIds))],
       [w.block('Опис', e.desc), w.block('Нотатки', e.notes)]); break;

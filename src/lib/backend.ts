@@ -40,7 +40,7 @@ export interface AccountSettings {
   set(key: string, value: string): Promise<void>;
 }
 
-export type SharedKey = 'window' | 'placeTypes' | 'creatureTypes' | 'artifactTypes' | 'termTypes' | 'modules' | 'device';
+export type SharedKey = 'window' | 'placeTypes' | 'creatureTypes' | 'artifactTypes' | 'termTypes' | 'stateTypes' | 'orgTypes' | 'conflictTypes' | 'eventTypes' | 'modules' | 'device';
 /** Спільне для всіх акаунтів цього комп’ютера. */
 export interface SharedSettings {
   get(key: SharedKey): Promise<string | null>;

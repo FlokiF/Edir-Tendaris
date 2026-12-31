@@ -7,6 +7,9 @@ import { Timeline, EventDrawer, eventsOf, dateLabel } from './timeline.jsx';
 import { Graph, LinkEditor, NewLink, liveLinks } from './genealogy.jsx';
 import { ExportPanel } from './views/ObsidianPage';
 import Atlas from './views/Atlas';
+import LinkField from './views/LinkField';
+import { TypeRow } from './views/TypeRow';
+import { periodOf } from './lib/textLinks';
 import { moving } from './lib/motion';
 import Extras from './views/Extras';
 import Fold from './views/Fold';
@@ -18,7 +21,6 @@ import { StateGeography, CapitalField } from './views/Geo';
 import { placeIdsOf, capitalName, capitalOf } from './lib/geo';
 const { useState } = React;
 
-const TYPES = ['Королівство', 'Імперія', 'Республіка', 'Князівство', 'Герцогство', 'Конфедерація', 'Місто-держава', 'Ханство', 'Теократія'];
 const STATUSES = ['Існує', 'Знищена', 'Розпалася', 'Об’єднана', 'Поглинута', 'Відновлена'];
 const REL_STATUS = ['Державна', 'Поширена', 'Терпима', 'Переслідувана', 'Заборонена'];
 
@@ -65,9 +67,9 @@ function Religions({ s }) {
               <Field label="Вплив на цю державу" value={l.influence} onChange={(v) => setOne(r.id, { influence: v })} long />
               <p className="hint wide">Поля нижче спільні для всіх держав із цією релігією.</p>
               <Field label="Назва" value={r.name} onChange={set('name')} />
-              <Field label="Засновник (якщо є)" value={r.founder} onChange={set('founder')} />
+              <LinkField e={r} text="founder" label="Засновники" />
               <Field label="Час виникнення" value={r.origin} onChange={set('origin')} />
-              <Field label="Основні божества" value={r.deities} onChange={set('deities')} long rows={2} />
+              <LinkField e={r} text="deities" label="Боги цієї релігії" free="" />
               <Field label="Основні вірування" value={r.beliefs} onChange={set('beliefs')} long />
               <Field label="Поширення" value={r.spread} onChange={set('spread')} long rows={2} />
               <Field label="Нотатки" value={r.notes} onChange={set('notes')} long rows={2} />
@@ -93,7 +95,7 @@ function Info({ s }) {
         {f('name', 'Назва держави')}
         {f('altNames', 'Альтернативні назви')}
         {f('nameOrigin', 'Походження назви', { long: true, rows: 2 })}
-        {f('type', 'Тип держави', { suggestions: TYPES })}
+        <TypeRow e={s} label="Тип держави" />
         {f('status', 'Поточний статус', { suggestions: STATUSES })}
         <Portrait c={s} word="прапор або символ" />
         {p('peopleIds', 'Народ / раса', 'people')}
@@ -103,9 +105,8 @@ function Info({ s }) {
       </Section>
       <Section id="sb" fold="founding" mark="Б" title="Заснування держави">
         {f('fDate', 'Дата заснування')}
-        {f('fPeriod', 'Назва історичного періоду')}
-        {f('fFounders', 'Засновник або засновники', { long: true, rows: 1 })}
-        {p('fFounderIds', 'Засновники серед персонажів', 'character')}
+        <LinkField e={s} text="fPeriod" label="Історичний період" />
+        <LinkField e={s} text="fFounders" label="Засновники" />
         {f('fOrigin', 'Походження засновників', { long: true, rows: 2 })}
         {f('fReason', 'Причина створення держави', { long: true })}
         {f('fCircumstances', 'Обставини заснування', { long: true })}
@@ -160,7 +161,7 @@ function Structure({ s }) {
   const links = liveLinks();
   const preds = links.filter((l) => l.to === s.id).map((l) => get(l.from));
   const succs = links.filter((l) => l.from === s.id).map((l) => get(l.to));
-  const any = [capitalName(s), s.territory, s.government, s.succession, s.institutions, s.divisions, s.polFeatures, s.summary, s.fDate].some((v) => v.trim()) || dyns.length || chars.length || religions.length || preds.length || succs.length || s.peopleIds.length || placeIdsOf(s.id).length;
+  const any = [capitalName(s), s.territory, s.government, s.succession, s.institutions, s.divisions, s.polFeatures, s.summary, s.fDate, s.fFounders].some((v) => v.trim()) || s.fFounderIds.some(get) || dyns.length || chars.length || religions.length || preds.length || succs.length || s.peopleIds.length || placeIdsOf(s.id).length;
   if (!any) {
     return (
       <div className="page"><Empty title="Структуру ще не описано"><p>Заповніть відомості про державу, і тут з’явиться її загальна картина.</p><button className="btn primary" onClick={() => go(`s-${s.id}-info`)}>Перейти до відомостей</button></Empty></div>
@@ -188,7 +189,9 @@ function Structure({ s }) {
         <Block title="Віра" rows={[]}>
           {religions.length ? <div>{religions.map(({ l, r }) => <div key={r.id} className="sub"><Refs items={[r]} />{l.status && <span className="pill">{l.status}</span>}</div>)}</div> : null}
         </Block>
-        <Block title="Заснування" rows={[['Дата', s.fDate], ['Засновники', s.fFounders], ['Причина', rich(s.fReason)]]} />
+        <Block title="Заснування" rows={[['Дата', s.fDate], ['Період', periodOf(s)], ['Засновники', s.fFounders], ['Причина', rich(s.fReason)]]}>
+          {s.fFounderIds.some(get) ? <Refs items={alive(s.fFounderIds)} /> : null}
+        </Block>
         <Block title="Спадок" rows={[]}>
           {preds.length || succs.length ? (
             <div>

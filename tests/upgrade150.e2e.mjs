@@ -26,7 +26,7 @@ await run(async (start) => {
   check('індикатор і далі показує папку', /папку|Очікують|Синхронізую/.test(await hint()), await hint());
   await a.go('sync');
   check('папка обміну на місці', (await a.value('//input[@id="Папка синхронізації"]')) === sync);
-  await a.go('options'); await a.js('document.getElementById("set-sounds").open = true'); await sleep(400);
+  await a.go('options-sounds'); await sleep(400);
   check('вимкнений звук набору лишився вимкненим', (await a.js('return document.querySelector(`[aria-label="Звук написання"]`).checked')) === false);
   check('пера можна вибрати', await a.has('//*[@aria-label="Перо"]'));
   check('Discord вимкнено', (await a.invoke('presence_status')).state === 'off');

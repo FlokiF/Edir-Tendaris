@@ -30,8 +30,7 @@ await run(async (start) => {
   await listen(a);
 
   // Робочий простір → меню → інший всесвіт.
-  await a.go('options');
-  await toggle(a, 'settings.world');
+  await a.go('options-world');
   await a.field('Короткий опис (видно в головному меню)', 'Опис для меню');
   await sleep(1200);
   check('у вікні є звук: подія звуку приходить', (await a.go('states'), await a.click('//button[contains(@class,"nav")][contains(.,"Персонажі")]'), await sounds(a)).includes('tab'));
@@ -56,22 +55,27 @@ await run(async (start) => {
   check('повернення з архіву', await a.has('//div[@data-universe="Другий том"]', 4000));
   // Налаштування з меню, без відкритого всесвіту.
   await a.button('Налаштування');
-  check('у меню є 13 категорій без «Цей всесвіт»', (await a.js('return document.querySelectorAll(".category").length')) === 13 && !(await a.has(fold('settings.world'), 200)));
+  const cats = () => a.js('return [...document.querySelectorAll(".settings-nav [data-cat]")].map((x) => x.dataset.cat)');
+  check('у меню є 14 категорій без «Цей всесвіт», відкрита одна', (await cats()).length === 14 && !(await cats()).includes('world') && (await a.js('return document.querySelectorAll(".settings-panel").length')) === 1);
   await a.go('home');
   await enter(a, 'Перший');
   await a.go('options');
-  check('у всесвіті 14 категорій', (await a.js('return document.querySelectorAll(".category").length')) === 14);
+  check('у всесвіті 15 категорій', (await cats()).length === 15 && (await cats()).includes('world'));
   await a.shot('settings');
 
   // Особисті параметри Ади.
-  for (const id of ['settings.sounds', 'settings.nav']) await toggle(a, id);
+  const open = async (id) => { await a.click(`//nav[contains(@class,"settings-nav")]//button[@data-cat="${id}"]`); await sleep(250); };
+  await open('sounds');
+  check('у «Звуках» лише звуки', (await a.js('return document.querySelector(".settings-panel").id')) === 'set-sounds' && !(await a.has('//button[@aria-label="Швидкість"]', 200)) && !(await a.has(switchOf('Фонова атмосфера'), 200)));
   await a.click(switchOf('Звуки кнопок'));
+  await open('look');
   await choose(a, 'Швидкість', 'повільна');
   await choose(a, 'Усі анімації', 'вимкнено');
   check('анімації вимикаються одразу', (await root(a, 'motion')) === 'off');
+  await open('nav');
   await choose(a, 'Після запуску та входу', 'відкривати останній всесвіт');
+  await open('ambient');
   await a.click(switchOf('Фонова атмосфера'));
-  await toggle(a, 'settings.look');
   await sleep(500);
   check('атмосфера звучить', (await root(a, 'ambient')) === 'on');
   await a.go('states');
@@ -106,7 +110,7 @@ await run(async (start) => {
   check('блоки держави пам’ятають стан після перезапуску', (await blocks()) === 'true,false,false', await blocks());
   await a.go('options');
   await sleep(300);
-  check('категорії налаштувань теж', (await isOpen(a, 'settings.look')) === false && (await isOpen(a, 'settings.sounds')) === true);
+  check('налаштування відкриваються з першої категорії', (await a.js('return document.querySelector(".settings-panel").id')) === 'set-look');
   await a.button('Головне меню').catch(() => a.click('//button[contains(@class,"home-menu")]'));
   check('меню відкривається навіть з автовідкриттям', await a.has(menu, 8000));
 
@@ -120,7 +124,7 @@ await run(async (start) => {
   await sleep(400);
   check('анімації й атмосфера в нього свої', (await root(a, 'motion')) === 'on' && (await root(a, 'ambient')) !== 'on', await root(a, 'motion'));
   await a.go('options');
-  check('категорії в нього типові', (await isOpen(a, 'settings.look')) === true && (await isOpen(a, 'settings.sounds')) === false);
+  check('і починає з першої категорії', (await a.js('return document.querySelector(".settings-panel").id')) === 'set-look');
   await a.go('account');
   await a.button('Вийти / змінити акаунт');
   await a.click('//button[contains(@class,"pick")][normalize-space(.)="Ада"]');

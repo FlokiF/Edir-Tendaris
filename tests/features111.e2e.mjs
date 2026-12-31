@@ -37,7 +37,7 @@ await run(async (start) => {
 
   // Особисті параметри першого акаунта.
   await a.go('options');
-  await choose(a, 'Тема', 'пергаментна');
+  await a.click('//*[@role="radiogroup" and @aria-label="Тема"]//button[contains(.,"пергаментна")]');
   await choose(a, 'Анімація запуску', 'вимкнена');
   check('тема змінюється одразу', (await theme(a)) === 'parchment');
   await a.shot('settings-parchment');
@@ -76,7 +76,7 @@ await run(async (start) => {
   await a.go('states');
   await a.button('Створити державу');
   await a.field('Назва держави', 'Примор’я').catch(async () => { await a.button('Відомості'); await a.field('Назва держави', 'Примор’я'); });
-  await a.click('//button[@aria-label="Засновники серед персонажів: обрати"]');
+  await a.click('//button[@aria-label="Засновники: обрати"]');
   await a.type('//input[@aria-label="Пошук за іменем"]', 'ла');
   check('пошук за частиною імені', await a.has('//div[contains(@class,"pick-list")]//span[contains(@class,"pick-name")][.="Лада"]') && !(await a.has('//div[contains(@class,"pick-list")]//span[.="Ждан"]', 200)));
   await a.click('//div[contains(@class,"pick-list")]//label[.//span[.="Лада"]]//input');
