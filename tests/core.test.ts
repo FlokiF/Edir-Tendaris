@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
 import { normalize, migrateLegacy, type Entity } from '../src/lib/model';
 import { compareVV, mergeOne } from '../src/lib/merge';
 import { parseYear, ticks } from '../src/lib/dates';
@@ -7,12 +7,16 @@ import { layoutTree, lineage, type ParentEdge } from '../src/lib/tree';
 
 const ent = (o: Record<string, unknown>) => normalize(o) as Entity;
 
+const opened: { flush(): Promise<void> }[] = [];
+// Відкладений запис одного тесту не має потрапити в наступний.
+afterEach(async () => { await Promise.all(opened.splice(0).map((s) => s.flush())); });
 /** Свіжий «пристрій»: окремий екземпляр програми зі своїм локальним сховищем. */
 async function device() {
   vi.resetModules();
   const store = await import('../src/lib/store');
   const backend = (await import('../src/lib/backend')).backend;
   await store.boot();
+  opened.push(store);
   return {
     store, backend,
     kin: await import('../src/lib/kin'), sync: await import('../src/lib/sync'), md: await import('../src/lib/markdown'),

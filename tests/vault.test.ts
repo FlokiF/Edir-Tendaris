@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
 
 async function app() {
   vi.resetModules();
   const store = await import('../src/lib/store');
   const backend = (await import('../src/lib/backend')).backend;
   await store.boot();
+  opened.push(store);
   return { store, backend, md: await import('../src/lib/markdown'), obs: await import('../src/lib/obsidian') };
 }
+// Відкладений запис одного тесту не має потрапити в наступний.
+const opened: { flush(): Promise<void> }[] = [];
+afterEach(async () => { await Promise.all(opened.splice(0).map((s) => s.flush())); });
 beforeEach(() => localStorage.clear());
 
 describe('нотатки з описами та зображеннями', () => {
