@@ -266,7 +266,7 @@ export async function boot(open?: Pick<Universe, 'id' | 'uid' | 'layout' | 'role
 /* ---------- Резервна копія ---------- */
 /** Версія формату файлів копій і обміну. 4 — столиця як зв’язок і зображення всередині описів. */
 export const FILE_SCHEMA = 4;
-const NEW_FIELDS: Partial<Record<Kind, string[]>> = { character: ['placeIds', 'portraitSourceId', 'portraitCrop'], org: ['placeIds'], period: ['placeIds'], state: ['capitalId', 'portraitId', 'portraitSourceId', 'portraitCrop', 'rulerId', 'fPeriodId'], project: ['about'], kin: ['twin'], religion: ['founderIds'], event: ['periodId'], conflict: ['sideAIds', 'sideBIds'] };
+const NEW_FIELDS: Partial<Record<Kind, string[]>> = { character: ['placeIds', 'portraitSourceId', 'portraitCrop'], org: ['placeIds'], period: ['placeIds'], state: ['capitalId', 'portraitId', 'portraitSourceId', 'portraitCrop', 'rulerId', 'fPeriodId'], project: ['about'], kin: ['twin'], religion: ['founderIds'], seat: ['sign'], event: ['periodId'], conflict: ['sideAIds', 'sideBIds'] };
 /** Файл старої програми не знає нових полів: не даємо йому стерти те, що вже є тут. */
 export function keepNewFields(raw: any): any {
   const local = ents[raw?.id];

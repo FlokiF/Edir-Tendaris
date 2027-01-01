@@ -35,9 +35,27 @@ export const BOND_TYPES: { name: string; tone: string; line: string; arrow: bool
 export const bondType = (name: string) => BOND_TYPES.find((t) => t.name === name) || BOND_TYPES[5];
 export const bondsOf = (pantheonId: string) => { const here = new Set(seatsOf(pantheonId).map((s) => s.id)); return list('bond').filter((b) => b.pantheonId === pantheonId && here.has(b.a) && here.has(b.b) && b.a !== b.b); };
 
-/** Символи для богів без портрета: з того самого набору іконок. */
-export const SYMBOLS: [icon: string, name: string][] = [['', 'ініціали'], ['sun', 'сонце'], ['moon', 'місяць'], ['event', 'зоря'], ['myth', 'вогонь'], ['bolt', 'блискавка'], ['waves', 'вода'], ['mountain', 'гора'], ['leaf', 'листок'], ['tree', 'дерево'], ['wheat', 'урожай'],
-  ['snow', 'холод'], ['conflict', 'війна'], ['people', 'захист'], ['hammer', 'ремесло'], ['heart', 'любов'], ['eye', 'знання'], ['hostile', 'смерть'], ['dynasty', 'влада'], ['atlas', 'час'], ['scale', 'правосуддя'], ['creature', 'звірі']];
+/** Символи для богів без портрета: з того самого набору іконок. words — за чим ще їх знаходить пошук. */
+export interface SymbolDef { icon: string; name: string; group: string; words: string; /** Додано в 1.7.1. */ fresh?: true }
+const g = (group: string, ...items: [icon: string, name: string, words?: string, fresh?: 'new'][]): SymbolDef[] => items.map(([icon, name, words = '', fresh]) => ({ icon, name, group, words, ...(fresh ? { fresh: true as const } : {}) }));
+export const SYMBOLS: SymbolDef[] = [
+  ...g('Небо', ['sun', 'Сонце', 'світло день'], ['moon', 'Місяць', 'ніч'], ['event', 'Зоря', 'зірка небо'], ['space', 'Простір', 'космос галактика всесвіт порожнеча', 'new']),
+  ...g('Стихії', ['myth', 'Вогонь', 'полум’я жар'], ['waves', 'Вода', 'море хвилі океан'], ['motion', 'Вітер', 'повітря буря'], ['snow', 'Сніжинка (лід)', 'холод мороз зима сніг'], ['bolt', 'Блискавка', 'грім гроза'], ['energy', 'Енергія', 'сила атом магія', 'new'], ['magma', 'Магма', 'лава вулкан', 'new'], ['sand', 'Пісок', 'пустеля дюна', 'new']),
+  ...g('Природа', ['mountain', 'Гора', 'камінь земля скеля'], ['leaf', 'Листок', 'рослини весна'], ['tree', 'Дерево', 'ліс'], ['wheat', 'Урожай', 'зерно хліб землеробство'], ['mushroom', 'Гриби', 'спори грибниця', 'new'], ['creature', 'Звірі', 'лапа тварини полювання'], ['web', 'Павутина', 'павук пастка', 'new']),
+  ...g('Тіло', ['flesh', 'Плоть', 'м’ясо тіло', 'new'], ['bone', 'Кістки', 'скелет', 'new'], ['blood', 'Кров', 'крапля жертва', 'new'], ['heart', 'Любов', 'серце'], ['eye', 'Знання', 'око мудрість бачення'], ['hostile', 'Смерть', 'череп']),
+  ...g('Речовини', ['artifact', 'Кристал', 'самоцвіт коштовність'], ['metal', 'Метал', 'ковадло залізо', 'new'], ['sugar', 'Цукор', 'солодощі цукерка', 'new']),
+  ...g('Влада й життя', ['dynasty', 'Влада', 'корона'], ['conflict', 'Війна', 'мечі битва'], ['people', 'Захист', 'щит'], ['scale', 'Правосуддя', 'терези закон'], ['hammer', 'Ремесло', 'молот'], ['atlas', 'Час', 'годинник доля']),
+];
+const plain = (t: string) => t.toLocaleLowerCase('uk').replace(/['ʼ`’]/g, '');
+/** Пошук за назвою, групою чи близьким словом; збіги в назві — першими. */
+export function findSymbols(q: string): SymbolDef[] {
+  const words = plain(q).split(/\s+/).filter(Boolean);
+  const hits = SYMBOLS.filter((s) => words.every((w) => plain(`${s.name} ${s.group} ${s.words}`).includes(w)));
+  return words.length ? [...hits].sort((a, b) => Number(plain(b.name).includes(words[0])) - Number(plain(a.name).includes(words[0]))) : hits;
+}
+export const symbolOf = (seat?: Entity | null): SymbolDef | undefined => { const k = seat?.symbol || seat?.sign; return k ? SYMBOLS.find((s) => s.icon === k) : undefined; };
+/** Версія 1.7.0 не знає нових іконок і впала б на них, тож вони лежать в окремому полі: там бог просто матиме ініціали. */
+export const symbolFields = (icon: string) => (SYMBOLS.find((s) => s.icon === icon)?.fresh ? { symbol: '', sign: icon } : { symbol: icon, sign: '' });
 
 /* ---------- Створення й рівні ---------- */
 /** Нова ієрархія. gods — кого одразу розставити, у цьому порядку, починаючи з найвищого рівня. */
@@ -56,7 +74,7 @@ const quiet = (data: Record<string, unknown>) => createWithId('seat', newId('sea
 export function copyPantheon(p: Entity, name: string, form = p.form): string {
   const id = create('pantheon', { name, form, levels: p.levels, bg: p.bg, bgImageId: p.bgImageId, dim: p.dim, opacity: p.opacity, kinLines: p.kinLines, notes: p.notes, order: (pantheons().at(-1)?.order || 0) + 1 });
   if (!id) return '';
-  const map = new Map(seatsOf(p.id).map((s) => [s.id, quiet({ pantheonId: id, levelId: s.levelId, order: s.order, godId: s.godId, side: s.side, title: s.title, symbol: s.symbol, zoom: s.zoom, px: s.px, py: s.py })]));
+  const map = new Map(seatsOf(p.id).map((s) => [s.id, quiet({ pantheonId: id, levelId: s.levelId, order: s.order, godId: s.godId, side: s.side, title: s.title, symbol: s.symbol, sign: s.sign, zoom: s.zoom, px: s.px, py: s.py })]));
   for (const b of bondsOf(p.id)) createWithId('bond', newId('bond'), { pantheonId: id, a: map.get(b.a), b: map.get(b.b), type: b.type, label: b.label });
   return id;
 }
@@ -130,9 +148,9 @@ export function setCount(p: Entity, levelId: string, n: number): () => void {
   const back = out.map((s) => removeSeat(s.id));
   return () => back.forEach((f) => f());
 }
-const FACE = ['godId', 'symbol', 'zoom', 'px', 'py'] as const;
+const FACE = ['godId', 'symbol', 'sign', 'zoom', 'px', 'py'] as const;
 const faceOf = (s: Entity) => Object.fromEntries(FACE.map((k) => [k, s[k]]));
-const EMPTY = { godId: '', symbol: '', zoom: 100, px: 50, py: 50 };
+const EMPTY = { godId: '', symbol: '', sign: '', zoom: 100, px: 50, py: 50 };
 /** Перенести бога з місця на місце: зайняті міняються, вільне приймає. Підпис місця лишається на місці. */
 export function swap(a: string, b: string): (() => void) | null {
   const x = get(a), y = get(b);

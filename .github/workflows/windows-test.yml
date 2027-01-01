@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 env:
-  PREVIOUS: v1.6.0
+  PREVIOUS: v1.7.0
 
 jobs:
   windows:

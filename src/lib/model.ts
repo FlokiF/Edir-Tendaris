@@ -90,7 +90,7 @@ export const SCHEMA: Record<Kind, Record<string, unknown>> = {
   // Ієрархія пантеону: форма, рівні й тло. Самі боги тут не живуть: місце (seat) лише посилається на божество,
   // тож прибрати місце чи цілу ієрархію — не означає прибрати бога.
   pantheon: { name: '', form: 'pyramid', levels: [], bg: 'form', bgImageId: '', dim: 35, opacity: 100, kinLines: '1', order: 0, notes: '' },
-  seat: { pantheonId: '', levelId: '', order: 0, godId: '', side: '', title: '', symbol: '', zoom: 100, px: 50, py: 50 },
+  seat: { pantheonId: '', levelId: '', order: 0, godId: '', side: '', title: '', symbol: '', sign: '', zoom: 100, px: 50, py: 50 },
   bond: { pantheonId: '', a: '', b: '', type: 'Підпорядкування', label: '' },
   // Відносини двох держав: один спільний запис на обидві, тож сторони не можуть «бачити» різне.
   // Для нерівних відносин (васалітет, протекторат) a — старша сторона, b — залежна.

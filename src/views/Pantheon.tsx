@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { addAttachment, attachmentUrl, canEdit, get, list, loadAttachment, nameOf, patch, restore, trash, type Entity } from '../lib/store';
-import { addBond, addLevel, addSeat, BOND_TYPES, bondsOf, bondType, byLevel, copyPantheon, createPantheon, dropAt, FORMS, formOf, generations, layout, moveLevel, moveSeat, pantheons, PLATE, removeLevel, removeSeat, renameLevel, ROUND, seatGod, seatLabel, seatsOf, setCount, stepSeat, swap, SYMBOLS, unseated, type Form, type FormDef, type Layout, type Level, type Spot } from '../lib/pantheon';
+import { addBond, addLevel, addSeat, BOND_TYPES, bondsOf, bondType, byLevel, copyPantheon, createPantheon, dropAt, FORMS, formOf, generations, layout, moveLevel, moveSeat, pantheons, PLATE, removeLevel, removeSeat, renameLevel, ROUND, seatGod, seatLabel, seatsOf, setCount, stepSeat, swap, symbolOf, unseated, type Form, type FormDef, type Layout, type Level, type Spot } from '../lib/pantheon';
 import { familyOf, kinList } from '../lib/kin';
 import { plainText } from '../lib/richtext';
 import { ACCEPTED, prepareInline } from '../lib/image';
@@ -14,6 +14,7 @@ import Fold from './Fold';
 import Icon, { type IconName } from './Icon';
 import PickModal from './PickModal';
 import Select from './Select';
+import SymbolPicker from './SymbolPicker';
 
 type Panel = { seat: string } | 'levels' | 'look' | null;
 const undoToast = (text: string, undo: (() => void) | null | undefined) => { if (undo) { play('move'); toast(text, { label: 'Скасувати', run: undo }); } };
@@ -90,7 +91,8 @@ export function GodArt({ god, seat, size }: { god: Entity; seat?: Entity | null;
   const url = god.portraitId ? attachmentUrl(god.portraitId) : '';
   useEffect(() => { void loadAttachment(god.portraitId); }, [god.portraitId]);
   if (url) return <img src={url} alt="" draggable={false} style={seat ? frame(seat) : undefined} />;
-  return <span className="emblem" style={{ fontSize: size * 0.3 }} aria-hidden="true"><i>{seat?.symbol ? <Icon name={seat.symbol as IconName} size={Math.round(size * 0.36)} /> : initials(nameOf(god))}</i></span>;
+  const symbol = symbolOf(seat);
+  return <span className="emblem" style={{ fontSize: size * 0.3 }} aria-hidden="true"><i>{symbol ? <Icon name={symbol.icon as IconName} size={Math.round(size * 0.36)} /> : initials(nameOf(god))}</i></span>;
 }
 
 const Card = React.memo(function Card({ spot, seat, god, round, selected, target, titles, domain, onDown, onOpen, onHover }: {
@@ -202,7 +204,7 @@ function SeatPanel({ p, seat, onClose, open }: { p: Entity; seat: Entity; onClos
                 <div className="row"><span className="muted">Порядок на рівні: {at + 1} з {row.length}</span><span className="spacer" />
                   <button className="icon-btn" title="Раніше" aria-label="Місце раніше" disabled={at <= 0} onClick={() => stepSeat(seat.id, -1)}><Icon name="left" size={15} /></button><button className="icon-btn" title="Пізніше" aria-label="Місце пізніше" disabled={at >= row.length - 1} onClick={() => stepSeat(seat.id, 1)}><Icon name="right" size={15} /></button></div>
                 {p.form === 'polygon' && seat.levelId !== levels[0]?.id && <div className="field"><label htmlFor={`${seat.id}s`}>Бік</label><Select id={`${seat.id}s`} value={seat.side} onChange={(e) => patch(seat.id, { side: e.target.value })}><option value="">автоматично</option><option value="left">ліворуч</option><option value="right">праворуч</option></Select></div>}
-                {god && !god.portraitId && <div className="field"><label htmlFor={`${seat.id}y`}>Символ замість портрета</label><Select id={`${seat.id}y`} value={seat.symbol} onChange={(e) => patch(seat.id, { symbol: e.target.value })}>{SYMBOLS.map(([k, n]) => <option key={n} value={k}>{n}</option>)}</Select></div>}
+                {god && !god.portraitId && <SymbolPicker key={seat.id} seat={seat} letters={initials(nameOf(god))} />}
                 {god?.portraitId && <div className="field"><span className="lbl">Кадр на цій схемі</span>
                   <Slide label="Масштаб" value={seat.zoom} min={100} max={300} onChange={(v) => patch(seat.id, { zoom: v })} />
                   <Slide label="Ліворуч — праворуч" value={seat.px} min={0} max={100} onChange={(v) => patch(seat.id, { px: v })} />
