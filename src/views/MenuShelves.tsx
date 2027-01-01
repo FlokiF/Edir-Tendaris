@@ -38,6 +38,8 @@ function still(taken: { row: number; x: number }[]): Still[] {
 }
 
 /** Корінець: обкладинка, назва, знак. Невідома книга скута ланцюгами. */
+/** На корінці — лише головна назва: «Zerra RPG — Character Manager» стоїть на полиці як «Zerra RPG». */
+const short = (name: string) => name.split(' — ')[0];
 function Spine({ b }: { b: Book }) {
   const secret = b.status === 'unknown', cx = BOOK_W / 2;
   const chain = (y1: number, y2: number, key: string) => {
@@ -52,7 +54,7 @@ function Spine({ b }: { b: Book }) {
         <path className="tome-band" d={`M2 9h${BOOK_W - 4}M2 13h${BOOK_W - 4}M2 ${BOOK_H - 13}h${BOOK_W - 4}M2 ${BOOK_H - 9}h${BOOK_W - 4}M2 ${BOOK_H - 38}h${BOOK_W - 4}`} />
         {secret
           ? <text className="tome-mark" x={cx} y="50" textAnchor="middle">?</text>
-          : <text className="tome-name" transform={`translate(${cx + 3.6} ${BOOK_H - 44}) rotate(-90)`} textLength={b.name.length > 15 ? BOOK_H - 66 : undefined} lengthAdjust="spacingAndGlyphs">{b.name.length > 20 ? `${b.name.slice(0, 19)}…` : b.name}</text>}
+          : <text className="tome-name" transform={`translate(${cx + 3.6} ${BOOK_H - 44}) rotate(-90)`} textLength={short(b.name).length > 15 ? BOOK_H - 66 : undefined} lengthAdjust="spacingAndGlyphs">{short(b.name).length > 20 ? `${short(b.name).slice(0, 19)}…` : short(b.name)}</text>}
         <g transform={`translate(${cx - 8} ${BOOK_H - 33.5})`} className="tome-icon"><Icon name={iconOr(b.icon)} size={16} /></g>
       </g>
       {secret && (

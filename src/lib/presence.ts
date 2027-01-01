@@ -37,9 +37,10 @@ const BY_GROUP: Record<string, [string, string]> = { history: ['Перегляд
 const PLACES: Record<string, { phrase: [string, string]; image: string; label: string }> = {
   menu: { phrase: ['У головному меню', 'У головному меню'], image: 'menu', label: 'Головне меню' },
   world: { phrase: ['Переглядає свій світ', 'Редагує лор'], image: 'world', label: 'Усесвіт' },
+  game: { phrase: ['Веде настільну гру', 'Веде настільну гру'], image: 'world', label: 'Настільна гра' },
   settings: { phrase: ['Налаштовує програму', 'Налаштовує програму'], image: 'settings', label: 'Налаштування' },
 };
-const placeOf = (first: string) => PLACES[first === 'menu' || first === 'universes' ? 'menu' : ['home', 'search', 'mod'].includes(first) ? 'world' : 'settings'];
+const placeOf = (first: string) => PLACES[first === 'mod' ? 'game' : first === 'menu' || first === 'universes' ? 'menu' : ['home', 'search'].includes(first) ? 'world' : 'settings'];
 const IMAGES = 'https://raw.githubusercontent.com/FlokiF/Edir-Tendaris/main/docs/discord/';
 
 export function activityFor(o: PresenceOptions, d: Doing): DiscordActivity | null {

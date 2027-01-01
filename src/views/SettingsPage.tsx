@@ -93,6 +93,7 @@ const GROUPS: [Group, string, string][] = [
   ['interface', 'Звуки інтерфейсу', 'Меню, вікна, перехід між розділами, переміщення вкладок.'],
   ['saves', 'Звуки збереження та підтвердження', 'Новий запис, збережений текст, видалення, помилка.'],
   ['politics', 'Звуки політичних подій', 'Війна, мир, союз, торгівля, угоди. Лунають лише тоді, коли ви щось змінюєте, а не під час перегляду.'],
+  ['game', 'Звуки настільної гри', 'Кубики, закляття, шкода, відновлення, розвиток персонажа в Zerra RPG.'],
   ['typing', 'Звук написання', 'Кожна літера — риска пера: дотик, шаркання, затухання. Під час швидкого набору рука легшає, і гучність лишається рівною.'],
   ['erasing', 'Звук стирання', 'М’яке зішкрібання чорнила, коли ви видаляєте текст.'],
 ];
@@ -111,7 +112,7 @@ function Sounds() {
       {GROUPS.map(([g, label, hint]) => (
         <div className="set-group" key={g}>
           <Switch label={label} hint={tech && TECH_HINT[g] || hint} pref={GROUP_PREF[g]} initial={g === 'erasing' ? typing : true} disabled={!on} />
-          <Volume label={`Гучність: ${label.toLocaleLowerCase('uk')}`} pref={VOLUME_PREF[g]} initial={DEFAULT_GROUP_VOLUME[g]} disabled={!on} after={() => preview(g === 'politics' ? 'polTreaty' : g === 'typing' ? 'quill1' : g === 'erasing' ? 'erase1' : g === 'saves' ? 'confirm' : g === 'interface' ? 'tab' : 'tap')} />
+          <Volume label={`Гучність: ${label.toLocaleLowerCase('uk')}`} pref={VOLUME_PREF[g]} initial={DEFAULT_GROUP_VOLUME[g]} disabled={!on} after={() => preview(g === 'politics' ? 'polTreaty' : g === 'game' ? 'gameDice' : g === 'typing' ? 'quill1' : g === 'erasing' ? 'erase1' : g === 'saves' ? 'confirm' : g === 'interface' ? 'tab' : 'tap')} />
           {g === 'politics' && <Row label="Які події озвучувати"><div className="chips">{CUES.map(([k, name]) => <button key={k} className="chip toggle" aria-pressed={!off.includes(k)} disabled={!on} onClick={() => setOff(off.includes(k) ? off.filter((x) => x !== k) : [...off, k])}>{name}</button>)}</div></Row>}
           {g === 'typing' && (
             <React.Fragment>

@@ -5,7 +5,7 @@ import { statesIn, opponents } from './textLinks';
 import { alive, create, createWithId, get, list, nameOf, newId, patch, patchMany, project, purge, raw, restore, trash } from './store';
 import type { Entity } from './model';
 import { parseYear } from './dates';
-import { allEvents, orderBetween } from './eventOrder';
+import { orderForDate } from './eventOrder';
 import { capitalOf, placeIdsOf } from './geo';
 import { formatRef, refOf } from './entityRef';
 import type { SoundName } from './synth';
@@ -71,13 +71,7 @@ export const EVENT_TITLE = (act: Act, type: PactType) => (act === 'end' ? (type.
 
 /** Подія стає в хронологію за роком; без зрозумілого року — після останньої події цих держав. */
 export function addPoliticalEvent(a: string, b: string, title: string, date: string, type: string, desc = '', conflictId = ''): string {
-  const all = allEvents(), mine = all.filter((e) => [e.stateId, ...e.stateIds].some((x: string) => x === a || x === b)), y = year(date);
-  const eras = project()?.eras || [];
-  const before = y === null ? mine.at(-1) : mine.filter((e) => { const v = parseYear(e.dateStart, eras, e.sortYear); return v === null || v <= y; }).at(-1);
-  const first = before ? null : mine[0];
-  const after = before ? all[all.findIndex((e) => e.id === before.id) + 1] : first;
-  const prev = first ? all[all.findIndex((e) => e.id === first.id) - 1] : before;
-  return create('event', { stateId: a, stateIds: [b], order: orderBetween(prev, after), title: `${title}: ${nameOf(get(a))} — ${nameOf(get(b))}`, dateStart: date, type, desc, conflictIds: conflictId ? [conflictId] : [] });
+  return create('event', { stateId: a, stateIds: [b], order: orderForDate(date, [a, b]), title: `${title}: ${nameOf(get(a))} — ${nameOf(get(b))}`, dateStart: date, type, desc, conflictIds: conflictId ? [conflictId] : [] });
 }
 
 function step(p: Entity, act: Act, type: string, was: string, s: Step): string {

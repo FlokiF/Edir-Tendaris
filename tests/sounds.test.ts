@@ -11,9 +11,9 @@ describe('синтезовані звуки', () => {
       const peak = d.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
       expect(d.every(Number.isFinite)).toBe(true);
       expect(peak).toBeGreaterThan(0.03);
-      // Перо й політичні події виразні; решта звуків тихіша й коротша.
-      expect(peak).toBeLessThanOrEqual(/^(quill|pol)/.test(name) ? 0.32 : 0.21);
-      expect(d.length / 48000).toBeLessThanOrEqual(/^pol/.test(name) ? 2.6 : 1.2);
+      // Перо, політичні та ігрові події виразні; решта звуків тихіша й коротша.
+      expect(peak).toBeLessThanOrEqual(/^(quill|pol|game)/.test(name) ? 0.32 : 0.21);
+      expect(d.length / 48000).toBeLessThanOrEqual(/^(pol|game)/.test(name) ? 2.6 : 1.2);
       expect(Math.abs(d[d.length - 1])).toBeLessThan(0.001);
       expect(Math.abs(d[0])).toBeLessThan(0.03);
     });

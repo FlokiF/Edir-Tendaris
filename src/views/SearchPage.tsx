@@ -2,9 +2,10 @@
 import React, { useState } from 'react';
 import { list, get, canEdit, nameOf, KIND_LABEL, CARD_KINDS, type Kind } from '../lib/store';
 import { search, yearsOf, type Filters } from '../lib/refs';
+import { findInModules } from '../lib/modules/find';
 import { iconOf } from '../lib/sections';
 import { go, hrefFor, createNamed } from '../ui';
-import Icon, { type IconName } from './Icon';
+import Icon, { iconOr, type IconName } from './Icon';
 import Select from './Select';
 
 const KINDS = CARD_KINDS;
@@ -16,6 +17,8 @@ export default function SearchPage() {
   const [make, setMake] = useState<Kind>(f.kinds.length === 1 && f.kinds[0] !== 'record' ? f.kinds[0] : 'character');
   const set = (c: Partial<Filters>) => { kept = { ...f, ...c }; setF(kept); };
   const results = search(f);
+  // Записи доповнень не мають ні держави, ні років, ні виду бібліотеки: з такими фільтрами їх не показуємо.
+  const plain = !f.kinds.length && !f.stateId && !f.dynastyId && !f.periodId && !f.from && !f.to, extra = plain ? findInModules(f.q) : [];
   const active = results.length > 0 || f.q.trim() || f.kinds.length || f.stateId || f.dynastyId || f.periodId || f.from || f.to;
   const pick = (label: string, key: 'stateId' | 'dynastyId' | 'periodId', kind: Kind) => (
     <Select aria-label={label} value={f[key]} onChange={(e) => set({ [key]: e.target.value })}>
@@ -40,7 +43,7 @@ export default function SearchPage() {
         <input className="year-input" inputMode="numeric" value={f.to} onChange={(e) => set({ to: e.target.value.replace(/[^\d-]/g, '') })} placeholder="по рік" aria-label="До року" />
         {active ? <button className="btn small ghost" onClick={() => set(blank)}>Скинути</button> : null}
       </div>
-      {active ? <p className="muted">Знайдено: {results.length}</p> : <p className="hint">Почніть вводити або оберіть фільтр.</p>}
+      {active ? <p className="muted">Знайдено: {results.length + extra.length}</p> : <p className="hint">Почніть вводити або оберіть фільтр.</p>}
       {canEdit() && f.q.trim() && (
         <div className="row create-as">
           <span className="muted">Створити «{f.q.trim()}» як</span>
@@ -49,6 +52,7 @@ export default function SearchPage() {
         </div>
       )}
       <div className="list">
+        {extra.map((x) => <button key={x.doc.id} data-module-hit onClick={() => go(x.route)}><Icon name={iconOr(x.icon)} size={16} /><span className="date">{x.label}</span><span>{nameOf(x.doc)}</span><span className="muted">{x.module}</span></button>)}
         {results.slice(0, 200).map((e) => {
           const y = yearsOf(e);
           return (

@@ -2,10 +2,11 @@
 import React, { useState } from 'react';
 import { get, patch, nameOf, KIND_LABEL, CARD_KINDS, type Entity, type Kind } from '../lib/store';
 import { relatedTo, relate, unrelate, artifactsOf } from '../lib/relations';
+import { linkedFromModules } from '../lib/modules/find';
 import { iconOf } from '../lib/sections';
 import { go, hrefFor } from '../ui';
 import PickModal from './PickModal';
-import Icon, { type IconName } from './Icon';
+import Icon, { iconOr, type IconName } from './Icon';
 
 function Rows({ e, kinds }: { e: Entity; kinds: Kind[] }) {
   return (
@@ -41,6 +42,7 @@ export default function Related({ e, except = [] }: { e: Entity; except?: Kind[]
   const kinds = CARD_KINDS.filter((k) => !except.includes(k));
   const held = artifactsOf(e.id);
   const related = relatedTo(e.id, kinds);
+  const outside = linkedFromModules(e.id);
   return (
     <section className="related block" aria-label="Зв’язки">
       <div className="row"><h4>Зв’язки</h4><span className="spacer" /><button type="button" className="btn small picker-open" onClick={() => setOpen(true)}><Icon name="link" size={14} /> Додати зв’язок…</button></div>
@@ -51,7 +53,8 @@ export default function Related({ e, except = [] }: { e: Entity; except?: Kind[]
           <span className="muted">{[step.ownerId === e.id ? 'належав' : 'був тут', [step.start, step.end].filter(Boolean).join(' — ')].filter(Boolean).join(', ')}</span>
         </div>
       ))}
-      {!related.length && !held.length && <p className="hint">Пов’яжіть цей запис із будь-яким іншим: зв’язок буде видно на обох сторінках.</p>}
+      {outside.map((x) => <div className="rel-row" key={x.doc.id}><button type="button" className="rel-name" onClick={() => go(x.route)} title={x.module}><Icon name={iconOr(x.icon)} size={16} /> {nameOf(x.doc)}</button><span className="muted">{x.label}, {x.module}</span></div>)}
+      {!related.length && !held.length && !outside.length && <p className="hint">Пов’яжіть цей запис із будь-яким іншим: зв’язок буде видно на обох сторінках.</p>}
       {open && <PickModal kind={kinds} title={`Зв’язки: ${nameOf(get(e.id))}`} selected={related.map((x) => x.other.id)} exclude={[e.id]} onAdd={(id) => relate(e.id, id)} onRemove={(id) => unrelate(e.id, id)} onClose={() => setOpen(false)} />}
     </section>
   );

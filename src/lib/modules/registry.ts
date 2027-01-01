@@ -12,7 +12,7 @@ import type { Host } from './host';
 
 export interface ModulePackage {
   manifest: ModuleManifest;
-  views: Record<string, ComponentType<{ host: Host; arg: string }>>;
+  views: Record<string, ComponentType<{ host: Host; /** Запис і вкладка з адреси mod-<доповнення>-<сторінка>-<запис>-<вкладка>. */ arg: string; sub: string }>>;
   /** Перенесення даних збірки зі старішої будови: отримує дані та версію, повертає дані чинної версії. */
   migrate?: Record<string, (data: Record<string, unknown>, from: number) => Record<string, unknown>>;
 }

@@ -109,7 +109,7 @@ function Shell() {
   useStore();
   const route = useRoute();
   const [menu, setMenu] = useState(false);
-  const [p0, p1, p2, p3] = route.split('-');
+  const [p0, p1, p2, p3, p4] = route.split('-');
   const content = useRef(null);
   // Куди повертатися після закриття повноекранного атласу.
   const back = useRef('home');
@@ -143,7 +143,7 @@ function Shell() {
   else if (p0 === 'chronicles') page = <ChroniclesPage />;
   else if (p0 === 'lexicon') page = <LexiconPage />;
   else if (p0 === 'own') page = <OwnPage />;
-  else if (p0 === 'mod') page = <ModulePage id={p1 || ''} view={p2 || ''} arg={p3 || ''} />;
+  else if (p0 === 'mod') page = <ModulePage id={p1 || ''} view={p2 || ''} arg={p3 || ''} sub={p4 || ''} />;
   else if (p0 === 'universes') page = <UniversesPage />;
   else page = <Overview />;
 

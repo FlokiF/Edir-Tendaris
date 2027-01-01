@@ -7,7 +7,9 @@ import PortraitEditor, { type CropState } from './PortraitEditor';
 
 interface Editing { src: string; sourceId: string; name: string; initial: CropState | null }
 
-export default function Portrait({ c, word = 'портрет' }: { c: Entity; word?: string }) {
+/** onChange — куди записати портрет, якщо c не запис бібліотеки (доповнення тримають його у своїх даних). */
+export default function Portrait({ c, word = 'портрет', onChange }: { c: Entity; word?: string; onChange?: (v: { portraitId: string; portraitSourceId: string; portraitCrop: string }) => void }) {
+  const put = (v: { portraitId: string; portraitSourceId: string; portraitCrop: string }) => (onChange ? onChange(v) : patch(c.id, v));
   const [edit, setEdit] = useState<Editing | null>(null);
   useEffect(() => { void loadAttachment(c.portraitId); }, [c.portraitId]);
   const url = c.portraitId ? attachmentUrl(c.portraitId) : '';
@@ -33,7 +35,7 @@ export default function Portrait({ c, word = 'портрет' }: { c: Entity; wo
   const save = async (image: string, crop: CropState) => {
     const sourceId = edit!.sourceId || await addAttachment({ ...splitDataUrl(edit!.src), name: edit!.name });
     const portraitId = await addAttachment({ ...splitDataUrl(image), name: edit!.name });
-    if (get(c.id)) patch(c.id, { portraitId, portraitSourceId: sourceId, portraitCrop: JSON.stringify(crop) });
+    if (onChange || get(c.id)) put({ portraitId, portraitSourceId: sourceId, portraitCrop: JSON.stringify(crop) });
     setEdit(null);
   };
 
@@ -42,7 +44,7 @@ export default function Portrait({ c, word = 'портрет' }: { c: Entity; wo
       {url ? <img src={url} alt={`${word === 'портрет' ? 'Портрет' : 'Зображення'}: ${nameOf(c)}`} /> : <span className="portrait-empty" />}
       <label className="btn small filebtn picker-open">{c.portraitId ? `Замінити ${word}` : `Додати ${word}`}<input type="file" accept={ACCEPTED.join(',')} onChange={pick} /></label>
       {c.portraitId && <button type="button" className="btn small picker-open" onClick={() => void recrop()}>Змінити кадр</button>}
-      {c.portraitId && <button type="button" className="btn small ghost picker-open" onClick={() => patch(c.id, { portraitId: '', portraitSourceId: '', portraitCrop: '' })}>Прибрати</button>}
+      {c.portraitId && <button type="button" className="btn small ghost picker-open" onClick={() => put({ portraitId: '', portraitSourceId: '', portraitCrop: '' })}>Прибрати</button>}
       {edit && <PortraitEditor src={edit.src} initial={edit.initial} onSave={save} onCancel={() => setEdit(null)} />}
     </div>
   );

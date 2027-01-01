@@ -1,6 +1,6 @@
 // Звуки програми. Синтезуються з формул просто тут: жодних чужих записів, файлів і ліцензій.
 // Характер: дерево, папір, перо, сургуч. Коротко, м’яко, без різких верхів.
-export type Group = 'buttons' | 'interface' | 'saves' | 'politics' | 'typing' | 'erasing';
+export type Group = 'buttons' | 'interface' | 'saves' | 'politics' | 'game' | 'typing' | 'erasing';
 /** Категорії політичних звуків: кожну можна вимкнути окремо. */
 export type Cue = 'war' | 'ally' | 'trade' | 'vassal' | 'treaty' | 'influence';
 export interface Sound { group: Group; cue?: Cue; label: string; /** Що важливіше, коли кілька звуків збіглися. */ rank: number; level: number; make: (s: Sheet, pen: Pen) => void; length: number }
@@ -212,6 +212,13 @@ export const SOUNDS = {
   polVassal: { group: 'politics', cue: 'vassal', label: 'Зміна васального статусу', rank: 13, level: 0.24, length: 1.9, make: (s) => { s.drum(0, 78, 0.8, 0.2); s.horn(0.1, 1.2, 146.8, 0.26, 0.7); bell(s, 0.34, 293.7, 0.3, 0.32); } },
   polTreaty: { group: 'politics', cue: 'treaty', label: 'Дипломатична угода', rank: 12, level: 0.21, length: 0.95, make: (s) => { s.rustle(0, 0.2, 0.8, 800, 2300, 0.75); s.rustle(0.2, 0.12, 0.5, 1700, 900, 0.8); stamp(s, 0.4, 1); } },
   polInfluence: { group: 'politics', cue: 'influence', label: 'Різка зміна ставлення знаті', rank: 12, level: 0.18, length: 1.3, make: (s) => { s.rustle(0, 0.34, 0.5, 420, 760, 0.6); s.tone(0.05, 116.5, 0.16, 0.9, 0.94); s.tone(0.3, 174.6, 0.18, 0.6, 1.03); s.tone(0.3, 349.2, 0.1, 0.16); } },
+  // Настільна гра
+  gameDice: { group: 'game', label: 'Кидок кубиків', rank: 12, level: 0.2, length: 0.75, make: (s) => { for (const [at, k, a] of [[0, 1.5, 0.6], [0.07, 1.2, 0.8], [0.15, 1.7, 0.7], [0.25, 1.3, 1], [0.38, 1.1, 0.55], [0.49, 1.4, 0.3]]) { wood(s, at, k, a); s.rustle(at, 0.02, a * 0.3, 2400, 1500); } } },
+  gameSpell: { group: 'game', label: 'Закляття вдалося', rank: 14, level: 0.2, length: 1.9, make: (s) => { s.rustle(0, 0.5, 0.6, 500, 2600, 0.5); s.tone(0.05, 196, 0.2, 0.6, 1.06); bell(s, 0.3, 392, 0.5, 0.35); bell(s, 0.42, 587.3, 0.4, 0.34); bell(s, 0.56, 784, 0.28, 0.36); } },
+  gameFail: { group: 'game', label: 'Закляття не вдалося', rank: 14, level: 0.2, length: 0.9, make: (s) => { s.rustle(0, 0.3, 0.8, 2200, 380, 0.8); s.tone(0.1, 174.6, 0.12, 0.8, 0.8); s.tone(0.2, 130.8, 0.14, 0.7, 0.82); } },
+  gameHurt: { group: 'game', label: 'Отримано шкоду', rank: 13, level: 0.26, length: 0.7, make: (s) => { s.drum(0, 74, 1, 0.16); s.rustle(0, 0.1, 0.6, 1300, 420, 0.9); s.tone(0.03, 92, 0.1, 0.7, 0.8); } },
+  gameHeal: { group: 'game', label: 'Відновлення', rank: 13, level: 0.18, length: 1.5, make: (s) => { s.tone(0, 261.6, 0.25, 0.5, 1.01); bell(s, 0.08, 523.3, 0.42, 0.3); bell(s, 0.26, 659.3, 0.34, 0.34); } },
+  gameRise: { group: 'game', label: 'Розвиток персонажа', rank: 15, level: 0.22, length: 2.4, make: (s) => { s.horn(0, 1.1, 196, 0.16, 0.6); [392, 493.9, 587.3, 784].forEach((f, i) => bell(s, 0.16 + i * 0.13, f, 0.5 - i * 0.06, 0.42)); } },
   // Перо по пергаменту: одна літера — одна завершена риска. Дванадцять різних, щоб набір не звучав механічно.
   quill1: { group: 'typing', label: 'Риска вниз', rank: 0, level: 0.3, length: 0.26, make: nib({ touch: 0.62, seconds: 0.082, from: 2900, to: 1750, rasp: 1, push: 0.35 }) },
   quill2: { group: 'typing', label: 'Риска вгору', rank: 0, level: 0.27, length: 0.24, make: nib({ touch: 0.44, seconds: 0.068, from: 2100, to: 3300, rasp: 1.1, push: 0.6 }) },

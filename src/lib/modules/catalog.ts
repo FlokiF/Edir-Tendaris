@@ -26,14 +26,15 @@ interface Planned { id: string; name: string; about: string; icon: string; cover
 
 const PLANNED: Planned[] = [
   { id: 'zerra.map', name: 'Карта Зерри', icon: 'place', cover: 'ink', about: 'Мапа вашого світу, пов’язана з державами, містами й політикою.', plans: ['держави й міста на мапі', 'відносини та війни з політичної мапи', 'перегляд світу в об’ємі'] },
-  { id: 'tabletop', name: 'Настільні пригоди', icon: 'persons', cover: 'wine', about: 'Ваш світ як місце для настільної рольової гри.', plans: ['персонажі та сутності у грі', 'журнал зустрічей', 'нотатки ведучого'] },
   { id: 'secret.1', name: 'Невідома книга', icon: 'key', cover: 'slate', about: 'Замок ще не відкрито. Що всередині, поки не вирішено.', secret: true },
   { id: 'secret.2', name: 'Невідома книга', icon: 'key', cover: 'moss', about: 'Замок ще не відкрито. Що всередині, поки не вирішено.', secret: true },
   { id: 'secret.3', name: 'Невідома книга', icon: 'key', cover: 'amber', about: 'Замок ще не відкрито. Що всередині, поки не вирішено.', secret: true },
 ];
+/** Обкладинки вбудованих доповнень. */
+const BOUND: Record<string, Cover> = { 'zerra.rpg': 'wine' };
 const COVERS: Cover[] = ['wine', 'ink', 'moss', 'amber', 'slate'];
 /** Та сама книга щоразу має ту саму обкладинку. */
-const coverOf = (id: string): Cover => PLANNED.find((p) => p.id === id)?.cover ?? COVERS[[...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % COVERS.length];
+const coverOf = (id: string): Cover => BOUND[id] ?? PLANNED.find((p) => p.id === id)?.cover ?? COVERS[[...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % COVERS.length];
 
 export function books(): Book[] {
   const real = allPackages().map(({ manifest: m }): Book => {

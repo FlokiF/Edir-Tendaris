@@ -7,7 +7,7 @@ import { parseVersion, validRange } from '../semver';
 export const HOST_API = 1;
 
 export type Permission = 'library:read' | 'library:write' | 'links:write' | 'politics:read' | `module:${string}:read`;
-export interface CollectionDef { label: string; /** Версія будови даних: зростання вимагає перенесення (ModulePackage.migrate). */ version: number; /** Чи можуть читати інші доповнення. */ shared: boolean }
+export interface CollectionDef { label: string; /** Версія будови даних: зростання вимагає перенесення (ModulePackage.migrate). */ version: number; /** Чи можуть читати інші доповнення. */ shared: boolean; /** Сторінка, яка відкриває запис цієї збірки: тоді його знаходить загальний пошук. */ open: string }
 /** Як запис іншої системи стає записом цього доповнення: поле тут → поле там. */
 export interface AcceptRule { collection: string; fields: Record<string, string> }
 export interface ViewDef { id: string; title: string; icon: string }
@@ -74,7 +74,8 @@ export function parseManifest(raw: unknown): ModuleManifest {
   };
   const collections = table('collections', (key, v): CollectionDef => {
     if (!KEY.test(key) || typeof v.label !== 'string' || !Number.isInteger(v.version) || v.version < 1) bad(`збірка «${key}»`);
-    return { label: v.label, version: v.version, shared: !!v.shared };
+    if (v.open && !(Array.isArray(raw.views) && raw.views.some((x: any) => x?.id === v.open))) bad(`збірка «${key}»: немає сторінки «${v.open}»`);
+    return { label: v.label, version: v.version, shared: !!v.shared, open: v.open || '' };
   });
   const accepts = table('accepts', (key, v): AcceptRule => {
     const [mod, coll] = key.split('/');

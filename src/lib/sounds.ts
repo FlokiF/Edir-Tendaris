@@ -15,9 +15,9 @@ export const labelOf = (name: SoundName) => (kitOf() === 'tech' && TECH[name].la
 const lengthOf = (name: SoundName) => (kitOf() === 'tech' ? TECH[name].length : SOUNDS[name].length);
 /** Гучність теми діє поверх загальної. */
 const loud = () => curve(getPref('snd-volume', DEFAULT_VOLUME)) * 3.2 * (kitOf() === 'tech' ? curve(amethyst('am-volume')) / 0.64 : 1);
-export const GROUP_PREF: Record<Group, string> = { buttons: 'snd-buttons', interface: 'snd-interface', saves: 'snd-saves', politics: 'snd-politics', typing: 'snd-typing', erasing: 'snd-erasing' };
-export const VOLUME_PREF: Record<Group, string> = { buttons: 'snd-vol-buttons', interface: 'snd-vol-interface', saves: 'snd-vol-saves', politics: 'snd-vol-politics', typing: 'snd-vol-typing', erasing: 'snd-vol-erasing' };
-export const DEFAULT_GROUP_VOLUME: Record<Group, number> = { buttons: 0.8, interface: 0.8, saves: 0.8, politics: 0.8, typing: 0.6, erasing: 0.6 };
+export const GROUP_PREF: Record<Group, string> = { buttons: 'snd-buttons', interface: 'snd-interface', saves: 'snd-saves', politics: 'snd-politics', game: 'snd-game', typing: 'snd-typing', erasing: 'snd-erasing' };
+export const VOLUME_PREF: Record<Group, string> = { buttons: 'snd-vol-buttons', interface: 'snd-vol-interface', saves: 'snd-vol-saves', politics: 'snd-vol-politics', game: 'snd-vol-game', typing: 'snd-vol-typing', erasing: 'snd-vol-erasing' };
+export const DEFAULT_GROUP_VOLUME: Record<Group, number> = { buttons: 0.8, interface: 0.8, saves: 0.8, politics: 0.8, game: 0.8, typing: 0.6, erasing: 0.6 };
 const GROUPS = Object.keys(GROUP_PREF) as Group[];
 /** Хто вимкнув звук набору до появи стирання, не почує й стирання, поки сам його не ввімкне. */
 export const groupOn = (g: Group): boolean => getPref(GROUP_PREF[g], g === 'erasing' ? getPref(GROUP_PREF.typing, true) : true);

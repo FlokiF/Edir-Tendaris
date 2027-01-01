@@ -165,6 +165,7 @@ export function plainText(source: string): string {
 export const imageIds = (source: string): string[] => [...String(source ?? '').matchAll(/\]\(att:([A-Za-z0-9_]{1,80})\)/g)].map((m) => m[1]);
 /** Усі вкладення, на які посилається запис: портрети та зображення в будь-якому тексті. */
 export function attachmentsOf(entity: object): string[] {
-  const e = entity as { portraitId?: string; portraitSourceId?: string; bgImageId?: string };
+  // Запис доповнення тримає свій портрет усередині data: він їде разом із записом так само.
+  const top = entity as { kind?: string; data?: object }, e = (top.kind === 'mod' ? top.data || {} : top) as { portraitId?: string; portraitSourceId?: string; bgImageId?: string };
   return [...new Set([e.portraitId, e.portraitSourceId, e.bgImageId, ...imageIds(JSON.stringify(entity))].filter(Boolean) as string[])];
 }

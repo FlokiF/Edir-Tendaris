@@ -1,11 +1,12 @@
 // Посередник між доповненням і програмою. Доповнення не отримує ні бази, ні файлів, ні мережі: лише call(метод, дані).
 // Туди й назад ідуть звичайні дані (JSON), тож той самий посередник зможе обслуговувати й ізольоване вікно (iframe)
 // стороннього доповнення. Кожен виклик перевіряє, чи доповнення ввімкнене, чи має дозвіл і чи дані очікуваної форми.
-import { canEdit, create, get, list, nameOf, newId, createWithId, patch, trash } from '../store';
+import { canEdit, create, get, list, nameOf, newId, createWithId, onChange, patch, trash, universe } from '../store';
 import { CARD_KINDS, SCHEMA, okId, type Entity, type Kind } from '../model';
 import { formatRef, parseRef, refOf, resolveRef } from '../entityRef';
 import { relate } from '../relations';
 import { politicsSnapshot } from '../politics';
+import { orderForDate } from '../eventOrder';
 import { getPref, setPref } from '../prefs';
 import { applyUpdates, contentOf, docsOf, importEntity, importStatus, originOf, viewOf, type ImportMode } from './exchange';
 import { installedOf, isActive, packageOf } from './registry';
@@ -13,7 +14,7 @@ import type { ModuleManifest, Permission } from './manifest';
 
 export type HostErrorCode = 'inactive' | 'denied' | 'invalid' | 'not-found' | 'read-only' | 'unknown-method';
 export class HostError extends Error { constructor(readonly code: HostErrorCode, message: string) { super(message); this.name = 'HostError'; } }
-export interface Host { id: string; call(method: string, args?: Record<string, unknown>): Promise<any> }
+export interface Host { id: string; call(method: string, args?: Record<string, unknown>): Promise<any>; /** Сповіщення, що дані всесвіту змінилися: варто перечитати своє. Самих даних не несе. */ watch(f: () => void): () => void }
 
 /** Найбільший запис доповнення: довгі тексти вміщаються, а базу не роздути. */
 const MAX_DOC = 512 * 1024, MAX_TEXT = 200_000, MAX_LIST = 500;
@@ -48,6 +49,7 @@ function libraryFields(kind: Kind, raw: unknown): Record<string, unknown> {
   }
   return out;
 }
+const refs = (v: unknown, kind: Kind): string[] => (v === undefined ? [] : Array.isArray(v) ? v.map((r) => core(r)).filter((e) => e.kind === kind).map((e) => e.id) : invalid(kind));
 const doc = (d: Entity) => ({ id: d.id, ref: formatRef(refOf(d)), collection: d.collection, name: nameOf(d), data: contentOf(d), origin: originOf(d) });
 
 const METHODS: Record<string, (c: Ctx, a: Record<string, unknown>) => unknown> = {
@@ -65,6 +67,13 @@ const METHODS: Record<string, (c: Ctx, a: Record<string, unknown>) => unknown> =
     return { ref: formatRef(refOf(get(create(kind, libraryFields(kind, a.fields)))!)) };
   },
   'library.update': (c, a) => { c.allow('library:write'); c.write(); const e = core(a.ref); patch(e.id, libraryFields(e.kind, a.fields)); return null; },
+  // Подія в загальній хронології: стає на своє місце за датою. Лише коли людина сама про це попросила в доповненні.
+  'library.event': (c, a) => {
+    c.allow('library:write'); c.write();
+    const fields = libraryFields('event', a.fields), states = refs(a.states, 'state'), first = states[0] || '';
+    return { ref: formatRef(refOf(get(create('event', { ...fields, stateId: first, stateIds: states.slice(1), order: orderForDate(String(fields.dateStart || ''), states) }))!)) };
+  },
+  'world.info': () => ({ uid: universe.uid, name: nameOf(get('project')), canEdit: canEdit() }),
   'library.link': (c, a) => { c.allow('links:write'); c.write(); return { linked: !!relate(core(a.a).id, core(a.b).id, str(a.label ?? '', 'label')) }; },
   // Для майбутньої карти: лише читання, лише посилання на записи. Про саму карту політика нічого не знає.
   'politics.read': (c) => { c.allow('politics:read'); return politicsSnapshot(); },
@@ -77,6 +86,16 @@ const METHODS: Record<string, (c: Ctx, a: Record<string, unknown>) => unknown> =
     if (a.id !== undefined) { const d = own(c, a.id); patch(d.id, { data, ...(a.name !== undefined ? { name: str(a.name, 'name') } : {}) }); return { id: d.id }; }
     const k = collection(c, a.collection);
     return { id: createWithId('mod', newId('m'), { moduleId: c.m.id, collection: k, v: c.m.collections[k].version, name: str(a.name ?? '', 'name'), data }) };
+  },
+  // Кілька записів разом (передати предмет, дія з журналом): спершу перевіряється все, потім усе й записується.
+  'data.batch': (c, a) => {
+    c.write();
+    if (!Array.isArray(a.puts) || a.puts.length > 200) return invalid('puts');
+    const ready = a.puts.map((raw) => {
+      const p = object(raw, 'puts'), data = object(p.data, 'data'), name = str(p.name ?? '', 'name');
+      return p.id !== undefined ? { d: own(c, p.id), data, name, k: '' } : { d: null, data, name, k: collection(c, p.collection) };
+    });
+    return { ids: ready.map((x) => { if (x.d) { patch(x.d.id, { data: x.data, name: x.name }); return x.d.id; } return createWithId('mod', newId('m'), { moduleId: c.m.id, collection: x.k, v: c.m.collections[x.k].version, name: x.name, data: x.data }); }) };
   },
   'data.remove': (c, a) => { c.write(); trash(own(c, a.id).id); return null; },
   'import.run': (c, a) => {
@@ -107,6 +126,7 @@ const plain = <T,>(v: T): T => (v === undefined || v === null ? (null as T) : JS
 export function hostFor(id: string): Host {
   return {
     id,
+    watch: (f) => onChange(f),
     async call(method, args = {}) {
       const run = Object.prototype.hasOwnProperty.call(METHODS, method) ? METHODS[method] : null;
       if (!run) throw new HostError('unknown-method', `Невідома дія «${method}».`);
