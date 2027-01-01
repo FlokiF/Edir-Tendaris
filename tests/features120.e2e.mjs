@@ -56,11 +56,11 @@ await run(async (start) => {
   // Налаштування з меню, без відкритого всесвіту.
   await a.button('Налаштування');
   const cats = () => a.js('return [...document.querySelectorAll(".settings-nav [data-cat]")].map((x) => x.dataset.cat)');
-  check('у меню є 14 категорій без «Цей всесвіт», відкрита одна', (await cats()).length === 14 && !(await cats()).includes('world') && (await a.js('return document.querySelectorAll(".settings-panel").length')) === 1);
+  check('у меню є 15 категорій без «Цей всесвіт», відкрита одна', (await cats()).length === 15 && !(await cats()).includes('world') && (await a.js('return document.querySelectorAll(".settings-panel").length')) === 1);
   await a.go('home');
   await enter(a, 'Перший');
   await a.go('options');
-  check('у всесвіті 15 категорій', (await cats()).length === 15 && (await cats()).includes('world'));
+  check('у всесвіті 16 категорій', (await cats()).length === 16 && (await cats()).includes('world'));
   await a.shot('settings');
 
   // Особисті параметри Ади.

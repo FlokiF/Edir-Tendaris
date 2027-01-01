@@ -5,7 +5,7 @@ import { useStore, list, get, nameOf, status, canEdit, LINK_TYPES } from './lib/
 import { sectionOf, areaOf } from './lib/sections';
 import { setArea } from './lib/sounds';
 import Sidebar from './views/Sidebar';
-import { ModulePage, moduleTabs, useModules } from './views/Modules';
+import { ModulePage, ModuleSidebar, spaceOf, useModules, wayBack } from './views/Modules';
 import { Indicators, SettingsButton } from './views/Indicators';
 import { AnnalsPage, ChroniclesPage, LexiconPage, OwnPage } from './views/Library';
 import { session, onSession, sessionVersion, signOut } from './lib/session';
@@ -118,15 +118,16 @@ function Shell() {
   useEffect(() => { setMenu(false); if (content.current) content.current.scrollTop = 0; }, [route]);
   useEffect(() => {
     const key = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') { e.preventDefault(); go('search'); setTimeout(() => document.getElementById('global-search')?.focus(), 0); }
+      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') { e.preventDefault(); if (document.querySelector('[data-in]:not([data-in="editor"])')) return document.querySelector('.content input[type=search]')?.focus(); go('search'); setTimeout(() => document.getElementById('global-search')?.focus(), 0); }
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, []);
 
   useModules();
-  // Сторінки доповнення — вкладками вгорі: бічна панель довга, а перехід потрібен під рукою.
-  const tabs = p0 === 'mod' ? moduleTabs(p1) : sectionOf(route)?.id === 'states' && p0 !== 's' ? STATE_TABS : null;
+  // Доповнення — окремий простір зі своєю панеллю; редактор усесвіту лишається за його межами.
+  const space = spaceOf(route, p0 in SETTINGS), back2 = space ? null : wayBack();
+  const tabs = sectionOf(route)?.id === 'states' && p0 !== 's' ? STATE_TABS : null;
   let page;
   if (p0 === 's') page = <StatePage id={p1} tab={p2 || 'road'} eventId={p3} />;
   else if (p0 === 'states') page = <StatesPage />;
@@ -151,20 +152,21 @@ function Shell() {
 
   useEffect(() => setArea(areaOf(route)), [route]);
   return (
-    <div className={`shell ${canEdit() ? '' : 'readonly'}`}>
-      <Sidebar route={route} open={menu} close={() => setMenu(false)} />
+    <div className={`shell ${canEdit() ? '' : 'readonly'}`} data-in={space || 'editor'}>
+      {space ? <ModuleSidebar id={space} route={route} open={menu} close={() => setMenu(false)} /> : <Sidebar route={route} open={menu} close={() => setMenu(false)} />}
       {menu && <div className="scrim menu-scrim" onClick={() => setMenu(false)} />}
       <div className="main">
         <header className="topbar">
           <button className="menu-btn" onClick={() => setMenu(!menu)} aria-expanded={menu}><Icon name="more" size={16} /> Розділи</button>
+          {back2 && <button className="btn small ghost space-back" onClick={() => go(back2.route)}><Icon name="left" size={14} /> {back2.name}</button>}
           {tabs && (
             <nav className="tabs top" aria-label="Вкладки розділу">
-              {tabs.map(([k, t]) => <button key={k} aria-current={(p0 === 'mod' ? `mod-${p1}-${p2}` : p0) === k ? 'page' : undefined} onClick={() => go(k)}>{t}</button>)}
+              {tabs.map(([k, t]) => <button key={k} aria-current={p0 === k ? 'page' : undefined} onClick={() => go(k)}>{t}</button>)}
             </nav>
           )}
           <span className="spacer" />
           <AmbientButton />
-          <button className="search-open" onClick={() => go('search')}><Icon name="search" size={15} /> Пошук <kbd>Ctrl K</kbd></button>
+          {!space && <button className="search-open" onClick={() => go('search')}><Icon name="search" size={15} /> Пошук <kbd>Ctrl K</kbd></button>}
           <Indicators />
           <SettingsButton current={p0 in SETTINGS} />
         </header>

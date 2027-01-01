@@ -105,7 +105,7 @@ export default function Sidebar({ route, open, close }: { route: string; open: b
           </div>
         );
       })}
-      <ModuleNav route={route} icons={icons} close={close} />
+      <ModuleNav icons={icons} close={close} />
       <span className="spacer" />
       <button className="nav rail-toggle" aria-pressed={icons} data-hint={icons ? 'Розгорнути панель' : undefined} onClick={() => setMode(icons ? 'full' : 'icons')}><Icon name={icons ? 'widen' : 'narrow'} /><span className="nav-label">Згорнути панель</span></button>
     </nav>

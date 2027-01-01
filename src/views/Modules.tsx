@@ -7,7 +7,9 @@ import { docsOf, exportModuleData } from '../lib/modules/exchange';
 import { hostFor } from '../lib/modules/host';
 import { enabled } from '../lib/features';
 import { saveFile } from '../files';
-import { session } from '../lib/session';
+import { session, switchUniverse, toMenu } from '../lib/session';
+import { play } from '../lib/sounds';
+import Select from './Select';
 import { prefKey } from '../lib/modules/host';
 import { Row, Switch } from './SettingRows';
 import { confirmBox, go, oops, toast, usePref, Empty } from '../ui';
@@ -19,27 +21,48 @@ export const hasModules = () => enabled('modules') && (allPackages().length > 0 
 const routeTo = (id: string, view: string) => `mod-${id}-${view}`;
 const nameById = (id: string) => packageOf(id)?.manifest.name || id;
 
-/** Сторінки відкритого доповнення: [адреса, назва]. */
-export const moduleTabs = (id: string): [string, string][] | null => (isActive(id) ? packageOf(id)!.manifest.views.map((v) => [routeTo(id, v.id), v.title]) : null);
+/* ---------- Простір доповнення ---------- */
+// Доповнення — окреме місце, а не розділ редактора всесвіту: у нього своя бічна панель. Усесвіт під ним той самий.
+let space = '', lastPage = '';
+/** Де ми зараз: id доповнення або порожньо (редактор). Налаштування відкриваються там, звідки їх покликали. */
+export function spaceOf(route: string, settings: boolean): string {
+  const [first, id] = route.split('-');
+  if (first === 'mod') { if (isActive(id)) { space = id; lastPage = route; } else space = ''; } else if (!settings) space = '';
+  if (space && !isActive(space)) space = '';
+  return space;
+}
+/** Сторінка доповнення, з якої вийшли до запису бібліотеки: туди веде «Повернутися». */
+export const wayBack = () => (lastPage && isActive(lastPage.split('-')[1]) ? { route: lastPage, name: nameById(lastPage.split('-')[1]).split(' — ')[0] } : null);
 
-export function ModuleNav({ route, icons, close }: { route: string; icons: boolean; close: () => void }) {
+/** У редакторі всесвіту від доповнення — лише вхід. */
+export function ModuleNav({ icons, close }: { icons: boolean; close: () => void }) {
   useModules();
   const active = activeModules().filter((p) => p.manifest.views.length);
   if (!active.length) return null;
-  const [p0, id, view] = route.split('-');
   return (
     <div className="nav-block" data-modules>
-      {active.map(({ manifest: m }) => (
-        <React.Fragment key={m.id}>
-          <div className="nav-head"><span className="nav-head-in" title={m.name}><Icon name={iconOr(m.icon)} size={15} /><span className="nav-label">{m.name}</span></span></div>
-          {m.views.map((v) => (
-            <button key={v.id} className="nav" aria-current={p0 === 'mod' && id === m.id && view === v.id ? 'page' : undefined} data-hint={icons ? v.title : undefined} onClick={() => { close(); go(routeTo(m.id, v.id)); }}>
-              <Icon name={iconOr(v.icon)} /><span className="nav-label">{v.title}</span>
-            </button>
-          ))}
-        </React.Fragment>
-      ))}
+      <div className="nav-head"><span className="nav-head-in"><Icon name="module" size={15} /><span className="nav-label">Доповнення</span></span></div>
+      {active.map(({ manifest: m }) => { const name = m.name.split(' — ')[0]; return <button key={m.id} className="nav" data-enter={m.id} data-hint={icons ? name : undefined} title={icons ? undefined : m.description} onClick={() => { close(); play('windowOpen'); go(lastPage.startsWith(`mod-${m.id}-`) ? lastPage : routeTo(m.id, m.views[0].id)); }}><Icon name={iconOr(m.icon)} /><span className="nav-label">{name}</span></button>; })}
     </div>
+  );
+}
+/** Бічна панель доповнення: лише його сторінки, усесвіт, у якому воно працює, і виходи. */
+export function ModuleSidebar({ id, route, open, close }: { id: string; route: string; open: boolean; close: () => void }) {
+  useModules();
+  const [mode, setMode] = usePref<'full' | 'icons'>('nav-mode', 'full'), icons = mode === 'icons', m = packageOf(id)!.manifest, [name, more] = m.name.split(' — '), [p0, , view] = route.split('-');
+  const worlds = session.universes.filter((u) => !u.archived), to = (r: string) => { close(); go(r); };
+  return (
+    <nav className={`sidebar module-space${open ? ' open' : ''}${icons ? ' rail' : ''}`} data-space={id} aria-label={name}>
+      <div className="brand"><Icon name={iconOr(m.icon)} size={22} /><span className="wordy">{name}{more && <small>{more}</small>}</span></div>
+      <button className="nav home-menu" data-hint={icons ? 'Головне меню' : undefined} onClick={() => void toMenu().catch(oops)}><Icon name="menu" /><span className="nav-label">Головне меню</span></button>
+      <button className="nav" data-hint={icons ? 'Редактор усесвіту' : undefined} onClick={() => { play('windowClose'); to('home'); }}><Icon name="left" /><span className="nav-label">Редактор усесвіту</span></button>
+      <div className="world module-world"><span className="world-sub">Усесвіт гри</span>{worlds.length > 1
+        ? <Select aria-label="Усесвіт гри" value={session.universe?.id || ''} onChange={(e) => void switchUniverse(e.target.value, routeTo(id, m.views[0].id)).catch(oops)}>{worlds.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</Select>
+        : <span className="world-name">{session.universe?.name}</span>}</div>
+      <div className="nav-block">{m.views.map((v) => <button key={v.id} className="nav" aria-current={p0 === 'mod' && view === v.id ? 'page' : undefined} data-hint={icons ? v.title : undefined} onClick={() => to(routeTo(id, v.id))}><Icon name={iconOr(v.icon)} /><span className="nav-label">{v.title}</span></button>)}</div>
+      <span className="spacer" />
+      <button className="nav rail-toggle" aria-pressed={icons} data-hint={icons ? 'Розгорнути панель' : undefined} onClick={() => setMode(icons ? 'full' : 'icons')}><Icon name={icons ? 'widen' : 'narrow'} /><span className="nav-label">Згорнути панель</span></button>
+    </nav>
   );
 }
 

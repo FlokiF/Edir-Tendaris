@@ -41,7 +41,7 @@ await run(async (start) => {
 
   /* Книги доповнень */
   const tomes = await a.js('return [...document.querySelectorAll(".shelves .tome")].map((x) => [x.dataset.book, x.dataset.status, x.getAttribute("aria-disabled")])');
-  check('на полицях стоять книги доповнень, усі поки зачинені', tomes.length === 5 && tomes.every((t) => t[2] === 'true') && tomes.some((t) => t[1] === 'future') && tomes.filter((t) => t[1] === 'unknown').length === 3, JSON.stringify(tomes));
+  check('на полицях стоять книги доповнень, майбутні зачинені', tomes.length === 5 && tomes.every((t) => t[2] === 'true' || t[0] === 'zerra.rpg') && tomes.some((t) => t[1] === 'future') && tomes.filter((t) => t[1] === 'unknown').length === 3, JSON.stringify(tomes));
   await a.js('document.querySelector(".shelves [data-book=\'zerra.map\']").focus()'); await sleep(300);
   check('книга розповідає про себе', (await a.js('return document.querySelector(".tome-note")?.textContent || ""')).includes('Карта Зерри'));
   await a.shot('170-menu');

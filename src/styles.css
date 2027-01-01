@@ -1217,7 +1217,7 @@ h2.with-icon { display: flex; } h2.with-icon .icon { color: var(--gold); }
 [data-theme="amethyst"] :is(h1, h2, h3) { font-weight: 500; letter-spacing: .005em; } [data-theme="amethyst"] h1 { font-size: 1.75rem; text-shadow: 0 0 calc(22px * var(--am-glow)) rgb(var(--am) / calc(.55 * var(--am-glow))); }
 [data-theme="amethyst"] h4 { font-size: .98rem; font-weight: 600; letter-spacing: .02em; }
 /* Скляні панелі: основа завжди достатньо темна, щоб текст читався. */
-[data-theme="amethyst"] :is(.card, .stat, .menu-panel, .settings-panel, .section, .sidebar, .tree-main .toolbar) { background-color: var(--glass); background-image: none; }
+[data-theme="amethyst"] :is(.card, .stat, .menu-panel, .settings-panel, .section, .sidebar, .tree-main .toolbar, .rpg-ability, .rpg-tile, .rpg-spell, .rpg-item, .rpg-part, .rpg-price) { background-color: var(--glass); background-image: none; }
 [data-theme="amethyst"] :is(.card, .stat, .menu-panel, .settings-panel, .dialog, .select-pop, .tome-note, .toast) { border-color: var(--edge); border-radius: 10px; }
 [data-theme="amethyst"] :is(.dialog, .select-pop, .tome-note, .toast) { background-color: #1a1825; background-image: none; }
 /* Світловий контур: тонка смуга згори, що яскравішає посередині. */
@@ -1292,3 +1292,7 @@ h2.with-icon { display: flex; } h2.with-icon .icon { color: var(--gold); }
 .symbol-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 6px; margin-top: 4px; }
 .symbol { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 3px 7px; border: 1px solid transparent; border-radius: 6px; font-size: .82rem; line-height: 1.15; text-align: center; color: var(--text); }
 .symbol:hover, .symbol:focus-visible { background: var(--hover); border-color: var(--line); } .symbol[aria-pressed="true"] { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 12%, transparent); }
+
+/* Простір доповнення: та сама панель, але своя. Вхід і вихід — м’яка поява всієї сторінки. */
+.module-space { animation: fade var(--t2) ease-out; } .module-space .brand { align-items: center; } .module-space .brand .icon { color: var(--gold); flex: none; } .module-space .brand .wordy { display: flex; flex-direction: column; line-height: 1.15; } .module-space .brand small { font: .78rem var(--sans); color: var(--muted); }
+.module-world { gap: 4px; margin-bottom: 4px; } .module-world:hover { background: none; } .module-world .select { width: 100%; } .space-back { flex: none; }
