@@ -78,6 +78,8 @@ const METHODS: Record<string, (c: Ctx, a: Record<string, unknown>) => unknown> =
   // Для майбутньої карти: лише читання, лише посилання на записи. Про саму карту політика нічого не знає.
   'politics.read': (c) => { c.allow('politics:read'); return politicsSnapshot(); },
   'data.list': (c, a) => docsOf(c.m.id, collection(c, a.collection)).map(doc),
+  // Дешева відповідь на «що змінилося»: ідентифікатор → час зміни. Самі записи доповнення перечитує лише потрібні.
+  'data.stamps': (c) => Object.fromEntries(docsOf(c.m.id).map((d) => [d.id, d.u])),
   'data.get': (c, a) => doc(own(c, a.id)),
   'data.view': (c, a) => viewOf(c.m, own(c, a.id)),
   'data.put': (c, a) => {

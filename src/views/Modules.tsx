@@ -19,6 +19,9 @@ export const hasModules = () => enabled('modules') && (allPackages().length > 0 
 const routeTo = (id: string, view: string) => `mod-${id}-${view}`;
 const nameById = (id: string) => packageOf(id)?.manifest.name || id;
 
+/** Сторінки відкритого доповнення: [адреса, назва]. */
+export const moduleTabs = (id: string): [string, string][] | null => (isActive(id) ? packageOf(id)!.manifest.views.map((v) => [routeTo(id, v.id), v.title]) : null);
+
 export function ModuleNav({ route, icons, close }: { route: string; icons: boolean; close: () => void }) {
   useModules();
   const active = activeModules().filter((p) => p.manifest.views.length);
@@ -52,7 +55,7 @@ export function ModulePage({ id, view, arg, sub }: { id: string; view: string; a
   const p = packageOf(id);
   if (!p || !isActive(id)) return <div className="page"><Empty title="Доповнення недоступне"><p>{p ? stateOf(id).problems.join('; ') || 'Воно вимкнене. Увімкнути можна в налаштуваннях.' : 'На цьому комп’ютері його немає. Дані, які воно створило, лишаються у всесвіті.'}</p></Empty></div>;
   const View = p.views[view] || p.views[p.manifest.views[0]?.id];
-  return <Guard key={`${id}-${view}`} name={p.manifest.name}>{View ? <View host={host} arg={arg} sub={sub} /> : null}</Guard>;
+  return <Guard key={`${id}-${view}`} name={p.manifest.name}>{View ? <React.Suspense fallback={<div className="page" />}><View host={host} arg={arg} sub={sub} /></React.Suspense> : null}</Guard>;
 }
 
 function ModuleValue({ label, pref, initial }: { label: string; pref: string; initial: string | number }) {
@@ -86,6 +89,7 @@ export function ModulesSettings() {
               {state === 'available' && <button className="btn" onClick={act(async () => { if (await consent(m.id, m.permissions)) { await install(m.id, m.permissions); await activate(m.id); } })}>Встановити</button>}
               {next && <button className="btn primary" onClick={act(async () => { if (await consent(m.id, next.permissions)) await update(m.id, next.permissions); })}>Оновити до {next.to}</button>}
               {state === 'inactive' && <button className="btn" onClick={act(() => activate(m.id))}>Увімкнути</button>}
+              {state === 'active' && world && m.views.length > 0 && <button className="btn primary" onClick={() => go(routeTo(m.id, m.views[0].id))}>Відкрити</button>}
               {state === 'active' && <button className="btn" onClick={act(() => deactivate(m.id))}>Вимкнути</button>}
               {world && docsOf(m.id).length > 0 && <button className="btn ghost" onClick={act(() => saveFile(`${m.name} дані.json`, exportModuleData(m.id)))}>Зберегти дані у файл…</button>}
               {state !== 'available' && <button className="btn ghost" onClick={act(() => drop(m.id))}>Видалити…</button>}

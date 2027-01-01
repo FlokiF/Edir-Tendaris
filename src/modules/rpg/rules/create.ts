@@ -33,7 +33,10 @@ export function kitItems(key: string): Owned[] {
   const out: Owned[] = [];
   for (const [kind, what, qty] of KITS[key]?.items || []) {
     const it = kind === 'weapon' ? weaponItem(what) : kind === 'armor' ? armorItem(what) : kind === 'shield' ? shieldItem() : kind === 'potion' ? potionItem(what) : item({ kind: kind as Item['kind'], name: what });
-    out.push({ ...own(it, qty), equipped: ['weapon', 'armor', 'shield', 'focus'].includes(kind) && qty === 1 });
+    const ready = ['weapon', 'armor', 'shield', 'focus'].includes(kind);
+    // Один предмет напоготові, решта стосу — у рюкзаку.
+    if (ready) out.push({ ...own(it, 1), equipped: true });
+    if (!ready || qty > 1) out.push(own(it, ready ? qty - 1 : qty));
   }
   return [...out, ...KIT_COMMON.map((name) => own(item({ kind: 'misc', name }), 1))];
 }

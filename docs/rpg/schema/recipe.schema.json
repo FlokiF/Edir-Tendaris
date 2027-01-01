@@ -1,0 +1,685 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Zerra RPG: Рецепт",
+ "type": "object",
+ "required": [
+  "format",
+  "version",
+  "kind",
+  "data"
+ ],
+ "properties": {
+  "format": {
+   "const": "edir-zerra-rpg"
+  },
+  "version": {
+   "type": "integer",
+   "minimum": 1,
+   "maximum": 1
+  },
+  "rules": {
+   "type": "string"
+  },
+  "kind": {
+   "const": "recipe"
+  },
+  "exportedAt": {
+   "type": "string"
+  },
+  "data": {
+   "type": "object",
+   "required": [
+    "name",
+    "tool",
+    "dc",
+    "result"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "maxLength": 60
+    },
+    "name": {
+     "type": "string",
+     "maxLength": 120
+    },
+    "about": {
+     "type": "string",
+     "maxLength": 20000
+    },
+    "tool": {
+     "enum": [
+      "smith",
+      "carpenter",
+      "leather",
+      "jeweler",
+      "alchemy",
+      "engineer",
+      "artificer",
+      "tailor",
+      "mason",
+      "cook",
+      "glass"
+     ]
+    },
+    "dc": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 60
+    },
+    "hours": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 100000
+    },
+    "parts": {
+     "type": "array",
+     "maxItems": 40,
+     "items": {
+      "type": "object",
+      "required": [],
+      "properties": {
+       "name": {
+        "type": "string",
+        "maxLength": 120
+       },
+       "qty": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000000000
+       }
+      }
+     }
+    },
+    "result": {
+     "type": "object",
+     "required": [
+      "name",
+      "kind"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "maxLength": 60
+      },
+      "kind": {
+       "enum": [
+        "weapon",
+        "armor",
+        "shield",
+        "potion",
+        "focus",
+        "magic",
+        "artifact",
+        "ammo",
+        "tool",
+        "material",
+        "vessel",
+        "misc"
+       ]
+      },
+      "name": {
+       "type": "string",
+       "maxLength": 120
+      },
+      "about": {
+       "type": "string",
+       "maxLength": 20000
+      },
+      "qty": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 1000000000
+      },
+      "weight": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1000000000
+      },
+      "price": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1000000000
+      },
+      "rarity": {
+       "type": "string",
+       "maxLength": 60
+      },
+      "bonuses": {
+       "type": "array",
+       "maxItems": 20,
+       "items": {
+        "type": "object",
+        "required": [
+         "target",
+         "value"
+        ],
+        "properties": {
+         "target": {
+          "enum": [
+           "ac",
+           "init",
+           "walk",
+           "fly",
+           "hpMax",
+           "mnMax",
+           "mk",
+           "attack",
+           "damage",
+           "slots",
+           "conc",
+           "skill.athletics",
+           "skill.acrobatics",
+           "skill.stealth",
+           "skill.sleight",
+           "skill.endurance",
+           "skill.history",
+           "skill.investigation",
+           "skill.nature",
+           "skill.religion",
+           "skill.theory",
+           "skill.perception",
+           "skill.insight",
+           "skill.survival",
+           "skill.medicine",
+           "skill.animals",
+           "skill.manasense",
+           "skill.persuasion",
+           "skill.deception",
+           "skill.intimidation",
+           "skill.performance"
+          ]
+         },
+         "value": {
+          "type": "integer",
+          "minimum": -100,
+          "maximum": 100
+         }
+        }
+       }
+      },
+      "props": {
+       "type": "array",
+       "maxItems": 40,
+       "items": {
+        "type": "object",
+        "required": [],
+        "properties": {
+         "name": {
+          "type": "string",
+          "maxLength": 80
+         },
+         "value": {
+          "type": "string",
+          "maxLength": 200
+         }
+        }
+       }
+      },
+      "weapon": {
+       "anyOf": [
+        {
+         "type": "object",
+         "required": [],
+         "properties": {
+          "type": {
+           "type": "string",
+           "maxLength": 60
+          },
+          "dice": {
+           "type": "string",
+           "maxLength": 30
+          },
+          "damage": {
+           "enum": [
+            "slash",
+            "pierce",
+            "blunt",
+            "heat",
+            "cold",
+            "shock",
+            "decay",
+            "acid",
+            "poison",
+            "soul"
+           ]
+          },
+          "size": {
+           "enum": [
+            "small",
+            "medium",
+            "large"
+           ]
+          },
+          "reach": {
+           "type": "integer",
+           "minimum": 1,
+           "maximum": 60
+          },
+          "near": {
+           "type": "integer",
+           "minimum": 0,
+           "maximum": 1000
+          },
+          "far": {
+           "type": "integer",
+           "minimum": 0,
+           "maximum": 1000
+          },
+          "props": {
+           "type": "array",
+           "maxItems": 10,
+           "items": {
+            "enum": [
+             "finesse",
+             "two",
+             "versatile",
+             "thrown",
+             "reach",
+             "ranged",
+             "reload"
+            ]
+           }
+          }
+         }
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "armor": {
+       "enum": [
+        "none",
+        "light",
+        "medium",
+        "heavy"
+       ]
+      },
+      "acBase": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 60
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "shieldBonus": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 20
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "potion": {
+       "anyOf": [
+        {
+         "type": "object",
+         "required": [],
+         "properties": {
+          "hp": {
+           "type": "string",
+           "maxLength": 30
+          },
+          "mn": {
+           "type": "string",
+           "maxLength": 30
+          },
+          "cures": {
+           "type": "string",
+           "maxLength": 200
+          },
+          "stabilises": {
+           "type": "boolean"
+          }
+         }
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "artifact": {
+       "anyOf": [
+        {
+         "type": "object",
+         "required": [],
+         "properties": {
+          "base": {
+           "type": "string",
+           "maxLength": 300
+          },
+          "materials": {
+           "type": "string",
+           "maxLength": 2000
+          },
+          "maker": {
+           "type": "string",
+           "maxLength": 200
+          },
+          "mk": {
+           "type": "integer",
+           "minimum": -10,
+           "maximum": 60
+          },
+          "mana": {
+           "type": "integer",
+           "minimum": 0,
+           "maximum": 1000000000
+          },
+          "manaMax": {
+           "type": "integer",
+           "minimum": 0,
+           "maximum": 1000000000
+          },
+          "element": {
+           "enum": [
+            "",
+            "light",
+            "dark",
+            "earth",
+            "water",
+            "air",
+            "ice",
+            "nature",
+            "fire",
+            "energy",
+            "space",
+            "time",
+            "lightning",
+            "magma",
+            "sand",
+            "flesh",
+            "bone",
+            "blood",
+            "web",
+            "fungi",
+            "sugar",
+            "crystal",
+            "metal"
+           ]
+          },
+          "source": {
+           "type": "string",
+           "maxLength": 300
+          },
+          "activator": {
+           "enum": [
+            "Ручна",
+            "Голосова",
+            "Фізична",
+            "Магічна",
+            "Часова",
+            "Умовна"
+           ]
+          },
+          "trigger": {
+           "type": "string",
+           "maxLength": 500
+          },
+          "rate": {
+           "type": "string",
+           "maxLength": 300
+          },
+          "alone": {
+           "type": "boolean"
+          },
+          "works": {
+           "type": "array",
+           "maxItems": 20,
+           "items": {
+            "type": "object",
+            "required": [
+             "name",
+             "element",
+             "parts"
+            ],
+            "properties": {
+             "id": {
+              "type": "string",
+              "maxLength": 60
+             },
+             "name": {
+              "type": "string",
+              "maxLength": 120
+             },
+             "element": {
+              "enum": [
+               "light",
+               "dark",
+               "earth",
+               "water",
+               "air",
+               "ice",
+               "nature",
+               "fire",
+               "energy",
+               "space",
+               "time",
+               "lightning",
+               "magma",
+               "sand",
+               "flesh",
+               "bone",
+               "blood",
+               "web",
+               "fungi",
+               "sugar",
+               "crystal",
+               "metal"
+              ]
+             },
+             "form": {
+              "type": "string",
+              "maxLength": 120
+             },
+             "about": {
+              "type": "string",
+              "maxLength": 20000
+             },
+             "parts": {
+              "type": "array",
+              "maxItems": 12,
+              "items": {
+               "type": "object",
+               "required": [
+                "fn",
+                "power"
+               ],
+               "properties": {
+                "fn": {
+                 "enum": [
+                  "destroy",
+                  "heal",
+                  "ward",
+                  "create",
+                  "move",
+                  "control",
+                  "transform",
+                  "enchant",
+                  "summon",
+                  "detect",
+                  "support",
+                  "seal"
+                 ]
+                },
+                "power": {
+                 "type": "integer",
+                 "minimum": 1,
+                 "maximum": 5
+                },
+                "times": {
+                 "type": "integer",
+                 "minimum": 1,
+                 "maximum": 20
+                },
+                "choice": {
+                 "type": "string",
+                 "maxLength": 200
+                },
+                "damage": {
+                 "enum": [
+                  "slash",
+                  "pierce",
+                  "blunt",
+                  "heat",
+                  "cold",
+                  "shock",
+                  "decay",
+                  "acid",
+                  "poison",
+                  "soul"
+                 ]
+                },
+                "mode": {
+                 "enum": [
+                  "",
+                  "mind",
+                  "body",
+                  "outer",
+                  "inner"
+                 ]
+                }
+               }
+              }
+             },
+             "range": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 60
+             },
+             "area": {
+              "enum": [
+               "one",
+               "two",
+               "three",
+               "r1",
+               "r2",
+               "r3"
+              ]
+             },
+             "duration": {
+              "enum": [
+               "instant",
+               "r1",
+               "r3",
+               "r10",
+               "m10",
+               "h1"
+              ]
+             },
+             "defence": {
+              "enum": [
+               "",
+               "attack",
+               "dex",
+               "str",
+               "wil",
+               "none"
+              ]
+             },
+             "channel": {
+              "enum": [
+               "",
+               "sharp",
+               "blunt",
+               "hands",
+               "focus",
+               "sound",
+               "infusion"
+              ]
+             },
+             "trigger": {
+              "type": "string",
+              "maxLength": 300
+             },
+             "from": {
+              "type": "string",
+              "maxLength": 60
+             },
+             "prepared": {
+              "type": "boolean"
+             }
+            }
+           }
+          },
+          "limits": {
+           "type": "string",
+           "maxLength": 5000
+          }
+         }
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "link": {
+       "anyOf": [
+        {
+         "type": "object",
+         "required": [
+          "kind",
+          "id"
+         ],
+         "properties": {
+          "kind": {
+           "enum": [
+            "character",
+            "people",
+            "state",
+            "place",
+            "religion",
+            "god",
+            "org",
+            "dynasty",
+            "event",
+            "period",
+            "artifact",
+            "creature",
+            "conflict"
+           ]
+          },
+          "id": {
+           "type": "string",
+           "maxLength": 60
+          },
+          "name": {
+           "type": "string",
+           "maxLength": 300
+          }
+         }
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "demo": {
+       "type": "boolean"
+      }
+     }
+    },
+    "spoil": {
+     "type": "boolean"
+    },
+    "failure": {
+     "type": "string",
+     "maxLength": 2000
+    },
+    "demo": {
+     "type": "boolean"
+    }
+   }
+  }
+ }
+}

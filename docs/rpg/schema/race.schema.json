@@ -1,0 +1,137 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Zerra RPG: Раса",
+ "type": "object",
+ "required": [
+  "format",
+  "version",
+  "kind",
+  "data"
+ ],
+ "properties": {
+  "format": {
+   "const": "edir-zerra-rpg"
+  },
+  "version": {
+   "type": "integer",
+   "minimum": 1,
+   "maximum": 1
+  },
+  "rules": {
+   "type": "string"
+  },
+  "kind": {
+   "const": "race"
+  },
+  "exportedAt": {
+   "type": "string"
+  },
+  "data": {
+   "type": "object",
+   "required": [
+    "name",
+    "element"
+   ],
+   "properties": {
+    "name": {
+     "type": "string",
+     "maxLength": 200
+    },
+    "people": {
+     "anyOf": [
+      {
+       "type": "object",
+       "required": [
+        "kind",
+        "id"
+       ],
+       "properties": {
+        "kind": {
+         "enum": [
+          "character",
+          "people",
+          "state",
+          "place",
+          "religion",
+          "god",
+          "org",
+          "dynasty",
+          "event",
+          "period",
+          "artifact",
+          "creature",
+          "conflict"
+         ]
+        },
+        "id": {
+         "type": "string",
+         "maxLength": 60
+        },
+        "name": {
+         "type": "string",
+         "maxLength": 300
+        }
+       }
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "like": {
+     "enum": [
+      "",
+      "human",
+      "angel",
+      "demon",
+      "orc",
+      "elf",
+      "golem",
+      "merfolk",
+      "pterus"
+     ]
+    },
+    "element": {
+     "enum": [
+      "light",
+      "dark",
+      "earth",
+      "water",
+      "air",
+      "ice",
+      "nature",
+      "fire",
+      "energy",
+      "space",
+      "time",
+      "lightning",
+      "magma",
+      "sand",
+      "flesh",
+      "bone",
+      "blood",
+      "web",
+      "fungi",
+      "sugar",
+      "crystal",
+      "metal"
+     ]
+    },
+    "walk": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000
+    },
+    "fly": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000
+    },
+    "about": {
+     "type": "string",
+     "maxLength": 20000
+    }
+   }
+  }
+ }
+}

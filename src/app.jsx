@@ -5,7 +5,7 @@ import { useStore, list, get, nameOf, status, canEdit, LINK_TYPES } from './lib/
 import { sectionOf, areaOf } from './lib/sections';
 import { setArea } from './lib/sounds';
 import Sidebar from './views/Sidebar';
-import { ModulePage } from './views/Modules';
+import { ModulePage, moduleTabs, useModules } from './views/Modules';
 import { Indicators, SettingsButton } from './views/Indicators';
 import { AnnalsPage, ChroniclesPage, LexiconPage, OwnPage } from './views/Library';
 import { session, onSession, sessionVersion, signOut } from './lib/session';
@@ -124,7 +124,9 @@ function Shell() {
     return () => window.removeEventListener('keydown', key);
   }, []);
 
-  const tabs = sectionOf(route)?.id === 'states' && p0 !== 's' ? STATE_TABS : null;
+  useModules();
+  // Сторінки доповнення — вкладками вгорі: бічна панель довга, а перехід потрібен під рукою.
+  const tabs = p0 === 'mod' ? moduleTabs(p1) : sectionOf(route)?.id === 'states' && p0 !== 's' ? STATE_TABS : null;
   let page;
   if (p0 === 's') page = <StatePage id={p1} tab={p2 || 'road'} eventId={p3} />;
   else if (p0 === 'states') page = <StatesPage />;
@@ -157,7 +159,7 @@ function Shell() {
           <button className="menu-btn" onClick={() => setMenu(!menu)} aria-expanded={menu}><Icon name="more" size={16} /> Розділи</button>
           {tabs && (
             <nav className="tabs top" aria-label="Вкладки розділу">
-              {tabs.map(([k, t]) => <button key={k} aria-current={p0 === k ? 'page' : undefined} onClick={() => go(k)}>{t}</button>)}
+              {tabs.map(([k, t]) => <button key={k} aria-current={(p0 === 'mod' ? `mod-${p1}-${p2}` : p0) === k ? 'page' : undefined} onClick={() => go(k)}>{t}</button>)}
             </nav>
           )}
           <span className="spacer" />

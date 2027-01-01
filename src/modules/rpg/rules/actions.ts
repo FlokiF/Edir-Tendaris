@@ -171,7 +171,7 @@ export const abilityParts = (d: Derived, a: Ability | 'wil', extra = 0): [string
 /* ---------- Закляття ---------- */
 export interface CastOptions {
   channel: string; prepared: boolean; /** Майстер вимагає перевірку: складна форма, несприятливі умови. */ hard?: boolean; /** Великий тупий провідник або щит Танка. */ big?: boolean;
-  outside?: number; outsideFrom?: string; /** Спершу зовнішня мана чи своя — порядок визначають до кидка. */ insideFirst?: boolean; put?: number; /** Злиття Воїна. */ fuse?: boolean; onMe?: boolean; target?: string; vessel?: string;
+  outside?: number; outsideFrom?: string; /** Спершу зовнішня мана чи своя — порядок визначають до кидка. */ insideFirst?: boolean; put?: number; /** Злиття Воїна. */ fuse?: boolean; /** Удар зненацька Асасина: ціль не усвідомлювала загрози. */ ambush?: boolean; /** Яку дію ходу витрачено. */ action?: 'main' | 'bonus' | 'reaction'; onMe?: boolean; target?: string; vessel?: string;
 }
 export interface Plan { spell: Known; o: CastOptions; cost: number; dc: number; load: F.Load; mk: number; resist: number; needCheck: boolean; why: string[]; errors: string[]; warnings: string[]; conc: boolean; rounds: number; pool: number; inside: number; gift: Gift; bonus: number; defences: string[] }
 export function plan(h: Hero, d: Derived, spell: Known, o: CastOptions): Plan {
@@ -193,19 +193,25 @@ export function plan(h: Hero, d: Derived, spell: Known, o: CastOptions): Plan {
     if (hit.reduce((n, p) => n + p.power, 0) > 2 || hit.some((p) => p.times > 1) || (hit.length && spell.area !== 'one')) errors.push('Злиття: руйнування не більше П2, одна ціль, без повторів.');
     if (h.turn.round && h.turn.special) warnings.push('Злиття вже використано цього ходу.');
   }
+  if (o.ambush) {
+    if (h.klass !== 'assassin' || !ch?.natural) errors.push('Удар зненацька — здібність Асасина через природжений канал.');
+    if (spell.area !== 'one' || !spell.parts.some((p) => p.fn === 'destroy')) errors.push('Удар зненацька: лише одноцільове руйнування.');
+    if (h.turn.round && h.turn.special) warnings.push('Удар зненацька вже використано цього раунду.');
+  }
   const freeMage = h.klass === 'mage' && !!ch?.natural && load === 'safe' && !o.hard;
   if (load === 'overload') why.push('перевантаження');
   if (o.hard) why.push('рішення майстра');
   if (!o.prepared && !freeMage) why.push('закляття не підготовлене');
-  if (h.turn.round && h.turn.main) warnings.push('Основну дію цього ходу вже витрачено.');
+  const act = o.action || 'main';
+  if (h.turn.round && h.turn[act]) warnings.push({ main: 'Основну дію', bonus: 'Бонусну дію', reaction: 'Реакцію' }[act] + ' цього ходу вже витрачено.');
   return { spell, o: { ...o, outside, put }, cost: a.cost, dc: F.createDc(a.cost, load === 'overload'), load, mk, resist: F.resistDc(mk), needCheck: why.length > 0, why, errors: [...new Set(errors)], warnings, conc: a.conc, rounds: a.rounds, pool, inside, gift, bonus: mk + d.magic, defences: a.defences };
 }
 export interface EffectRoll { text: string; rolled: Rolled | null }
 export interface Casted extends Done { ok: boolean; creation: Check | null; paid: number; effects: EffectRoll[]; recoil: number; attack: Check | null; crit: boolean; miss: boolean; /** Закляття виконано частково: мана скінчилася на ньому. */ drained: boolean }
 /** attack: КБ цілі або null, коли влучання вирішує майстер; flat — магічні кубики не подвоюються (злиття, заряд). */
-export function cast(hero: Hero, p: Plan, o: { given?: number[]; edge?: Edge; attack?: { ac: number | null; edge?: Edge; given?: number[] } | null; flat?: boolean; weaponHit?: { crit: boolean; miss: boolean } } = {}): Casted {
+export function cast(hero: Hero, p: Plan, o: { given?: number[]; edge?: Edge; /** Інший модифікатор від майстра. */ extra?: number; attack?: { ac: number | null; edge?: Edge; given?: number[]; extra?: number } | null; flat?: boolean; weaponHit?: { crit: boolean; miss: boolean } } = {}): Casted {
   if (p.errors.length) stop(p.errors[0]);
-  const h = copy(hero), log: Line[] = [], d = derive(h), creation = p.needCheck ? check(controlParts(d, p.mk), p.dc, o.edge, o.given) : null, ok = !creation || !!creation.ok, name = `«${p.spell.name || 'Без назви'}»`;
+  const h = copy(hero), log: Line[] = [], d = derive(h), creation = p.needCheck ? check(controlParts(d, p.mk, o.extra), p.dc, o.edge, o.given) : null, ok = !creation || !!creation.ok, name = `«${p.spell.name || 'Без назви'}»`;
   const pay = (sum: number) => {
     const outside = p.o.outside || 0, fromOut = p.o.insideFirst ? Math.max(0, sum - (p.cost - outside)) : Math.min(outside, sum);
     h.pools[p.pool].now -= sum - fromOut;
@@ -213,7 +219,7 @@ export function cast(hero: Hero, p: Plan, o: { given?: number[]; edge?: Edge; at
     if (box?.artifact) { if (box.artifact.mana < fromOut) stop('У вмістилищі менше мани.'); box.artifact.mana -= fromOut; }
     return fromOut ? `${sum - fromOut} своїх і ${fromOut} зовнішніх МН` : `${sum} МН`;
   };
-  if (h.turn.round) { h.turn.main = true; if (p.o.fuse) h.turn.special = true; }
+  if (h.turn.round) { h.turn[p.o.action || 'main'] = true; if (p.o.fuse || p.o.ambush) h.turn.special = true; }
   if (creation) log.push(checkLine(`Створення ${name}`, creation));
   if (!ok) {
     const over = p.load === 'overload', lose = F.failCost(p.cost, over), text = pay(lose), recoil = over ? F.excess(p.cost, d.safe) : 0;
@@ -230,7 +236,7 @@ export function cast(hero: Hero, p: Plan, o: { given?: number[]; edge?: Edge; at
   let attack: Check | null = null, crit = false, miss = false;
   if (o.weaponHit) ({ crit, miss } = { crit: false, miss: o.weaponHit.miss });
   else if (o.attack && p.defences.includes('attack')) {
-    attack = check(controlParts(d, p.mk), o.attack.ac, o.attack.edge, o.attack.given);
+    attack = check(controlParts(d, p.mk, o.attack.extra), o.attack.ac, o.attack.edge, o.attack.given);
     crit = attack.roll.kept === 20; miss = attack.roll.kept === 1 || (!crit && attack.ok === false);
     if (attack.dc !== null) attack.ok = !miss;
     log.push(line('dice', `Влучання ${name}: ${d20Text(attack.roll)} ${signed(attack.bonus)} = ${attack.total}${attack.dc === null ? '' : ` проти КБ ${attack.dc}`}${crit ? ' — природна 20' : attack.roll.kept === 1 ? ' — природна 1, промах' : attack.dc === null ? '' : miss ? ' — промах' : ' — влучання'}.`));
@@ -245,6 +251,7 @@ export function cast(hero: Hero, p: Plan, o: { given?: number[]; edge?: Edge; at
     if (part.fn === 'ward') barrier += r.total;
     effects.push({ text: `${FUNCTIONS[part.fn].name}${part.fn === 'destroy' ? `, ${DAMAGE[part.damage].toLocaleLowerCase('uk')}` : ''}${part.times > 1 ? ` (перше з ${part.times} спрацювань)` : ''}`, rolled: r });
   }
+  if (p.o.ambush && !miss) effects.push({ text: 'Удар зненацька', rolled: roll('1к6') });
   if (effects.some((e) => e.rolled)) log.push(line('dice', `${name}: ${effects.filter((e) => e.rolled).map((e) => `${e.text} ${e.rolled!.text} = ${e.rolled!.total}`).join('; ')}.`));
   const own = { channel: p.o.channel, mk: p.mk, dc: p.defences.some((x) => ['wil', 'dex', 'str'].includes(x)) ? p.resist : 0, defence: p.defences.find((x) => x !== 'attack') || '', rounds: p.rounds || null, until: '', note: spellLine(p.spell, p.gift), target: p.o.target || (p.o.onMe ? 'на себе' : '') };
   const seal = p.spell.parts.find((x) => x.fn === 'seal');
@@ -266,13 +273,13 @@ export const BLANK = (): Effect => ({ id: '', name: '', mine: true, onMe: false,
 export const BLANK_BOX = (): NonNullable<Owned['artifact']> => ({ base: '', materials: '', maker: '', mk: 0, mana: 0, manaMax: 0, element: '', source: '', activator: 'Ручна', trigger: '', rate: '', alone: false, works: [], limits: '' });
 export function endOne(hero: Hero, effectId: string, why = 'припинено'): Done { const h = copy(hero), e = h.effects.find((x) => x.id === effectId); if (!e) return { hero, log: [] }; endEffect(h, e); return { hero: h, log: [line(e.conc ? 'conc' : 'fight', `«${e.name}» ${why}.`)] }; }
 /** Вкладення Стрільця: ефект оплачено зараз, спрацює згодом. */
-export function charge(hero: Hero, p: Plan, holder: string, given: number[] = []): Casted {
+export function charge(hero: Hero, p: Plan, holder: string, o: { given?: number[]; edge?: Edge; extra?: number } = {}): Casted {
   const d = derive(hero);
   if (hero.klass !== 'archer' || p.o.channel !== 'infusion') stop('Заряди накопичує Стрілець через вкладення.');
   if (!p.spell.parts.some((x) => x.fn === 'enchant')) stop('Для заряду додайте до закляття зачарування (+2 МН).');
   if (hero.charges.length >= d.charges) stop(`Заряджено найбільше можливе: ${d.charges}. Звільніть один заряд.`);
   // Заряд не займає концентрації, доки не спрацює, тож ліміт концентрацій його не стримує.
-  const errors = p.errors.filter((e) => !e.startsWith('Усі концентрації')), res = cast(hero, { ...p, errors, conc: false }, { given });
+  const errors = p.errors.filter((e) => !e.startsWith('Усі концентрації')), res = cast(hero, { ...p, errors, conc: false }, o);
   if (!res.ok) return res;
   res.hero.charges.push({ id: newKey(), name: p.spell.name || 'Заряд', spell: p.spell, holder, rounds: p.rounds || null });
   res.log = [...res.log.filter((l) => l.kind !== 'dice' || l.text.startsWith('Створення')), line('spell', `Заряд «${p.spell.name}» вкладено: ${holder || 'предмет'} (${res.hero.charges.length}/${d.charges}).`)];

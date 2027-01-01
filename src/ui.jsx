@@ -66,7 +66,7 @@ export function confirmBox(opts) {
   return new Promise((resolve) => setDialog({ ...opts, resolve }));
 }
 /** @param {string} text @param {{ label: string, run: () => void } | null} [action] */
-export function toast(text, action) { setToast({ text, action, key: Date.now() }); }
+export function toast(text, action) { setToast?.({ text, action, key: Date.now() }); }
 /** Невдала дія: повідомлення та звук помилки. @param {unknown} e */
 export function oops(e) { play('error'); toast(String(e)); }
 

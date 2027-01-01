@@ -154,7 +154,7 @@ export const AREAS: Record<string, { name: string; k: number; zone: boolean }> =
 export const DURATIONS: Record<string, { name: string; cost: number; rounds: number }> = {
   instant: { name: 'Миттєва', cost: 0, rounds: 0 }, r1: { name: '1 раунд', cost: 0, rounds: 1 }, r3: { name: '3 раунди', cost: 2, rounds: 3 }, r10: { name: '10 раундів', cost: 4, rounds: 10 }, m10: { name: '10 хвилин', cost: 6, rounds: 100 }, h1: { name: '1 година', cost: 10, rounds: 600 },
 };
-export const DEFENCES: Record<string, string> = { attack: 'Атака проти КБ', dex: 'Опір СПР', str: 'Опір СИЛ', wil: 'Опір ВОЛ (без ВОЛ — к20)', none: 'Не потрібен' };
+export const DEFENCES: Record<string, string> = { attack: 'Атака проти КБ', dex: 'Опір СПР', str: 'Опір СИЛ', wil: 'Опір ВОЛ (без ВОЛ — к20)', none: 'Захист не потрібен' };
 
 /* ---------- Розділ 6.8: контракти й благословення ---------- */
 export interface Pact { sin: string; name: string; cost: number; text: string; resist: boolean; kind: 'contract' | 'blessing' }

@@ -1,0 +1,204 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Zerra RPG: Закляття",
+ "type": "object",
+ "required": [
+  "format",
+  "version",
+  "kind",
+  "data"
+ ],
+ "properties": {
+  "format": {
+   "const": "edir-zerra-rpg"
+  },
+  "version": {
+   "type": "integer",
+   "minimum": 1,
+   "maximum": 1
+  },
+  "rules": {
+   "type": "string"
+  },
+  "kind": {
+   "const": "spell"
+  },
+  "exportedAt": {
+   "type": "string"
+  },
+  "data": {
+   "type": "object",
+   "required": [
+    "name",
+    "element",
+    "parts"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "maxLength": 60
+    },
+    "name": {
+     "type": "string",
+     "maxLength": 120
+    },
+    "element": {
+     "enum": [
+      "light",
+      "dark",
+      "earth",
+      "water",
+      "air",
+      "ice",
+      "nature",
+      "fire",
+      "energy",
+      "space",
+      "time",
+      "lightning",
+      "magma",
+      "sand",
+      "flesh",
+      "bone",
+      "blood",
+      "web",
+      "fungi",
+      "sugar",
+      "crystal",
+      "metal"
+     ]
+    },
+    "form": {
+     "type": "string",
+     "maxLength": 120
+    },
+    "about": {
+     "type": "string",
+     "maxLength": 20000
+    },
+    "parts": {
+     "type": "array",
+     "maxItems": 12,
+     "items": {
+      "type": "object",
+      "required": [
+       "fn",
+       "power"
+      ],
+      "properties": {
+       "fn": {
+        "enum": [
+         "destroy",
+         "heal",
+         "ward",
+         "create",
+         "move",
+         "control",
+         "transform",
+         "enchant",
+         "summon",
+         "detect",
+         "support",
+         "seal"
+        ]
+       },
+       "power": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 5
+       },
+       "times": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 20
+       },
+       "choice": {
+        "type": "string",
+        "maxLength": 200
+       },
+       "damage": {
+        "enum": [
+         "slash",
+         "pierce",
+         "blunt",
+         "heat",
+         "cold",
+         "shock",
+         "decay",
+         "acid",
+         "poison",
+         "soul"
+        ]
+       },
+       "mode": {
+        "enum": [
+         "",
+         "mind",
+         "body",
+         "outer",
+         "inner"
+        ]
+       }
+      }
+     }
+    },
+    "range": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 60
+    },
+    "area": {
+     "enum": [
+      "one",
+      "two",
+      "three",
+      "r1",
+      "r2",
+      "r3"
+     ]
+    },
+    "duration": {
+     "enum": [
+      "instant",
+      "r1",
+      "r3",
+      "r10",
+      "m10",
+      "h1"
+     ]
+    },
+    "defence": {
+     "enum": [
+      "",
+      "attack",
+      "dex",
+      "str",
+      "wil",
+      "none"
+     ]
+    },
+    "channel": {
+     "enum": [
+      "",
+      "sharp",
+      "blunt",
+      "hands",
+      "focus",
+      "sound",
+      "infusion"
+     ]
+    },
+    "trigger": {
+     "type": "string",
+     "maxLength": 300
+    },
+    "draft": {
+     "type": "boolean"
+    },
+    "demo": {
+     "type": "boolean"
+    }
+   }
+  }
+ }
+}

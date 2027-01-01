@@ -115,7 +115,7 @@ describe('Вейр із правил', () => {
     expect([h.hp, d.hpMax, d.mana.now, d.mana.max, h.soul, d.slots, d.prepared, d.safe, d.ac, d.main!.mk, d.init, d.conc.max, F.resistDc(d.main!.mk), d.walk, d.level]).toEqual([30, 30, 45, 45, 100, 6, 3, 13, 15, 3, 3, 1, 13, 5, 1]);
     expect(['stealth', 'acrobatics', 'investigation', 'perception', 'performance'].map(skill)).toEqual([5, 5, 3, 5, -3]); expect(d.skills.find((s) => s.key === 'insight')!.origin).toBe('місцеві ієрархії');
     const k = attackWith(h, d, h.items.find((i) => i.name === 'Кинджал')!); expect([k.hit, k.dice, k.plus, k.type]).toEqual([5, '1к4', 3, 'pierce']);
-    expect(h.items.filter((i) => i.name === 'Кинджал')[0].qty).toBe(2);
+    expect(h.items.filter((i) => i.name === 'Кинджал').map((i) => [i.qty, i.equipped])).toEqual([[1, true], [1, false]]);
   });
   it('птерус літає без мани, істота майстра не має волі', () => {
     const x = newDraft(); x.hero.race = 'pterus'; expect(derive(build(x)).fly).toBe(6);
@@ -178,6 +178,7 @@ describe('чаклування', () => {
   it('чужий елемент, канал і брак мани', () => { const h = hero({}, { con: 15 }); expect(() => cast(h, EXAMPLES[2])).toThrow('недоступний'); expect(() => cast(h, EXAMPLES[0], { channel: 'sound' })).toThrow('не опановано'); h.pools[0].now = 3; expect(() => cast(h, EXAMPLES[0])).toThrow('Бракує мани'); });
   it('влучання: природні 1 і 20', () => { dice([3, 6]); const h = hero({}, { con: 15 }), a = cast(h, EXAMPLES[0], {}, { attack: { ac: 99, given: [20] } }), b = cast(h, EXAMPLES[0], {}, { attack: { ac: 2, given: [1] } }); expect([a.crit, a.miss, a.effects[0].rolled!.dice.length, b.miss, b.effects[0].rolled, b.hero.pools[0].now]).toEqual([true, false, 6, true, null, 37]); });
   it('злиття Воїна до П2', () => { const h = hero({ klass: 'warrior', channels: { sharp: { rank: 2, marks: 0, day: -1 } } }, { con: 15 }); expect(() => cast(h, EXAMPLES[0], { channel: 'sharp', fuse: true })).toThrow('П2'); const s = spell({ name: 'Удар', parts: [part('destroy', 2)], range: 1 }); dice([3, 6]); const r = cast(h, s, { channel: 'sharp', fuse: true }, { weaponHit: { crit: true, miss: false } }); expect([r.paid, r.effects[0].rolled!.dice.length]).toEqual([4, 2]); });
+  it('удар зненацька Асасина: +1к6, не подвоюється', () => { const h = hero({ klass: 'assassin', channels: { sharp: { rank: 2, marks: 0, day: -1 } } }, { con: 15 }); dice([4, 6]); const r = cast(h, EXAMPLES[0], { channel: 'sharp', ambush: true }, { attack: { ac: 5, given: [20] } }); expect(r.effects.map((e) => e.rolled!.dice.length)).toEqual([6, 1]); expect(() => cast(h, EXAMPLES[4], { channel: 'sharp', ambush: true })).toThrow('одноцільове'); });
   it('зовнішня печать: приклад 10 + 10 = 20 МН', () => {
     let h = hero({ klass: 'mage' }, { con: 15 }); h = A.addItem(h, { ...blankItem('vessel'), name: 'Кристал' }).hero; const box = h.items[0].id, s = spell({ name: 'Накопичувач', parts: [part('seal', 2, { mode: 'outer' })], range: 1, duration: 'r10' });
     h = cast(h, s, { put: 10, vessel: box }).hero; expect([h.pools[0].now, h.items[0].artifact!.mana, derive(h).conc.used]).toEqual([25, 10, 0]);

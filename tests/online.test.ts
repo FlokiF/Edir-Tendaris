@@ -18,7 +18,7 @@ describe('межі онлайну', () => {
     expect(Object.entries(FEATURES).filter(([, v]) => v).map(([k]) => k).sort()).toEqual(['modules', 'onlineAccounts', 'onlineInvites', 'onlineSync']);
     expect(() => { (FEATURES as any).coediting = true; }).toThrow();
     for (const f of ['coediting', 'moduleCatalog', 'externalModules'] as Feature[]) { expect(enabled(f)).toBe(false); expect(() => requireFeature(f)).toThrow('вимкнено'); }
-    expect(BUILTIN).toEqual([]);
+    expect(BUILTIN.map((p) => p.manifest.id)).toEqual(['zerra.rpg']);
   });
   it('у коді програми немає мережевих викликів, а вікно не має дозволу на них', () => {
     for (const f of files('src')) expect(read(f), f).not.toMatch(/\bfetch\s*\(|XMLHttpRequest|new WebSocket|EventSource|sendBeacon|@tauri-apps\/plugin-http/);
