@@ -1,0 +1,2 @@
+# Схеми порівнюються з кодом посимвольно: у Windows Git не має міняти кінці рядків.
+docs/rpg/schema/*.json text eol=lf
